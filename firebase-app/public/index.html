@@ -21,7 +21,7 @@
     <meta name="mobile-web-app-capable" content="yes">
 
     <title>ผังห้องว่าง</title>
-    <link rel="stylesheet" href="css/tailwind.css?v=49">
+    <link rel="stylesheet" href="css/tailwind.css?v=56">
 
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -36,7 +36,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 
-    <link rel="stylesheet" href="css/style.css?v=49">
+    <link rel="stylesheet" href="css/style.css?v=56">
 </head>
 
 <body class="bg-[#F5F5F7] text-[#1D1D1F] font-sans h-screen overflow-hidden flex flex-col">
@@ -165,52 +165,60 @@
 
         <!-- Main Layout -->
         <div id="view-main" class="hidden flex flex-col h-full bg-[#F5F5F7]">
-            <!-- Navbar (Apple Glassmorphism) -->
-            <nav class="bg-white/70 backdrop-blur-md z-20 border-b border-gray-200/50 h-[68px] flex-shrink-0 sticky top-0">
-                <div class="px-4 h-full flex justify-between items-center w-full">
-                    <div class="flex items-center">
-                        <div class="bg-gradient-to-br from-apple-blue to-blue-400 p-2 rounded-xl mr-3 shadow-sm flex items-center justify-center text-white">
-                            <i class="fa-solid fa-city text-lg"></i>
+            <!-- Navbar -->
+            <nav class="bg-white/90 backdrop-blur-md z-20 border-b border-gray-200/60 h-[58px] md:h-[64px] flex-shrink-0 sticky top-0">
+                <div class="px-3 md:px-5 h-full flex justify-between items-center w-full gap-2">
+                    <div onclick="if(window.innerWidth < 1024) showProjectSelector()" class="flex items-center min-w-0 cursor-pointer lg:cursor-default group">
+                        <div class="bg-gradient-to-br from-emerald-600 to-teal-500 w-9 h-9 md:w-10 md:h-10 rounded-xl mr-2.5 shadow-sm flex items-center justify-center text-white shrink-0">
+                            <i class="fa-solid fa-city text-sm md:text-base"></i>
                         </div>
-                        <div>
-                            <span class="font-bold text-lg text-[#1D1D1F] block leading-tight tracking-tight"
-                                id="navProjectName">เลือกโครงการ</span>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-extrabold text-base md:text-lg text-[#1D1D1F] truncate leading-tight tracking-tight"
+                                    id="navProjectName">เลือกโครงการ</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-emerald-600 lg:hidden shrink-0 bg-emerald-50 px-1.5 py-0.5 rounded-full"></i>
+                            </div>
+                            <div class="flex items-center gap-1.5 md:hidden mt-0.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                <span id="userDisplayMobile" class="text-[11px] text-gray-500 font-semibold truncate">ผู้ใช้งาน</span>
+                                <span class="text-[10px] text-emerald-600 font-medium">• แตะเปลี่ยนโครงการ</span>
+                            </div>
                             <span class="text-[10px] text-gray-500 hidden md:block uppercase tracking-widest font-medium">Management System</span>
                         </div>
                     </div>
-                    <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-1.5 md:space-x-3 shrink-0">
                         <div class="text-right hidden md:block border-r border-gray-200 pr-4 mr-1">
                             <div id="userDisplay" class="text-sm font-bold text-[#1D1D1F]"></div>
-                            <div class="text-[10px] text-apple-blue font-semibold uppercase tracking-wide flex justify-end items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-apple-blue animate-pulse"></span> Active</div>
+                            <div class="text-[10px] text-emerald-600 font-semibold uppercase tracking-wide flex justify-end items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Active</div>
                         </div>
                         <!-- Messaging Button -->
-                        <div class="relative" id="msgNavWrapper">
+                        <div class="relative hidden md:block" id="msgNavWrapper">
                             <button onclick="renderMessaging()"
-                                class="text-gray-400 hover:text-apple-blue transition p-2 rounded-full hover:bg-blue-50 relative"
+                                class="text-gray-500 hover:text-apple-blue transition w-9 h-9 flex items-center justify-center rounded-xl hover:bg-blue-50 relative"
                                 title="ข้อความภายใน">
-                                <i class="fa-solid fa-comments text-lg"></i>
+                                <i class="fa-solid fa-comments text-base"></i>
                                 <span id="msgUnreadBadge"
-                                    class="hidden absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold rounded-full w-5 h-5 flex items-center justify-center shadow-sm animate-pulse">0</span>
+                                    class="hidden absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm animate-pulse">0</span>
                             </button>
                         </div>
                         <!-- Notification Bell -->
                         <div class="relative" id="notifBellWrapper">
                             <button onclick="toggleNotificationPanel()"
-                                class="text-gray-400 hover:text-yellow-500 transition p-2 rounded-full hover:bg-yellow-50 relative"
+                                class="text-gray-500 hover:text-amber-500 transition w-9 h-9 flex items-center justify-center rounded-xl hover:bg-amber-50 bg-gray-100/70 md:bg-transparent relative"
                                 title="แจ้งเตือน">
-                                <i class="fa-solid fa-bell text-lg"></i>
+                                <i class="fa-solid fa-bell text-base"></i>
                                 <span id="notifBadge"
-                                    class="hidden absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold rounded-full w-5 h-5 flex items-center justify-center shadow-sm animate-pulse">0</span>
+                                    class="hidden absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm animate-pulse">0</span>
                             </button>
                             <!-- Notification Dropdown -->
                             <div id="notifPanel"
-                                class="hidden absolute right-0 top-12 w-80 max-h-96 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 overflow-hidden">
+                                class="hidden absolute right-0 top-12 w-80 max-h-96 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden">
                                 <div
                                     class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex justify-between items-center">
                                     <span class="font-bold text-sm text-gray-700"><i
                                             class="fa-solid fa-bell mr-2 text-yellow-500"></i>แจ้งเตือน</span>
                                     <button onclick="clearNotificationLog()"
-                                        class="text-[10px] text-gray-400 hover:text-red-500 transition">ล้างทั้งหมด</button>
+                                        class="text-[11px] font-semibold text-gray-400 hover:text-red-500 transition">ล้างทั้งหมด</button>
                                 </div>
                                 <div id="notifList" class="overflow-y-auto max-h-72 divide-y divide-gray-100">
                                     <div class="p-6 text-center text-gray-400 text-sm">
@@ -221,13 +229,14 @@
                             </div>
                         </div>
                         <button onclick="showProjectSelector()"
-                            class="lg:hidden text-blue-600 hover:text-blue-700 transition p-2 rounded-full hover:bg-blue-50 bg-blue-50/50"
+                            class="hidden md:flex lg:hidden text-emerald-600 hover:text-emerald-700 transition w-9 h-9 items-center justify-center rounded-xl hover:bg-emerald-50 bg-emerald-50/70"
                             title="เปลี่ยนโครงการ">
-                            <i class="fa-solid fa-building text-lg"></i>
+                            <i class="fa-solid fa-building text-base"></i>
                         </button>
                         <button onclick="logout()"
-                            class="text-gray-400 hover:text-red-500 transition p-2 rounded-full hover:bg-red-50">
-                            <i class="fa-solid fa-power-off text-lg"></i>
+                            class="text-gray-500 hover:text-red-500 transition w-9 h-9 flex items-center justify-center rounded-xl hover:bg-red-50 bg-gray-100/70 md:bg-transparent"
+                            title="ออกจากระบบ">
+                            <i class="fa-solid fa-power-off text-base"></i>
                         </button>
                     </div>
                 </div>
@@ -349,76 +358,78 @@
                 </main>
             </div>
 
-            <!-- Mobile Nav (Apple iOS Style) -->
-            <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl shadow-[0_-5px_20px_rgba(0,0,0,0.03)] z-30 flex justify-around items-center h-[68px] border-t border-gray-200/50 pb-safe">
+            <!-- Mobile & Tablet Bottom Nav -->
+            <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 left-0 right-0 z-30 flex justify-around items-center px-1">
                 <a href="javascript:void(0)" onclick="renderDashboard()"
-                    class="flex flex-col items-center justify-center w-full h-full pt-2 pb-1 text-gray-400 nav-item-mobile active-mobile group transition"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile active-mobile group transition"
                     data-view="dashboard">
-                    <div class="w-12 h-8 rounded-full flex items-center justify-center transition-colors group-[.active-mobile]:bg-apple-blue/10 group-[.active-mobile]:text-apple-blue group-hover:bg-gray-100 group-hover:text-gray-600">
-                        <i class="fa-solid fa-chart-pie text-xl group-[.active-mobile]:scale-110 transition-transform"></i>
+                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-chart-pie text-lg"></i>
                     </div>
-                    <span class="text-[10px] mt-1 font-medium group-[.active-mobile]:font-bold group-[.active-mobile]:text-apple-blue">ภาพรวม</span>
+                    <span class="text-[11px] leading-tight font-medium">ภาพรวม</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderVisualMap()"
-                    class="flex flex-col items-center justify-center w-full h-full pt-2 pb-1 text-gray-400 nav-item-mobile group transition"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition"
                     data-view="map">
-                    <div class="w-12 h-8 rounded-full flex items-center justify-center transition-colors group-[.active-mobile]:bg-apple-blue/10 group-[.active-mobile]:text-apple-blue group-hover:bg-gray-100 group-hover:text-gray-600">
-                        <i class="fa-solid fa-building text-xl group-[.active-mobile]:scale-110 transition-transform"></i>
+                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-building text-lg"></i>
                     </div>
-                    <span class="text-[10px] mt-1 font-medium group-[.active-mobile]:font-bold group-[.active-mobile]:text-apple-blue">ผังตึก</span>
+                    <span class="text-[11px] leading-tight font-medium">ผังตึก</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderFurnitureMap()"
-                    class="flex flex-col items-center justify-center w-full h-full pt-2 pb-1 text-gray-400 nav-item-mobile group transition"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition"
                     data-view="furniture">
-                    <div class="w-12 h-8 rounded-full flex items-center justify-center transition-colors group-[.active-mobile]:bg-apple-blue/10 group-[.active-mobile]:text-apple-blue group-hover:bg-gray-100 group-hover:text-gray-600">
-                        <i class="fa-solid fa-couch text-xl group-[.active-mobile]:scale-110 transition-transform text-amber-500"></i>
+                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-couch text-lg text-amber-500"></i>
                     </div>
-                    <span class="text-[10px] mt-1 font-medium group-[.active-mobile]:font-bold group-[.active-mobile]:text-apple-blue">เฟอร์ฯ</span>
+                    <span class="text-[11px] leading-tight font-medium">เฟอร์ฯ</span>
                 </a>
 
                 <a href="https://script.google.com/macros/s/AKfycbwuKrZEc-7YxKWWKidlB7Up5aQ3ygiKMLyw7qJe7phK2bKV4gg9N0H4BzBuool-4XWpJw/exec"
                     target="_blank" id="nav_golf_booking_mobile"
-                    class="hidden flex flex-col items-center justify-center w-full h-full pt-2 pb-1 text-apple-blue hover:text-blue-700 nav-item-mobile transition"
+                    class="hidden md:flex flex-col items-center justify-center flex-1 h-full py-1 text-emerald-600 nav-item-mobile transition"
                     data-view="golf_booking">
-                    <div class="w-12 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-blue-50">
-                        <i class="fa-solid fa-calendar-check text-xl transition-transform"></i>
+                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-calendar-check text-lg"></i>
                     </div>
-                    <span class="text-[10px] mt-1 font-medium">ใบจอง</span>
+                    <span class="text-[11px] leading-tight font-medium">ใบจอง</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderMessaging()" id="nav_messaging_mobile"
-                    class="flex flex-col items-center justify-center w-full h-full pt-2 pb-1 text-gray-400 nav-item-mobile group transition relative"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition relative"
                     data-view="messaging">
-                    <div class="w-12 h-8 rounded-full flex items-center justify-center transition-colors group-[.active-mobile]:bg-apple-blue/10 group-[.active-mobile]:text-apple-blue group-hover:bg-gray-100 group-hover:text-gray-600 relative">
-                        <i class="fa-solid fa-comments text-xl group-[.active-mobile]:scale-110 transition-transform text-blue-500"></i>
+                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors relative">
+                        <i class="fa-solid fa-comments text-lg text-blue-500"></i>
                         <span id="mobileMsgBadge"
-                            class="hidden absolute top-0 right-1 bg-red-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center animate-pulse">0</span>
+                            class="hidden absolute -top-0.5 right-1 bg-red-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center animate-pulse">0</span>
                     </div>
-                    <span class="text-[10px] mt-1 font-medium group-[.active-mobile]:font-bold group-[.active-mobile]:text-apple-blue">ข้อความ</span>
-                </a>
-                <a href="javascript:void(0)" onclick="renderSettings()"
-                    class="flex flex-col items-center justify-center w-full h-full pt-2 pb-1 text-gray-400 nav-item-mobile group transition"
-                    data-view="settings">
-                    <div class="w-12 h-8 rounded-full flex items-center justify-center transition-colors group-[.active-mobile]:bg-apple-blue/10 group-[.active-mobile]:text-apple-blue group-hover:bg-gray-100 group-hover:text-gray-600">
-                        <i class="fa-solid fa-cog text-xl group-[.active-mobile]:scale-110 transition-transform"></i>
-                    </div>
-                    <span class="text-[10px] mt-1 font-medium group-[.active-mobile]:font-bold group-[.active-mobile]:text-apple-blue">ตั้งค่า</span>
+                    <span class="text-[11px] leading-tight font-medium">ข้อความ</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderLogs()" id="nav_admin_logs_mobile"
-                    class="hidden flex flex-col items-center justify-center w-full h-full pt-2 pb-1 text-gray-400 nav-item-mobile group transition"
+                    class="hidden md:flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition"
                     data-view="logs">
-                    <div class="w-12 h-8 rounded-full flex items-center justify-center transition-colors group-[.active-mobile]:bg-apple-blue/10 group-[.active-mobile]:text-apple-blue group-hover:bg-gray-100 group-hover:text-gray-600">
-                        <i class="fa-solid fa-clock-rotate-left text-xl group-[.active-mobile]:scale-110 transition-transform"></i>
+                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-clock-rotate-left text-lg"></i>
                     </div>
-                    <span class="text-[10px] mt-1 font-medium group-[.active-mobile]:font-bold group-[.active-mobile]:text-apple-blue">ประวัติ</span>
+                    <span class="text-[11px] leading-tight font-medium">ประวัติ</span>
                 </a>
                 <a href="https://script.google.com/macros/s/AKfycbyy0ybdwRRBVeb7wc3XH0wbKvkQNfdO1K_ho50dakuRBuYbd7C3LT1uLL0IDholdJKM/exec"
                     target="_blank"
-                    class="flex flex-col items-center justify-center w-full h-full pt-2 pb-1 text-orange-400 hover:text-orange-600 nav-item-mobile transition"
+                    class="hidden md:flex flex-col items-center justify-center flex-1 h-full py-1 text-orange-500 nav-item-mobile transition"
                     data-view="store">
-                    <div class="w-12 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-orange-50">
-                        <i class="fa-solid fa-store text-xl transition-transform"></i>
+                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-store text-lg"></i>
                     </div>
-                    <span class="text-[10px] mt-1 font-medium">ร้านค้า</span>
+                    <span class="text-[11px] leading-tight font-medium">ร้านค้า</span>
+                </a>
+                <a href="javascript:void(0)" onclick="renderSettings()"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition"
+                    data-view="settings">
+                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-bars text-lg md:hidden"></i>
+                        <i class="fa-solid fa-cog text-lg hidden md:inline"></i>
+                    </div>
+                    <span class="text-[11px] leading-tight font-medium md:hidden">เมนู</span>
+                    <span class="text-[11px] leading-tight font-medium hidden md:inline">ตั้งค่า</span>
                 </a>
             </nav>
         </div>
@@ -741,18 +752,18 @@
     <datalist id="list_addr"></datalist>
 
     <!-- Firebase Data Layer (must load before inline scripts) -->
-    <script src="js/firebase-config.js?v=55"></script>
-    <script src="js/db.js?v=55"></script>
+    <script src="js/firebase-config.js?v=56"></script>
+    <script src="js/db.js?v=56"></script>
 
     <!-- Modular Views -->
-    <script src="js/utils.js?v=55"></script>
-    <script src="js/app.js?v=55"></script>
-    <script src="js/views/dashboard.js?v=55"></script>
-    <script src="js/views/map.js?v=55"></script>
-    <script src="js/views/furniture.js?v=55"></script>
-    <script src="js/views/rooms.js?v=55"></script>
-    <script src="js/views/settings.js?v=55"></script>
-    <script src="js/views/messaging.js?v=55"></script>
+    <script src="js/utils.js?v=56"></script>
+    <script src="js/app.js?v=56"></script>
+    <script src="js/views/dashboard.js?v=56"></script>
+    <script src="js/views/map.js?v=56"></script>
+    <script src="js/views/furniture.js?v=56"></script>
+    <script src="js/views/rooms.js?v=56"></script>
+    <script src="js/views/settings.js?v=56"></script>
+    <script src="js/views/messaging.js?v=56"></script>
 
     <!-- Floating Bottom-Right Chat Notification Container -->
     <div id="bottomRightChatNotifContainer" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-3 max-w-sm w-full pointer-events-none sm:max-w-md"></div>

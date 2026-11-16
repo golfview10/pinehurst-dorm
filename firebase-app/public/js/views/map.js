@@ -23,26 +23,49 @@
                 { id: 'N', title: 'Zone N', match: ['N', ...genSeries('N', 8)] }
             ];
 
+            // Collect active zones for quick filter pills
+            const activeZones = [];
+            const usedBuildingsForZones = new Set();
+            ZONES_CONFIG.forEach(zone => {
+                const zb = allBuildings.filter(b => zone.match.includes(b));
+                if (zb.length > 0) {
+                    zb.forEach(b => usedBuildingsForZones.add(b));
+                    activeZones.push({ id: zone.id, title: zone.title, count: zb.length });
+                }
+            });
+            const remainingBldgs = allBuildings.filter(b => !usedBuildingsForZones.has(b));
+            if (remainingBldgs.length > 0) {
+                activeZones.push({ id: 'OTHER', title: 'อื่นๆ', count: remainingBldgs.length });
+            }
+
             let html = `
                 <div class="flex flex-col h-full fade-in-up relative">
-                    <div class="px-6 pt-6 pb-4 bg-white shadow-sm flex flex-col md:flex-row md:justify-between md:items-center sticky top-0 z-30 gap-4 border-b border-gray-100">
-                        <div class="flex items-center justify-between w-full md:w-auto">
-                            <h2 class="font-bold text-xl text-gray-800 flex items-center"><i class="fa-solid fa-map-location-dot mr-2 text-emerald-500"></i> ผังโครงการ</h2>
-                        </div>
-                        <div class="flex items-center w-full md:w-auto space-x-2">
-                            <div class="relative flex-1 md:w-64">
-                                <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-                                <input type="text" id="mapRoomSearch" onkeyup="handleMapSearch(this.value)" placeholder="ค้นหาเบอร์ห้อง..." class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition shadow-sm">
+                    <div class="px-3.5 md:px-6 pt-3.5 md:pt-5 pb-3 bg-white shadow-xs flex flex-col sticky top-0 z-30 gap-2.5 border-b border-gray-100">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="font-extrabold text-lg md:text-xl text-gray-900 flex items-center shrink-0">
+                                <i class="fa-solid fa-map-location-dot mr-2 text-emerald-500"></i>ผังตึก / โซน
+                            </h2>
+                            <div class="relative flex-1 max-w-[220px] md:max-w-xs">
+                                <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-xs"></i>
+                                <input type="text" id="mapRoomSearch" onkeyup="handleMapSearch(this.value)" placeholder="ค้นหาเลขห้อง..." class="w-full pl-8 pr-3 py-1.5 md:py-2 text-xs md:text-sm bg-gray-50/80 border border-gray-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
                             </div>
                         </div>
+                        ${activeZones.length > 1 ? `
+                        <div class="mobile-pill-scroll gap-1.5 pb-0.5">
+                            <button type="button" onclick="filterVisualMapZone('ALL')" data-zone-btn="ALL" class="map-zone-pill shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-2xs transition">ทุกโซน (${allBuildings.length})</button>
+                            ${activeZones.map(z => `
+                                <button type="button" onclick="filterVisualMapZone('${z.id}')" data-zone-btn="${z.id}" class="map-zone-pill shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">${z.title} (${z.count})</button>
+                            `).join('')}
+                        </div>
+                        ` : ''}
                     </div>
-                    <div class="p-6 space-y-6 pb-24 overflow-y-auto">
+                    <div class="p-3.5 md:p-6 space-y-4 md:space-y-6 pb-24 overflow-y-auto">
                         <div id="mapSearchResults" class="hidden"></div>
-                        <div id="mapDefaultContent" class="space-y-6">
-                            <div class="bg-white rounded-xl p-3 border border-gray-100 shadow-sm flex flex-wrap items-center gap-3">
-                                <span class="text-xs font-bold text-gray-500 mr-1"><i class="fa-solid fa-palette mr-1"></i>หมายเหตุสี:</span>
-                                ${getBuildingStripeConfig().map(c => `<span class="inline-flex items-center text-[11px] font-bold"><span class="w-4 h-4 rounded mr-1.5 border" style="background:${c.color};border-color:${c.color}"></span><span class="text-gray-700">${c.label}</span></span>`).join('')}
-                                <button onclick="openBuildingStripeEditor()" class="ml-auto text-gray-400 hover:text-pink-500 transition text-xs" title="แก้ไขแถบสีตึก"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <div id="mapDefaultContent" class="space-y-4 md:space-y-6">
+                            <div class="bg-white rounded-2xl p-3 border border-gray-100 shadow-2xs flex flex-wrap items-center gap-2.5">
+                                <span class="text-xs font-bold text-gray-500 mr-1"><i class="fa-solid fa-palette mr-1 text-pink-500"></i>แถบสีตึก:</span>
+                                ${getBuildingStripeConfig().map(c => `<span class="inline-flex items-center text-[11px] font-bold bg-gray-50 px-2 py-0.5 rounded-lg border border-gray-100"><span class="w-3 h-3 rounded-full mr-1.5" style="background:${c.color};"></span><span class="text-gray-700">${c.label}</span></span>`).join('') || '<span class="text-xs text-gray-400">ยังไม่ได้กำหนด</span>'}
+                                <button onclick="openBuildingStripeEditor()" class="ml-auto text-gray-500 hover:text-pink-600 bg-gray-50 hover:bg-pink-50 px-2.5 py-1 rounded-lg transition text-xs font-semibold flex items-center gap-1" title="แก้ไขแถบสีตึก"><i class="fa-solid fa-pen-to-square"></i><span class="hidden sm:inline">ตั้งค่าสี</span></button>
                             </div>
             `;
 
@@ -58,9 +81,12 @@
                     zoneBuildings.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
                     html += `
-                        <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-                            <h3 class="text-base font-bold text-gray-700 mb-3 border-l-4 border-pink-400 pl-3 flex items-center bg-pink-50 py-2 rounded-r-lg"><i class="fa-solid fa-map-pin mr-2 text-pink-400"></i>${zone.title} <span class="text-xs text-gray-400 font-normal ml-2">(${zoneBuildings.length} ตึก)</span></h3>
-                            <div class="flex flex-wrap gap-3">
+                        <div class="map-zone-section bg-white rounded-2xl p-3.5 md:p-4 border border-gray-100 shadow-xs" data-zone-section="${zone.id}">
+                            <h3 class="text-sm md:text-base font-extrabold text-gray-800 mb-3 border-l-4 border-emerald-500 pl-3 flex items-center justify-between bg-emerald-50/60 py-2 pr-3 rounded-r-xl">
+                                <span class="flex items-center"><i class="fa-solid fa-building-user mr-2 text-emerald-600"></i>${zone.title}</span>
+                                <span class="text-xs text-emerald-700 font-bold bg-white px-2.5 py-0.5 rounded-full border border-emerald-100">${zoneBuildings.length} ตึก</span>
+                            </h3>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-wrap gap-2.5 md:gap-3">
                                 ${zoneBuildings.map(bldg => generateCompactBuildingCard(bldg)).join('')}
                             </div>
                         </div>
@@ -73,9 +99,12 @@
             if (otherBuildings.length > 0) {
                 otherBuildings.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
                 html += `
-                    <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-                        <h3 class="text-base font-bold text-gray-700 mb-3 border-l-4 border-pink-400 pl-3 flex items-center bg-pink-50 py-2 rounded-r-lg"><i class="fa-solid fa-map-pin mr-2 text-pink-400"></i>อื่นๆ</h3>
-                        <div class="flex flex-wrap gap-3">
+                    <div class="map-zone-section bg-white rounded-2xl p-3.5 md:p-4 border border-gray-100 shadow-xs" data-zone-section="OTHER">
+                        <h3 class="text-sm md:text-base font-extrabold text-gray-800 mb-3 border-l-4 border-emerald-500 pl-3 flex items-center justify-between bg-emerald-50/60 py-2 pr-3 rounded-r-xl">
+                            <span class="flex items-center"><i class="fa-solid fa-building-user mr-2 text-emerald-600"></i>อื่นๆ</span>
+                            <span class="text-xs text-emerald-700 font-bold bg-white px-2.5 py-0.5 rounded-full border border-emerald-100">${otherBuildings.length} ตึก</span>
+                        </h3>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-wrap gap-2.5 md:gap-3">
                             ${otherBuildings.map(bldg => generateCompactBuildingCard(bldg)).join('')}
                         </div>
                     </div>
@@ -87,8 +116,25 @@
             updateActiveNav(1);
         }
 
+        window.filterVisualMapZone = function(zoneId) {
+            document.querySelectorAll('.map-zone-pill').forEach(btn => {
+                const isMatch = btn.getAttribute('data-zone-btn') === zoneId;
+                btn.className = isMatch
+                    ? 'map-zone-pill shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-2xs transition'
+                    : 'map-zone-pill shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition';
+            });
+            document.querySelectorAll('.map-zone-section').forEach(sec => {
+                if (zoneId === 'ALL' || sec.getAttribute('data-zone-section') === zoneId) {
+                    sec.classList.remove('hidden');
+                } else {
+                    sec.classList.add('hidden');
+                }
+            });
+        };
+
         function generateCompactBuildingCard(bldg) {
             const rooms = STATE.data.filter(r => parseRoomInfo(r.roomNo).building === bldg);
+            const totalRooms = rooms.length;
 
             // Calculate total roomPrice for occupied rooms in this building
             const bldgTotalRent = rooms
@@ -100,10 +146,7 @@
             if (STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0) {
                 STATE.projectRoomStatuses.forEach(s => {
                     let cnt = rooms.filter(r => r.status === s.name || (s.name === 'ห้องว่าง' && (r.status === 'ว่าง' || !r.status))).length;
-                    let isExpiring = false;
-                    
                     if (s.name.includes('จอง')) {
-                        // separate expired bookings
                         const expired = rooms.filter(r => (r.status === s.name) && isBookingExpired(r)).length;
                         cnt -= expired;
                         statusesToRender.push({ name: s.name, count: cnt, color: s.color, isHex: s.colorType === 'hex' });
@@ -113,7 +156,6 @@
                     }
                 });
             } else {
-                // fallbacks
                 const vacant = rooms.filter(r => r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status).length;
                 const reserved = rooms.filter(r => (r.status === 'ห้องจอง' || r.status === 'จอง') && !isBookingExpired(r)).length;
                 const expired = rooms.filter(r => (r.status === 'ห้องจอง' || r.status === 'จอง') && isBookingExpired(r)).length;
@@ -135,42 +177,84 @@
             const stripeMap = getBuildingStripeMap();
             const stripe = stripeMap[bldg];
             const headerStyle = stripe ? `style="background:${stripe.color}"` : '';
-            const headerClass = stripe ? 'text-white py-2 font-bold text-xl transition flex items-center justify-center min-h-[44px]' : 'bg-gray-800 text-white py-2 font-bold text-xl group-hover:bg-emerald-600 transition flex items-center justify-center min-h-[44px]';
+            const headerClass = stripe
+                ? 'text-white py-2 px-3 font-extrabold text-base md:text-xl transition flex items-center justify-between md:justify-center min-h-[40px] md:min-h-[44px]'
+                : 'bg-gray-800 text-white py-2 px-3 font-extrabold text-base md:text-xl group-hover:bg-emerald-600 transition flex items-center justify-between md:justify-center min-h-[40px] md:min-h-[44px]';
 
-            let statusesHtml = `<div class="flex flex-wrap gap-1 w-full mt-1 justify-center">`;
-            statusesToRender.forEach(st => {
+            // Separate primary vs secondary statuses for ultra-clean mobile card
+            const primaryNames = ['ว่าง', 'ห้องว่าง', 'ไม่ว่าง', 'จอง', 'ห้องจอง'];
+            const primaryStatuses = statusesToRender.filter(st => primaryNames.includes(st.name));
+            const secondaryActiveStatuses = statusesToRender.filter(st => !primaryNames.includes(st.name) && st.count > 0);
+
+            const renderStatusCell = (st, isMobileCompact = false) => {
                 let bgStyle = '', textStyle = '', bgClass = '', textClass = '';
                 if (st.isHex) {
-                    bgStyle = `style="background-color: ${st.color}40;"`; // 40 is ~25% opacity in hex
+                    bgStyle = `style="background-color: ${st.color}26;"`;
                     textStyle = `style="color: ${st.color};"`;
-                    bgClass = `bg-gray-100`; // fallback base
+                    bgClass = `bg-gray-50`;
                     textClass = st.count > 0 ? '' : 'text-gray-400';
                 } else {
-                    bgClass = `bg-${st.color}-200`;
+                    bgClass = st.count > 0 ? `bg-${st.color}-100/90 border border-${st.color}-200/70` : `bg-gray-100/70 border border-gray-200/50`;
                     textClass = st.count > 0 ? `text-${st.color}-700` : `text-gray-400`;
                 }
-                
                 let label = st.name === 'ห้องออกคืนประกัน' ? 'คืน' : st.name === 'ห้องตัดหนี' ? 'ตัดหนี' : st.name.replace('ห้อง', '');
 
-                statusesHtml += `
-                    <div class="flex flex-col items-center ${bgClass} rounded py-1 flex-1 min-w-[28%] max-w-[32%]" ${bgStyle}>
+                if (isMobileCompact) {
+                    return `
+                        <div class="flex flex-col items-center justify-center ${bgClass} rounded-xl py-1.5 px-1" ${bgStyle}>
+                            <span class="text-base font-black leading-none ${textClass}" ${st.isHex && st.count > 0 ? textStyle : ''}>${st.count}</span>
+                            <span class="text-[10px] font-bold mt-0.5 ${textClass} truncate max-w-full" ${st.isHex ? textStyle : ''}>${label}</span>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="flex flex-col items-center ${bgClass} rounded-lg py-1 flex-1 min-w-[28%] max-w-[32%]" ${bgStyle}>
                         <span class="text-lg font-extrabold ${textClass}" ${st.isHex && st.count > 0 ? textStyle : ''}>${st.count}</span>
                         <span class="text-[9px] font-bold ${textClass}" ${st.isHex ? textStyle : ''}>${label}</span>
                     </div>
                 `;
-            });
-            statusesHtml += `</div>`;
+            };
+
+            const mobilePrimaryHtml = `
+                <div class="md:hidden w-full space-y-1.5 mt-1">
+                    <div class="grid grid-cols-3 gap-1.5 w-full">
+                        ${primaryStatuses.map(st => renderStatusCell(st, true)).join('')}
+                    </div>
+                    ${secondaryActiveStatuses.length > 0 ? `
+                        <div class="flex flex-wrap gap-1 pt-0.5 justify-center">
+                            ${secondaryActiveStatuses.map(st => {
+                                let label = st.name === 'ห้องออกคืนประกัน' ? 'คืนประกัน' : st.name === 'ห้องตัดหนี' ? 'ตัดหนี' : st.name.replace('ห้อง', '');
+                                const pillColor = st.isHex ? '' : `bg-${st.color}-50 text-${st.color}-700 border-${st.color}-200`;
+                                const pillStyle = st.isHex ? `style="background:${st.color}18;color:${st.color};border-color:${st.color}40;"` : '';
+                                return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${pillColor}" ${pillStyle}>${label} ${st.count}</span>`;
+                            }).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+
+            const desktopStatusesHtml = `
+                <div class="hidden md:flex flex-wrap gap-1 w-full mt-1 justify-center">
+                    ${statusesToRender.map(st => renderStatusCell(st, false)).join('')}
+                </div>
+            `;
 
             return `
-                <div onclick="filterTableByBuilding('${bldg}')" class="w-40 bg-white rounded-xl shadow-sm cursor-pointer hover:shadow-md transition border border-gray-200 overflow-hidden text-center group transform hover:-translate-y-1 flex flex-col">
-                    <div class="${headerClass}" ${headerStyle}>${bldg}</div>
+                <div onclick="filterTableByBuilding('${bldg}')" class="w-full md:w-44 bg-white rounded-2xl shadow-xs cursor-pointer hover:shadow-md transition border border-gray-200/90 overflow-hidden text-center group transform hover:-translate-y-0.5 flex flex-col">
+                    <div class="${headerClass}" ${headerStyle}>
+                        <span>${bldg}</span>
+                        <span class="md:hidden text-[10px] font-semibold bg-black/20 px-2 py-0.5 rounded-full">${totalRooms} ห้อง</span>
+                    </div>
                     
-                    <div class="flex-1 flex flex-col justify-center items-center bg-gray-50 p-2">
-                        <div class="text-[10px] text-gray-400 mb-0.5">ทั้งหมด ${rooms.length} ห้อง</div>
-                        <div class="text-[11px] font-bold text-emerald-600 mb-1 flex items-center justify-center gap-0.5" title="ยอดรวมค่าห้อง (สถานะไม่ว่าง)">
-                            <span>ยอดรวม ฿${bldgTotalRent.toLocaleString()}</span>
+                    <div class="flex-1 flex flex-col justify-between items-center bg-white md:bg-gray-50 p-2.5 md:p-2">
+                        <div class="w-full">
+                            <div class="hidden md:block text-[10px] text-gray-400 mb-0.5">ทั้งหมด ${totalRooms} ห้อง</div>
+                            <div class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50/80 border border-emerald-100 rounded-lg py-0.5 px-2 mb-1.5 flex items-center justify-center gap-1" title="ยอดรวมค่าห้อง (สถานะไม่ว่าง)">
+                                <span>฿${bldgTotalRent.toLocaleString()}</span>
+                            </div>
                         </div>
-                        ${statusesHtml}
+                        ${mobilePrimaryHtml}
+                        ${desktopStatusesHtml}
                     </div>
                 </div>`;
         }

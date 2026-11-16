@@ -23,7 +23,7 @@
             window.SafeStorage.setItem('dms_dash_cols', STATE._dashCols);
             const grid = document.getElementById('dashTypeGrid');
             const label = document.getElementById('dashColLabel');
-            if (grid) grid.style.gridTemplateColumns = `repeat(${STATE._dashCols}, minmax(0, 1fr))`;
+            if (grid) grid.style.setProperty('--dash-cols', STATE._dashCols);
             if (label) label.textContent = STATE._dashCols;
         }
 
@@ -174,62 +174,78 @@
             const reservedDef = CARD_DEFS.find(c => c.label.includes('จอง') || c.id === 'reserved') || CARD_DEFS[0];
             const reservedAll = STATE.data.filter(reservedDef.filterFn);
             const expiredBooking = reservedAll.filter(r => isBookingExpired(r)).length;
+            const vacantAllCount = STATE.data.filter(r => r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status).length;
+            const occupiedAllCount = occupiedRooms.length;
+            const reservedAllCount = reservedAll.length;
+            const otherAllCount = Math.max(0, total - vacantAllCount - occupiedAllCount - reservedAllCount);
+            const occupancyPct = total > 0 ? Math.round((occupiedAllCount / total) * 100) : 0;
+            const vacantPct = total > 0 ? Math.round((vacantAllCount / total) * 100) : 0;
+            const reservedPct = total > 0 ? Math.round((reservedAllCount / total) * 100) : 0;
 
             function createDashCard(config) {
                 const { id, color, icon, label, info, expiredCount, isHex, isSummary, isRevenue, customValue, subLabel } = config;
                 const s = getCardStyles(color, isHex);
+                const isGrouped = !isRevenue && info && info.mode !== 'single' && info.groups && info.groups.length > 0;
+                const mobileSpanClass = (isGrouped || isRevenue) ? 'col-span-2 md:col-span-1' : 'col-span-1';
+
                 return `
-                        <div onclick="renderRoomListByStatus('${id.replace(/'/g, "\\'")}')" class="bg-white p-3 md:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border ${isSummary ? 'border-teal-200 ring-1 ring-teal-400/20' : (isRevenue ? 'border-emerald-200 ring-1 ring-emerald-400/20' : 'border-gray-100')} flex flex-col justify-between cursor-pointer hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] ${s.hoverBorder} hover:-translate-y-1 transition-all duration-300 group min-h-[120px] md:min-h-[160px] relative overflow-hidden">
+                        <div onclick="renderRoomListByStatus('${id.replace(/'/g, "\\'")}')" class="${mobileSpanClass} bg-white p-3.5 md:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border ${isSummary ? 'border-teal-200 ring-1 ring-teal-400/20' : (isRevenue ? 'border-emerald-200 ring-1 ring-emerald-400/20 bg-gradient-to-br from-white to-emerald-50/40' : 'border-gray-100')} flex flex-col justify-between cursor-pointer hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] ${s.hoverBorder} hover:-translate-y-0.5 transition-all duration-300 group min-h-[108px] md:min-h-[160px] relative overflow-hidden">
                             <!-- Subtle Glow -->
-                            <div class="absolute -right-12 -top-12 w-40 h-40 ${s.glowClass} rounded-full blur-2xl transition-opacity duration-500 pointer-events-none" ${s.glowStyle}></div>
+                            <div class="absolute -right-12 -top-12 w-36 h-36 ${s.glowClass} rounded-full blur-2xl transition-opacity duration-500 pointer-events-none" ${s.glowStyle}></div>
                             
-                            <div class="flex justify-between items-start mb-2 md:mb-4 shrink-0 z-10 relative">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-8 h-8 md:w-10 md:h-10 rounded-xl ${s.iconBoxClass} flex items-center justify-center group-hover:scale-105 transition-transform duration-300" ${s.iconBoxStyle}>
-                                        <i class="fa-solid ${icon} text-lg"></i>
+                            <div class="flex justify-between items-start mb-2 md:mb-3 shrink-0 z-10 relative">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="w-8 h-8 md:w-10 md:h-10 rounded-xl ${s.iconBoxClass} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-300" ${s.iconBoxStyle}>
+                                        <i class="fa-solid ${icon} text-sm md:text-lg"></i>
                                     </div>
-                                    <div>
+                                    <div class="min-w-0">
                                         <div class="flex items-center gap-1.5 flex-wrap">
-                                            <span class="text-gray-600 text-sm font-bold tracking-wide">${label}</span>
+                                            <span class="text-gray-700 text-xs md:text-sm font-extrabold tracking-wide leading-snug">${label}</span>
                                             ${isSummary ? `<span class="text-[9px] font-extrabold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded-full">สรุปยอด</span>` : ''}
-                                            ${isRevenue ? `<span class="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">ยอดเงิน</span>` : ''}
+                                            ${isRevenue ? `<span class="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">รายเดือน</span>` : ''}
                                         </div>
                                     </div>
                                 </div>
-                                <div class="w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                    <i class="fa-solid fa-arrow-right text-[11px] text-gray-300 ${s.textClass}" ${s.textStyle}></i>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${isGrouped ? `
+                                        <span class="md:hidden text-xs font-extrabold px-2 py-0.5 rounded-full bg-gray-100 text-gray-800">รวม ${info ? info.total : 0}</span>
+                                    ` : ''}
+                                    <div class="w-5 h-5 flex items-center justify-center text-gray-300 group-hover:text-gray-500 transition">
+                                        <i class="fa-solid fa-chevron-right text-[10px] ${s.textClass}" ${s.textStyle}></i>
+                                    </div>
                                 </div>
                             </div>
 
                             ${isRevenue ? `
-                                <div class="flex flex-col justify-center flex-1 z-10 relative pb-2">
+                                <div class="flex items-baseline justify-between flex-1 z-10 relative pt-1">
                                     <div class="flex flex-col">
                                         <span class="text-2xl sm:text-3xl font-black text-emerald-600 tracking-tight leading-tight">${customValue}</span>
-                                        ${subLabel ? `<span class="text-[11px] font-medium text-gray-400 mt-1">${subLabel}</span>` : ''}
+                                        ${subLabel ? `<span class="text-[11px] font-medium text-gray-500 mt-0.5">${subLabel}</span>` : ''}
                                     </div>
+                                    <span class="md:hidden text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2.5 py-1 rounded-xl">ดูรายละเอียด <i class="fa-solid fa-arrow-right ml-0.5 text-[9px]"></i></span>
                                 </div>
                             ` : (info && info.mode === 'single' ? `
-                                <div class="flex flex-col justify-center flex-1 z-10 relative pb-2">
-                                    <div class="flex items-baseline gap-2">
-                                        <span class="text-5xl font-extrabold text-gray-800 tracking-tight">${info.total}</span>
-                                        ${expiredCount > 0 ? `<span class="text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-100 px-2 py-0.5 rounded-full shadow-sm" title="หลุดจอง (เกินกำหนด)">${expiredCount} หลุด</span>` : ''}
+                                <div class="flex flex-col justify-end flex-1 z-10 relative pt-1">
+                                    <div class="flex items-baseline justify-between gap-2">
+                                        <span class="text-3xl md:text-5xl font-black text-gray-800 tracking-tight leading-none">${info.total}</span>
+                                        ${expiredCount > 0 ? `<span class="text-[10px] md:text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full shadow-2xs" title="หลุดจอง (เกินกำหนด)">${expiredCount} หลุด</span>` : `<span class="text-[11px] text-gray-400 font-medium">ห้อง</span>`}
                                     </div>
                                 </div>
                             ` : `
-                                <div class="flex-1 overflow-y-auto pr-1 space-y-1.5 scrollbar-hide mb-3 max-h-[120px] z-10 relative mt-1">
+                                <div class="grid grid-cols-2 md:grid-cols-1 gap-1.5 md:overflow-y-auto md:pr-1 scrollbar-hide mb-2 md:mb-3 md:max-h-[120px] z-10 relative mt-1">
                                     ${info && info.groups ? info.groups.map(g => `
                                         <div onclick="event.stopPropagation(); renderRoomListByStatus('${id.replace(/'/g, "\\'")}', { groupName: '${g.name.replace(/'/g, "\\'")}' })" 
-                                             class="flex items-center justify-between cursor-pointer bg-gray-50/50 ${s.itemHover} px-3 py-2 rounded-xl border border-transparent ${s.hoverBorder} transition-colors group/item">
-                                            <span class="text-xs font-medium text-gray-500 group-hover/item:text-gray-700 transition-colors">${g.name}</span>
-                                            <span class="text-sm font-bold text-gray-700 ${s.textClass} transition-colors leading-none" ${s.textStyle}>${g.count}</span>
+                                             class="flex items-center justify-between cursor-pointer bg-gray-50/90 ${s.itemHover} px-2.5 py-2 rounded-xl border border-gray-100 ${s.hoverBorder} transition-colors group/item">
+                                            <span class="text-xs font-semibold text-gray-600 group-hover/item:text-gray-900 truncate mr-1.5">${g.name}</span>
+                                            <span class="text-sm font-extrabold text-gray-800 ${s.textClass} shrink-0 leading-none" ${s.textStyle}>${g.count}</span>
                                         </div>
                                     `).join('') : ''}
                                 </div>
-                                <div class="shrink-0 pt-3 border-t border-gray-50 flex items-center justify-between z-10 relative">
-                                    <span class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">รวมทั้งหมด</span>
+                                <div class="shrink-0 pt-2 border-t border-gray-100 flex items-center justify-between z-10 relative">
+                                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">รวมทั้งหมด</span>
                                     <div class="flex items-baseline gap-1.5">
-                                        <span class="text-2xl font-extrabold text-gray-800 leading-none">${info ? info.total : 0}</span>
-                                        ${expiredCount > 0 ? `<span class="text-[9px] font-bold text-orange-600 bg-orange-50 border border-orange-100 px-1.5 py-0.5 rounded-full">${expiredCount} หลุด</span>` : ''}
+                                        <span class="text-xl md:text-2xl font-black text-gray-800 leading-none">${info ? info.total : 0}</span>
+                                        ${expiredCount > 0 ? `<span class="text-[10px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded-full">${expiredCount} หลุด</span>` : ''}
                                     </div>
                                 </div>
                             `)}
@@ -254,7 +270,6 @@
 
             let typeHtml = '';
             if (categoryMap.size > 0) {
-                // Sort categories: multi-type groups first, then single-type, alphabetically within each
                 const sortedCats = [...categoryMap.keys()].sort((a, b) => {
                     const aMulti = categoryMap.get(a).length > 1 ? 0 : 1;
                     const bMulti = categoryMap.get(b).length > 1 ? 0 : 1;
@@ -266,31 +281,32 @@
                     const totalCount = types.reduce((s, t) => s + t.count, 0);
 
                     if (types.length === 1) {
-                        // Single type in category — show compact card like before
                         const t = types[0];
                         typeHtml += `
-                        <div onclick="renderAvailableRoomsByType('${t.name.replace(/'/g, "\\'")}')" class="bg-white p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col cursor-pointer hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:border-emerald-200 hover:-translate-y-1 transition-all duration-300 group h-full min-h-[240px] relative overflow-hidden">
+                        <div onclick="renderAvailableRoomsByType('${t.name.replace(/'/g, "\\'")}')" class="bg-white p-3.5 md:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-row md:flex-col items-center md:items-stretch justify-between cursor-pointer hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:border-emerald-200 hover:-translate-y-0.5 transition-all duration-300 group md:min-h-[220px] relative overflow-hidden gap-3">
                             <div class="absolute -right-12 -top-12 w-40 h-40 bg-emerald-500 opacity-[0.03] group-hover:opacity-[0.08] rounded-full blur-2xl transition-opacity duration-500 pointer-events-none"></div>
                             
-                            <div class="flex justify-between items-start mb-4 z-10 relative">
-                                <div class="flex items-center gap-3 w-full">
-                                    <div class="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-emerald-500 text-white shadow-emerald-500/30 shadow-sm flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-300">
-                                        <i class="fa-solid fa-door-closed text-lg"></i>
+                            <div class="flex items-start md:items-center gap-3 flex-1 min-w-0 z-10 relative">
+                                <div class="w-10 h-10 rounded-xl ${t.count > 0 ? 'bg-emerald-500 text-white shadow-emerald-500/25' : 'bg-gray-100 text-gray-400'} shadow-sm flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-door-open text-base"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <h3 class="text-sm font-extrabold text-gray-800 group-hover:text-emerald-600 transition truncate">${t.name}</h3>
+                                        <span class="inline-block text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/70">${t.price} ฿</span>
                                     </div>
-                                    <div class="flex-1 min-w-0">
-                                        <h3 class="text-sm font-bold text-gray-700 group-hover:text-emerald-600 transition truncate">${t.name}</h3>
-                                        <span class="inline-block text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 mt-0.5">${t.price} ฿</span>
-                                    </div>
+                                    <div class="text-xs text-gray-500 line-clamp-1 md:hidden mt-1">${t.detail || 'แตะเพื่อดูรายการห้องว่าง'}</div>
                                 </div>
                             </div>
                             
-                            <div class="flex flex-col items-center justify-center flex-1 my-2 z-10 relative">
-                                <span class="text-5xl font-extrabold text-gray-800 tracking-tight group-hover:scale-105 transition-transform duration-300">${t.count}</span>
-                                <span class="text-[10px] font-semibold text-gray-400 mt-1 uppercase tracking-widest">ว่าง</span>
+                            <!-- Mobile Right Badge / Desktop Center Count -->
+                            <div class="flex md:flex-col items-center justify-center md:flex-1 md:my-2 z-10 relative shrink-0 bg-emerald-50/70 md:bg-transparent px-3.5 py-2 md:p-0 rounded-xl border border-emerald-100 md:border-0 min-w-[74px]">
+                                <span class="text-2xl md:text-5xl font-black ${t.count > 0 ? 'text-emerald-600 md:text-gray-800' : 'text-gray-300'} tracking-tight leading-none">${t.count}</span>
+                                <span class="text-[10px] font-bold text-emerald-700/70 md:text-gray-400 ml-1.5 md:ml-0 md:mt-1 uppercase">ว่าง</span>
                             </div>
                             
-                            <div class="w-full mt-auto z-10 relative">
-                                <div class="text-[11px] text-gray-500 line-clamp-2 min-h-[2.5em] bg-gray-50/50 p-2 rounded-lg border border-transparent group-hover:border-gray-100 transition-colors">
+                            <div class="hidden md:block w-full mt-auto z-10 relative">
+                                <div class="text-[11px] text-gray-500 line-clamp-2 min-h-[2.5em] bg-gray-50/70 p-2 rounded-lg border border-transparent group-hover:border-gray-100 transition-colors">
                                     ${t.detail || '-'}
                                 </div>
                             </div>
@@ -298,36 +314,39 @@
                     } else {
                         // Multi-type category — grouped card
                         typeHtml += `
-                        <div class="bg-white p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:border-indigo-200 transition-all duration-300 h-full min-h-[240px] max-h-[280px] relative overflow-hidden group">
+                        <div class="bg-white p-4 md:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:border-indigo-200 transition-all duration-300 h-full md:min-h-[220px] md:max-h-[280px] relative overflow-hidden group">
                             <div class="absolute -right-12 -top-12 w-40 h-40 bg-indigo-500 opacity-[0.03] group-hover:opacity-[0.08] rounded-full blur-2xl transition-opacity duration-500 pointer-events-none"></div>
                             
-                            <div class="flex justify-between items-start mb-4 z-10 relative shrink-0">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-indigo-500 text-white shadow-indigo-500/30 shadow-sm flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-300">
-                                        <i class="fa-solid fa-layer-group text-lg"></i>
+                            <div class="flex justify-between items-center mb-3 z-10 relative shrink-0 pb-2.5 border-b border-gray-100">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-indigo-500 text-white shadow-indigo-500/25 shadow-sm flex items-center justify-center shrink-0">
+                                        <i class="fa-solid fa-layer-group text-base"></i>
                                     </div>
                                     <div>
-                                        <h3 class="text-sm font-bold text-gray-700 tracking-wide">${cat}</h3>
-                                        <span class="inline-block text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100 mt-0.5">หมวดหมู่</span>
+                                        <h3 class="text-sm font-extrabold text-gray-800 tracking-wide">${cat}</h3>
+                                        <span class="inline-block text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100 mt-0.5">${types.length} รูปแบบราคา</span>
                                     </div>
                                 </div>
-                                <div class="flex flex-col items-end">
-                                    <span class="text-2xl font-extrabold text-indigo-600 leading-none">${totalCount}</span>
-                                    <span class="text-[9px] font-semibold text-gray-400 uppercase tracking-widest mt-1">ว่างรวม</span>
+                                <div class="flex items-baseline gap-1 bg-indigo-50 px-3 py-1.5 rounded-xl border border-indigo-100">
+                                    <span class="text-xl md:text-2xl font-black text-indigo-600 leading-none">${totalCount}</span>
+                                    <span class="text-[10px] font-bold text-indigo-500">ว่างรวม</span>
                                 </div>
                             </div>
                             
-                            <div class="flex-1 overflow-y-auto pr-1 space-y-2 scrollbar-hide z-10 relative">
+                            <div class="flex-1 md:overflow-y-auto md:pr-1 space-y-2 scrollbar-hide z-10 relative">
                                 ${types.map(t => `
-                                <div onclick="renderAvailableRoomsByType('${t.name.replace(/'/g, "\\'")}')" class="cursor-pointer p-2.5 rounded-xl bg-gray-50/50 border border-transparent hover:border-indigo-200 hover:bg-indigo-50/30 transition-all group/sub flex flex-col justify-between">
-                                    <div class="flex items-center justify-between mb-1">
-                                        <span class="text-xs font-bold text-gray-700 group-hover/sub:text-indigo-600 transition truncate mr-2">${t.name}</span>
-                                        <div class="flex items-center gap-2 shrink-0">
-                                            <span class="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md border border-indigo-100">${t.price} ฿</span>
-                                            <span class="text-base font-extrabold ${t.count > 0 ? 'text-gray-800' : 'text-gray-300'} group-hover/sub:text-indigo-600 transition w-4 text-right">${t.count}</span>
+                                <div onclick="renderAvailableRoomsByType('${t.name.replace(/'/g, "\\'")}')" class="cursor-pointer p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:border-indigo-200 hover:bg-indigo-50/40 transition-all group/sub flex items-center justify-between gap-2">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs font-extrabold text-gray-800 group-hover/sub:text-indigo-600 transition truncate">${t.name}</span>
+                                            <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md border border-indigo-100 shrink-0">${t.price} ฿</span>
                                         </div>
+                                        ${t.detail ? `<div class="text-[11px] text-gray-500 truncate mt-0.5">${t.detail}</div>` : ''}
                                     </div>
-                                    <div class="text-[10px] text-gray-400 truncate w-full">${t.detail || '-'}</div>
+                                    <div class="flex items-center gap-1.5 shrink-0 bg-white px-2.5 py-1 rounded-lg border border-gray-200/80">
+                                        <span class="text-base font-black ${t.count > 0 ? 'text-emerald-600' : 'text-gray-300'}">${t.count}</span>
+                                        <span class="text-[10px] text-gray-400 font-semibold">ว่าง</span>
+                                    </div>
                                 </div>`).join('')}
                             </div>
                         </div>`;
@@ -338,21 +357,49 @@
             }
 
             document.getElementById('mainContent').innerHTML = `
-                <div class="p-6 max-w-7xl mx-auto fade-in-up">
-                    <div class="flex justify-between items-center mb-6 flex-wrap gap-4">
-                        <h2 class="text-2xl font-bold text-gray-800">ภาพรวมโครงการ</h2>
-                        <div class="flex items-center gap-2.5">
-                            <button onclick="renderSettingsCardOrder()" class="bg-white border border-gray-200 text-gray-700 px-3.5 py-2 rounded-lg hover:bg-gray-50 transition text-sm font-semibold shadow-xs flex items-center hover:border-amber-300" title="จัดเรียงลำดับการ์ด">
-                                <i class="fa-solid fa-arrow-down-up-across-line mr-2 text-amber-500"></i> จัดเรียงการ์ด
+                <div class="p-3.5 md:p-6 max-w-7xl mx-auto fade-in-up">
+                    <!-- Top Header Bar -->
+                    <div class="flex justify-between items-center mb-3.5 md:mb-6 gap-2">
+                        <div>
+                            <h2 class="text-lg md:text-2xl font-extrabold text-gray-900">ภาพรวมโครงการ</h2>
+                            <p class="text-xs text-gray-500 md:hidden">สรุปสถานะห้องพักทั้งหมด ${total.toLocaleString()} ห้อง</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="renderSettingsCardOrder()" class="bg-white border border-gray-200 text-gray-700 px-2.5 md:px-3.5 py-2 rounded-xl hover:bg-gray-50 transition text-xs md:text-sm font-bold shadow-2xs flex items-center hover:border-amber-300" title="จัดเรียงลำดับการ์ด">
+                                <i class="fa-solid fa-arrow-down-up-across-line md:mr-2 text-amber-500"></i>
+                                <span class="hidden sm:inline">จัดเรียงการ์ด</span>
                             </button>
-                            <button onclick="openReportModal()" class="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition text-sm font-medium shadow flex items-center hover:shadow-md">
-                                <i class="fa-solid fa-print mr-2"></i> รายงานภาพรวม
+                            <button onclick="openReportModal()" class="bg-emerald-600 text-white px-3 md:px-4 py-2 rounded-xl hover:bg-emerald-700 transition text-xs md:text-sm font-bold shadow-sm flex items-center">
+                                <i class="fa-solid fa-print mr-1.5"></i> รายงาน
                             </button>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Visual Occupancy Banner (Visible only on phones < 768px) -->
+                    <div class="md:hidden bg-white rounded-2xl p-3.5 mb-4 border border-gray-100 shadow-xs">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-extrabold text-gray-700">อัตราการเข้าพัก</span>
+                                <span class="text-xs font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">${occupancyPct}%</span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-gray-400">ทั้งหมด ${total} ห้อง</span>
+                        </div>
+                        <!-- Multi-segment Progress Bar -->
+                        <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden flex mb-2.5">
+                            <div class="bg-red-500 h-full transition-all" style="width: ${occupancyPct}%" title="ไม่ว่าง ${occupiedAllCount}"></div>
+                            <div class="bg-emerald-500 h-full transition-all" style="width: ${vacantPct}%" title="ว่าง ${vacantAllCount}"></div>
+                            <div class="bg-amber-400 h-full transition-all" style="width: ${reservedPct}%" title="จอง ${reservedAllCount}"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-gray-600 font-semibold">
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>ว่าง ${vacantAllCount}</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span>ไม่ว่าง ${occupiedAllCount}</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>จอง ${reservedAllCount}</span>
+                            ${otherAllCount > 0 ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-gray-400"></span>อื่นๆ ${otherAllCount}</span>` : ''}
                         </div>
                     </div>
                     
                     <!-- Main Status Cards -->
-                    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-8 gap-4 mb-8">
+                    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-8 gap-2.5 md:gap-4 mb-6 md:mb-8">
                         ${CARD_DEFS.map(def => {
                             const info = def.isRevenue ? null : getCardCountGroups(def.id, def.filterFn);
                             let expired = 0;
@@ -367,6 +414,7 @@
                                 info: info, 
                                 expiredCount: expired,
                                 isHex: def.isHex,
+                                isSummary: def.isSummary,
                                 isRevenue: def.isRevenue,
                                 customValue: def.customValue,
                                 subLabel: def.subLabel
@@ -375,13 +423,16 @@
                     </div>
 
                     <!-- Vacant by Type -->
-                    <div class="bg-gray-50 rounded-2xl p-6 border border-gray-200">
-                        <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
-                            <h3 class="font-bold text-lg text-gray-700 flex items-center">
-                                <i class="fa-solid fa-layer-group mr-2 text-emerald-500"></i> 
-                                ห้องว่างแยกตามประเภท
-                            </h3>
-                            <div class="flex items-center gap-2">
+                    <div class="bg-white/60 md:bg-gray-50 rounded-2xl p-3.5 md:p-6 border border-gray-200/80">
+                        <div class="flex justify-between items-center mb-3.5 md:mb-4 flex-wrap gap-2">
+                            <div>
+                                <h3 class="font-extrabold text-base md:text-lg text-gray-800 flex items-center">
+                                    <i class="fa-solid fa-layer-group mr-2 text-emerald-500"></i> 
+                                    ห้องว่างแยกตามประเภท
+                                </h3>
+                                <p class="text-[11px] text-gray-400 md:hidden mt-0.5">แตะที่รายการเพื่อดูเลขห้องว่างในประเภทนั้น</p>
+                            </div>
+                            <div class="hidden lg:flex items-center gap-2">
                                 <div class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-lg px-2 py-1 shadow-sm">
                                     <i class="fa-solid fa-grip text-gray-400 text-xs"></i>
                                     <button onclick="changeDashCols(-1)" class="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-100 text-gray-500 text-sm font-bold transition">−</button>
@@ -390,7 +441,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div id="dashTypeGrid" class="grid gap-4" style="grid-template-columns: repeat(${STATE._dashCols || 4}, minmax(0, 1fr));">
+                        <div id="dashTypeGrid" class="grid gap-2.5 md:gap-4" style="--dash-cols: ${STATE._dashCols || 4};">
                             ${typeHtml}
                         </div>
                     </div>
@@ -412,54 +463,52 @@
 
             let html = `
                 <div class="flex flex-col h-full fade-in-up relative">
-                    <div class="px-6 pt-6 pb-4 bg-white shadow-sm flex flex-col space-y-4 sticky top-0 z-30">
-                        <div class="flex justify-between items-start flex-wrap gap-4">
-                            <div class="flex items-start">
-                                <button onclick="renderDashboard()" class="mr-3 text-gray-500 hover:text-emerald-600 bg-white p-1 rounded-full shadow w-8 h-8 flex items-center justify-center transition hover:bg-gray-50"><i class="fa-solid fa-arrow-left"></i></button>
-                                <div>
-                                    <h2 class="font-bold text-xl text-gray-800 flex items-center gap-2">
-                                        <span class="bg-emerald-100 p-1 rounded text-emerald-600"><i class="fa-solid fa-tag text-sm"></i></span>
-                                        ห้องว่างประเภท: ${type}
+                    <div class="px-3.5 md:px-6 pt-3.5 md:pt-5 pb-3 bg-white shadow-xs border-b border-gray-100 flex flex-col gap-2.5 sticky top-0 z-30">
+                        <div class="flex justify-between items-center gap-2">
+                            <div class="flex items-center min-w-0">
+                                <button onclick="renderDashboard()" class="mr-2.5 text-gray-600 hover:text-emerald-600 bg-gray-100/80 hover:bg-emerald-50 rounded-xl w-9 h-9 flex items-center justify-center transition shrink-0"><i class="fa-solid fa-arrow-left text-sm"></i></button>
+                                <div class="min-w-0">
+                                    <h2 class="font-extrabold text-base md:text-xl text-gray-900 flex items-center gap-1.5 truncate">
+                                        <span class="bg-emerald-100 p-1 rounded-lg text-emerald-600 shrink-0"><i class="fa-solid fa-tag text-xs"></i></span>
+                                        <span class="truncate">${type}</span>
                                     </h2>
-                                    <div class="flex items-center gap-3 mt-1">
-                                         <span class="text-xs font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded">ราคา: ${meta.price} ฿</span>
-                                         <p class="text-xs text-gray-500">พบทั้งหมด <span class="font-bold text-emerald-600">${allAvailable.length}</span> ห้อง</p>
+                                    <div class="flex items-center gap-2 mt-0.5">
+                                        <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full">฿${meta.price}</span>
+                                        <p class="text-xs text-gray-500">ว่าง <span class="font-extrabold text-emerald-600">${allAvailable.length}</span> ห้อง</p>
                                     </div>
                                 </div>
                             </div>
-                            <div class="flex items-center space-x-3">
-                                 <input type="hidden" id="current_view_type" value="${type}">
-                                 
-                                 <!-- Search Input -->
-                                 <div class="relative">
-                                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                         <i class="fa-solid fa-search"></i>
-                                     </div>
-                                     <input type="text" id="av_search_filter" onkeyup="filterAvailableRooms('${type}')" placeholder="ค้นหาเลขห้อง..." 
-                                        class="bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-sm shadow-sm transition w-40 md:w-56">
-                                 </div>
+                            <div class="flex rounded-xl shadow-2xs shrink-0 overflow-hidden border border-gray-200">
+                                <button onclick="exportAvailableRooms('${type}', 'excel')" class="bg-emerald-600 text-white px-2.5 md:px-3.5 py-2 hover:bg-emerald-700 transition text-xs font-bold flex items-center"><i class="fa-solid fa-file-excel md:mr-1.5"></i><span class="hidden md:inline">Excel</span></button>
+                                <button onclick="exportAvailableRooms('${type}', 'pdf')" class="bg-white text-red-500 px-2.5 py-2 hover:bg-red-50 transition text-xs font-bold flex items-center" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
+                            </div>
+                        </div>
 
-                                 <div class="relative group">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                        <i class="fa-solid fa-building"></i>
-                                    </div>
-                                    <select id="av_building_filter" onchange="filterAvailableRooms('${type}')" class="appearance-none bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-8 rounded-lg leading-tight focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-sm font-medium shadow-sm cursor-pointer hover:border-emerald-300 transition">
-                                        <option value="All">ทุกตึก / ทั้งหมด</option>
-                                        ${buildings.map(b => `<option value="${b}">ตึก ${b}</option>`).join('')}
-                                    </select>
-                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                        <i class="fa-solid fa-chevron-down text-xs"></i>
-                                    </div>
-                                 </div>
-                                 <div class="flex rounded-lg shadow-sm">
-                                    <button onclick="exportAvailableRooms('${type}', 'excel')" class="bg-emerald-600 text-white px-4 py-2 rounded-l-lg hover:bg-emerald-700 transition text-sm font-medium border-r border-emerald-700 flex items-center"><i class="fa-solid fa-file-excel mr-2"></i>Export</button>
-                                    <button onclick="exportAvailableRooms('${type}', 'pdf')" class="bg-white text-red-500 border border-gray-200 px-3 py-2 rounded-r-lg hover:bg-red-50 transition text-sm font-medium flex items-center" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
-                                 </div>
+                        <div class="grid grid-cols-2 md:flex items-center gap-2">
+                            <input type="hidden" id="current_view_type" value="${type}">
+                            <div class="relative flex-1 md:w-56">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                    <i class="fa-solid fa-search text-xs"></i>
+                                </div>
+                                <input type="text" id="av_search_filter" onkeyup="filterAvailableRooms('${type}')" placeholder="ค้นหาเลขห้อง..." 
+                                    class="w-full bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm transition">
+                            </div>
+                            <div class="relative flex-1 md:w-48">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                    <i class="fa-solid fa-building text-xs"></i>
+                                </div>
+                                <select id="av_building_filter" onchange="filterAvailableRooms('${type}')" class="w-full appearance-none bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-7 rounded-xl leading-tight focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm font-semibold cursor-pointer transition">
+                                    <option value="All">ทุกตึก (${allAvailable.length})</option>
+                                    ${buildings.map(b => `<option value="${b}">ตึก ${b}</option>`).join('')}
+                                </select>
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-gray-500">
+                                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                                </div>
                             </div>
                         </div>
                     </div>
                     
-                    <div class="p-6 overflow-y-auto pb-24 bg-gray-50 flex-1" id="availableRoomsContainer">
+                    <div class="p-3.5 md:p-6 overflow-y-auto pb-24 bg-gray-50 flex-1" id="availableRoomsContainer">
                         ${generateAvailableGrid(allAvailable)}
                     </div>
                 </div>
@@ -860,63 +909,64 @@
 
             let html = `
                 <div class="flex flex-col h-full fade-in-up relative">
-                    <div class="px-6 pt-6 pb-4 bg-white shadow-sm flex flex-col space-y-4 sticky top-0 z-30">
-                        <div class="flex justify-between items-start flex-wrap gap-4">
-                            <div class="flex items-start">
-                                <button onclick="renderDashboard()" class="mr-3 text-gray-500 hover:text-emerald-600 bg-white p-1 rounded-full shadow w-8 h-8 flex items-center justify-center transition hover:bg-gray-50"><i class="fa-solid fa-arrow-left"></i></button>
-                                <div>
-                                    <h2 class="font-bold text-xl text-gray-800 flex items-center gap-2">
-                                        <span class="p-1 rounded ${stl.iconBoxClass}" ${stl.iconBoxStyle}><i class="fa-solid ${icon} text-sm"></i></span>
-                                        ${title}
+                    <div class="px-3.5 md:px-6 pt-3.5 md:pt-5 pb-3 bg-white shadow-xs border-b border-gray-100 flex flex-col gap-2.5 sticky top-0 z-30">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="flex items-start min-w-0 flex-1">
+                                <button onclick="renderDashboard()" class="mr-2.5 text-gray-600 hover:text-emerald-600 bg-gray-100/80 hover:bg-emerald-50 rounded-xl w-9 h-9 flex items-center justify-center transition shrink-0"><i class="fa-solid fa-arrow-left text-sm"></i></button>
+                                <div class="min-w-0 flex-1">
+                                    <h2 class="font-extrabold text-base md:text-xl text-gray-900 flex items-center gap-1.5 truncate">
+                                        <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${stl.iconBoxClass}" ${stl.iconBoxStyle}><i class="fa-solid ${icon} text-xs"></i></span>
+                                        <span class="truncate">${title}</span>
                                     </h2>
-                                    <div class="mt-2 flex items-center gap-2 flex-wrap">
-                                        <p class="text-xs text-gray-500">พบทั้งหมด <span class="font-bold ${stl.textClass}" ${stl.textStyle}>${allData.length}</span> ห้อง</p>
-                                        <button onclick="toggleTypePills()" class="text-xs font-medium flex items-center gap-1 px-2 py-0.5 rounded-full border transition ${stl.textClass} hover:bg-gray-100" ${stl.textStyle} style="border-color: currentColor;">
-                                            <span id="typePillsToggleText">ประเภทห้อง</span>
-                                            <i id="typePillsToggleIcon" class="fa-solid fa-chevron-down text-[10px]"></i>
+                                    <div class="mt-1 flex items-center gap-2 flex-wrap">
+                                        <p class="text-xs text-gray-500">พบ <span class="font-extrabold ${stl.textClass}" ${stl.textStyle}>${allData.length}</span> ห้อง</p>
+                                        <button onclick="toggleTypePills()" class="text-[11px] font-bold flex items-center gap-1 px-2.5 py-0.5 rounded-full border transition ${stl.textClass} bg-gray-50 hover:bg-gray-100" ${stl.textStyle} style="border-color: currentColor;">
+                                            <span id="typePillsToggleText">กรองประเภทห้อง</span>
+                                            <i id="typePillsToggleIcon" class="fa-solid fa-chevron-down text-[9px]"></i>
                                         </button>
                                     </div>
-                                    <div id="typePillsContainer" class="mt-2 flex flex-wrap overflow-hidden transition-all duration-300" style="max-height:0; opacity:0;">
+                                    <div id="typePillsContainer" class="mt-1.5 flex flex-wrap overflow-hidden transition-all duration-300" style="max-height:0; opacity:0;">
                                         ${summaryHtml}
                                     </div>
                                 </div>
                             </div>
-                            <div class="flex items-center space-x-3">
-                                 <input type="hidden" id="current_status_key" value="${statusKey}">
-                                 <input type="hidden" id="current_list_type_filter" value="All">
-                                 
-                                 <!-- Search Input -->
-                                 <div class="relative">
-                                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                         <i class="fa-solid fa-search"></i>
-                                     </div>
-                                     <input type="text" id="st_search_filter" onkeyup="filterRoomListByStatus('${statusKey}')" placeholder="ค้นหาเลขห้อง..." 
-                                        class="bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-${themeColor}-500 focus:border-transparent text-sm shadow-sm transition w-40 md:w-56">
-                                 </div>
-
-                                 <div class="relative group">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                        <i class="fa-solid fa-building"></i>
-                                    </div>
-                                    <select id="st_building_filter" onchange="filterRoomListByStatus('${statusKey}')" class="appearance-none bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-8 rounded-lg leading-tight focus:outline-none focus:ring-2 focus:ring-${themeColor}-500 focus:border-transparent text-sm font-medium shadow-sm cursor-pointer hover:border-${themeColor}-300 transition">
-                                        <option value="All">ทุกตึก / ทั้งหมด</option>
-                                        ${buildings.map(b => `<option value="${b}">ตึก ${b}</option>`).join('')}
-                                    </select>
-                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                        <i class="fa-solid fa-chevron-down text-xs"></i>
-                                    </div>
-                                 </div>
-                                 ${groupFilterHtml}
-                                 ${monthFilterHtml}
-                                 <div class="flex rounded-lg shadow-sm">
-                                    <button onclick="exportRoomListByStatus('${statusKey}', 'excel')" class="bg-emerald-600 text-white px-4 py-2 rounded-l-lg hover:bg-emerald-700 transition text-sm font-medium border-r border-emerald-700 flex items-center"><i class="fa-solid fa-file-excel mr-2"></i>Export</button>
-                                    <button onclick="exportRoomListByStatus('${statusKey}', 'pdf')" class="bg-white text-red-500 border border-gray-200 px-3 py-2 rounded-r-lg hover:bg-red-50 transition text-sm font-medium flex items-center" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
-                                 </div>
+                            <div class="flex rounded-xl shadow-2xs shrink-0 overflow-hidden border border-gray-200">
+                                <button onclick="exportRoomListByStatus('${statusKey}', 'excel')" class="bg-emerald-600 text-white px-2.5 md:px-3.5 py-2 hover:bg-emerald-700 transition text-xs font-bold flex items-center"><i class="fa-solid fa-file-excel md:mr-1.5"></i><span class="hidden md:inline">Excel</span></button>
+                                <button onclick="exportRoomListByStatus('${statusKey}', 'pdf')" class="bg-white text-red-500 px-2.5 py-2 hover:bg-red-50 transition text-xs font-bold flex items-center" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
                             </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 md:flex items-center gap-2">
+                            <input type="hidden" id="current_status_key" value="${statusKey}">
+                            <input type="hidden" id="current_list_type_filter" value="All">
+                            
+                            <!-- Search Input -->
+                            <div class="relative flex-1 md:w-52">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                    <i class="fa-solid fa-search text-xs"></i>
+                                </div>
+                                <input type="text" id="st_search_filter" onkeyup="filterRoomListByStatus('${statusKey}')" placeholder="ค้นหาเลขห้อง..." 
+                                    class="w-full bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm transition">
+                            </div>
+
+                            <div class="relative flex-1 md:w-44">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                    <i class="fa-solid fa-building text-xs"></i>
+                                </div>
+                                <select id="st_building_filter" onchange="filterRoomListByStatus('${statusKey}')" class="w-full appearance-none bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-7 rounded-xl leading-tight focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm font-semibold cursor-pointer transition">
+                                    <option value="All">ทุกตึก (${allData.length})</option>
+                                    ${buildings.map(b => `<option value="${b}">ตึก ${b}</option>`).join('')}
+                                </select>
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-gray-500">
+                                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                                </div>
+                            </div>
+                            ${groupFilterHtml}
+                            ${monthFilterHtml}
                         </div>
                     </div>
                     
-                    <div class="p-6 overflow-y-auto pb-24 bg-gray-50 flex-1" id="statusRoomsContainer">
+                    <div class="p-3.5 md:p-6 overflow-y-auto pb-24 bg-gray-50 flex-1" id="statusRoomsContainer">
                         ${generateGenericGrid(allData, statusKey)}
                     </div>
                 </div>

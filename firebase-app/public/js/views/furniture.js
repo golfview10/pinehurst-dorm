@@ -41,22 +41,51 @@
                 { id: 'N', title: 'Zone N', match: ['N', ...genSeries('N', 8)] }
             ];
 
+            // Collect active zones for quick filter pills
+            const activeFurZones = [];
+            const usedForFurZones = new Set();
+            ZONES_CONFIG.forEach(zone => {
+                const zb = allBuildings.filter(b => zone.match.includes(b));
+                if (zb.length > 0) {
+                    zb.forEach(b => usedForFurZones.add(b));
+                    activeFurZones.push({ id: zone.id, title: zone.title, count: zb.length });
+                }
+            });
+            const otherFurBldgs = allBuildings.filter(b => !usedForFurZones.has(b));
+            if (otherFurBldgs.length > 0) {
+                activeFurZones.push({ id: 'OTHER', title: 'อื่นๆ', count: otherFurBldgs.length });
+            }
+
             let html = `
                 <div class="flex flex-col h-full fade-in-up relative">
-                    <div class="px-6 pt-6 pb-4 bg-white shadow-sm flex flex-col md:flex-row md:justify-between md:items-center sticky top-0 z-30 gap-4 border-b border-gray-100">
-                        <div class="flex items-center justify-between w-full md:w-auto">
-                            <h2 class="font-bold text-xl text-gray-800 flex items-center"><i class="fa-solid fa-couch mr-2 text-amber-500"></i> ผังเฟอร์นิเจอร์(ไม่รวมห้องรายวัน)</h2>
+                    <div class="px-3.5 md:px-6 pt-3.5 md:pt-5 pb-3 bg-white shadow-xs flex flex-col sticky top-0 z-30 gap-2.5 border-b border-gray-100">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <h2 class="font-extrabold text-base md:text-xl text-gray-900 flex items-center truncate">
+                                    <i class="fa-solid fa-couch mr-2 text-amber-500"></i>
+                                    <span>ผังเฟอร์นิเจอร์</span>
+                                    <span class="hidden sm:inline text-xs font-normal text-gray-400 ml-1.5">(ไม่รวมห้องรายวัน)</span>
+                                </h2>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button onclick="openFurnitureReportModal()" class="bg-gray-700 text-white px-3 py-1.5 md:py-2 rounded-xl hover:bg-gray-800 transition text-xs font-bold flex items-center">
+                                    <i class="fa-solid fa-file-excel mr-1.5"></i>รายงาน
+                                </button>
+                                <button onclick="renderFurnitureStockPanel()" class="bg-amber-500 text-white px-3 py-1.5 md:py-2 rounded-xl hover:bg-amber-600 transition text-xs font-bold flex items-center">
+                                    <i class="fa-solid fa-warehouse mr-1.5"></i>สต๊อก
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex items-center space-x-2">
-                            <button onclick="openFurnitureReportModal()" class="bg-gray-600 text-white px-3 py-2 rounded-lg hover:bg-gray-700 transition text-xs font-medium">
-                                <i class="fa-solid fa-file-excel mr-1"></i> รายงาน
-                            </button>
-                            <button onclick="renderFurnitureStockPanel()" class="bg-amber-500 text-white px-3 py-2 rounded-lg hover:bg-amber-600 transition text-xs font-medium">
-                                <i class="fa-solid fa-warehouse mr-1"></i> สต๊อก
-                            </button>
+                        ${activeFurZones.length > 1 ? `
+                        <div class="mobile-pill-scroll gap-1.5 pb-0.5">
+                            <button type="button" onclick="filterFurnitureMapZone('ALL')" data-fur-zone-btn="ALL" class="fur-zone-pill shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-amber-500 text-white shadow-2xs transition">ทุกโซน (${allBuildings.length})</button>
+                            ${activeFurZones.map(z => `
+                                <button type="button" onclick="filterFurnitureMapZone('${z.id}')" data-fur-zone-btn="${z.id}" class="fur-zone-pill shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">${z.title} (${z.count})</button>
+                            `).join('')}
                         </div>
+                        ` : ''}
                     </div>
-                    <div class="p-6 space-y-6 pb-24 overflow-y-auto">
+                    <div class="p-3.5 md:p-6 space-y-4 md:space-y-6 pb-24 overflow-y-auto">
             `;
 
             // Calculate Stock Summaries
@@ -79,43 +108,43 @@
             let summaryHtml = '';
             if (allItemNames.length > 0) {
                 summaryHtml = `
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
                     <!-- Central Stock -->
-                    <div class="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl p-4 border border-indigo-100 shadow-sm">
-                        <h3 class="font-bold text-sm text-indigo-800 mb-3 flex items-center">
+                    <div class="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-2xl p-3.5 md:p-4 border border-indigo-100 shadow-xs">
+                        <h3 class="font-extrabold text-xs md:text-sm text-indigo-900 mb-2.5 flex items-center">
                             <i class="fa-solid fa-building-columns mr-2 text-indigo-500"></i>สต๊อกส่วนกลาง (ไม่ได้ผูกห้อง / รอกระจาย)
                         </h3>
-                        <div class="flex flex-wrap gap-2">
+                        <div class="flex flex-wrap gap-1.5 md:gap-2">
                             ${Object.keys(centralStock).length === 0 ? '<span class="text-xs text-gray-500">ไม่มีสต็อกส่วนกลาง</span>' : ''}
                             ${Object.entries(centralStock).map(([name, qty]) => {
                                 const icon = itemMap[name] ? itemMap[name].icon : 'fa-couch';
-                                return `<div class="bg-white rounded px-2 py-1 flex items-center shadow-sm border border-indigo-50">
-                                    <i class="fa-solid ${icon} text-indigo-400 mr-1.5 text-[10px]"></i>
-                                    <span class="text-xs font-medium text-gray-600 mr-1.5">${name}</span>
-                                    <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-1 rounded">${qty}</span>
+                                return `<div class="bg-white rounded-xl px-2.5 py-1 flex items-center shadow-2xs border border-indigo-100/80">
+                                    <i class="fa-solid ${icon} text-indigo-500 mr-1.5 text-[11px]"></i>
+                                    <span class="text-xs font-semibold text-gray-700 mr-1.5">${name}</span>
+                                    <span class="text-xs font-black text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded-md">${qty}</span>
                                 </div>`;
                             }).join('')}
                         </div>
                     </div>
                     
                     <!-- Transferred -->
-                    <div class="bg-gradient-to-r from-emerald-50 to-teal-50 rounded-xl p-4 border border-emerald-100 shadow-sm relative">
-                        <div class="flex justify-between items-start mb-3">
-                            <h3 class="font-bold text-sm text-emerald-800 flex items-center">
-                                <i class="fa-solid fa-boxes-stacked mr-2 text-emerald-500"></i>สต๊อกประจำตึก (ถอดคืนจากห้อง / พร้อมเบิก)
+                    <div class="bg-gradient-to-r from-emerald-50 to-teal-50 rounded-2xl p-3.5 md:p-4 border border-emerald-100 shadow-xs relative">
+                        <div class="flex justify-between items-center mb-2.5 gap-2">
+                            <h3 class="font-extrabold text-xs md:text-sm text-emerald-900 flex items-center">
+                                <i class="fa-solid fa-boxes-stacked mr-2 text-emerald-600"></i>สต๊อกประจำตึก (ถอดคืน / พร้อมเบิก)
                             </h3>
-                            <button onclick="openReturnedInStockReportModal()" class="bg-emerald-600 text-white px-2 py-1 rounded hover:bg-emerald-700 transition text-[10px] font-medium shadow-sm flex items-center">
+                            <button onclick="openReturnedInStockReportModal()" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg hover:bg-emerald-700 transition text-[11px] font-bold shadow-2xs flex items-center shrink-0">
                                 <i class="fa-solid fa-file-excel mr-1"></i> รายงาน
                             </button>
                         </div>
-                        <div class="flex flex-wrap gap-2">
+                        <div class="flex flex-wrap gap-1.5 md:gap-2">
                             ${Object.keys(transferred).length === 0 ? '<span class="text-xs text-gray-500">ยังไม่มีการเบิกออก</span>' : ''}
                             ${Object.entries(transferred).map(([name, qty]) => {
                                 const icon = itemMap[name] ? itemMap[name].icon : 'fa-couch';
-                                return `<div onclick="showStockItemHistory('${name}', ${qty})" class="bg-white rounded px-2 py-1 flex items-center shadow-sm border border-emerald-50 cursor-pointer hover:bg-emerald-50 transition">
-                                    <i class="fa-solid ${icon} text-emerald-400 mr-1.5 text-[10px]"></i>
-                                    <span class="text-xs font-medium text-gray-600 mr-1.5">${name}</span>
-                                    <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-1 rounded">${qty}</span>
+                                return `<div onclick="showStockItemHistory('${name}', ${qty})" class="bg-white rounded-xl px-2.5 py-1 flex items-center shadow-2xs border border-emerald-100/80 cursor-pointer hover:bg-emerald-50 active:scale-95 transition">
+                                    <i class="fa-solid ${icon} text-emerald-500 mr-1.5 text-[11px]"></i>
+                                    <span class="text-xs font-semibold text-gray-700 mr-1.5">${name}</span>
+                                    <span class="text-xs font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded-md">${qty}</span>
                                 </div>`;
                             }).join('')}
                         </div>
@@ -134,12 +163,12 @@
                     zoneBuildings.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
                     html += `
-                        <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-                            <h3 class="text-base font-bold text-gray-700 mb-3 border-l-4 border-amber-400 pl-3 flex items-center bg-amber-50 py-2 rounded-r-lg">
-                                <i class="fa-solid fa-couch mr-2 text-amber-400"></i>${zone.title}
-                                <span class="text-xs text-gray-400 font-normal ml-2">(${zoneBuildings.length} ตึก)</span>
+                        <div class="fur-zone-section bg-white rounded-2xl p-3.5 md:p-4 border border-gray-100 shadow-xs" data-fur-zone-section="${zone.id}">
+                            <h3 class="text-sm md:text-base font-extrabold text-gray-800 mb-3 border-l-4 border-amber-400 pl-3 flex items-center justify-between bg-amber-50/70 py-2 pr-3 rounded-r-xl">
+                                <span class="flex items-center"><i class="fa-solid fa-couch mr-2 text-amber-500"></i>${zone.title}</span>
+                                <span class="text-xs text-amber-700 font-bold bg-white px-2.5 py-0.5 rounded-full border border-amber-200/70">${zoneBuildings.length} ตึก</span>
                             </h3>
-                            <div class="flex flex-wrap gap-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap gap-3">
                                 ${zoneBuildings.map(bldg => generateFurnitureBuildingCard(bldg)).join('')}
                             </div>
                         </div>
@@ -152,11 +181,12 @@
             if (otherBuildings.length > 0) {
                 otherBuildings.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
                 html += `
-                    <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
-                        <h3 class="text-base font-bold text-gray-700 mb-3 border-l-4 border-amber-400 pl-3 flex items-center bg-amber-50 py-2 rounded-r-lg">
-                            <i class="fa-solid fa-couch mr-2 text-amber-400"></i>อื่นๆ
+                    <div class="fur-zone-section bg-white rounded-2xl p-3.5 md:p-4 border border-gray-100 shadow-xs" data-fur-zone-section="OTHER">
+                        <h3 class="text-sm md:text-base font-extrabold text-gray-800 mb-3 border-l-4 border-amber-400 pl-3 flex items-center justify-between bg-amber-50/70 py-2 pr-3 rounded-r-xl">
+                            <span class="flex items-center"><i class="fa-solid fa-couch mr-2 text-amber-500"></i>อื่นๆ</span>
+                            <span class="text-xs text-amber-700 font-bold bg-white px-2.5 py-0.5 rounded-full border border-amber-200/70">${otherBuildings.length} ตึก</span>
                         </h3>
-                        <div class="flex flex-wrap gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap gap-3">
                             ${otherBuildings.map(bldg => generateFurnitureBuildingCard(bldg)).join('')}
                         </div>
                     </div>
@@ -167,6 +197,22 @@
             document.getElementById('mainContent').innerHTML = html;
             updateActiveNav(2);
         }
+
+        window.filterFurnitureMapZone = function(zoneId) {
+            document.querySelectorAll('.fur-zone-pill').forEach(btn => {
+                const isMatch = btn.getAttribute('data-fur-zone-btn') === zoneId;
+                btn.className = isMatch
+                    ? 'fur-zone-pill shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-amber-500 text-white shadow-2xs transition'
+                    : 'fur-zone-pill shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition';
+            });
+            document.querySelectorAll('.fur-zone-section').forEach(sec => {
+                if (zoneId === 'ALL' || sec.getAttribute('data-fur-zone-section') === zoneId) {
+                    sec.classList.remove('hidden');
+                } else {
+                    sec.classList.add('hidden');
+                }
+            });
+        };
 
         window.openReturnedInStockReportModal = function() {
             const today = new Date().toISOString().split('T')[0];
@@ -887,19 +933,19 @@
             } else {
                 // Grid layout for furniture counts
                 const cols = Math.min(furnitureNames.length, 3);
-                cellsHtml = `<div class="grid grid-cols-${cols} gap-1.5 mt-2">`;
+                cellsHtml = `<div class="grid grid-cols-${cols} gap-1.5 mt-1">`;
                 furnitureNames.forEach(name => {
                     const count = furnitureCounts[name];
                     const roomsWithItem = roomsWithItemCount[name];
                     const item = itemMap[name];
                     const icon = item ? item.icon : 'fa-couch';
                     const isComplete = roomsWithItem === totalRooms;
-                    const bgColor = isComplete ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700';
+                    const bgColor = isComplete ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' : 'bg-amber-50 text-amber-700 border border-amber-200/60';
 
                     cellsHtml += `
-                        <div onclick="event.stopPropagation(); renderFurnitureRoomDetail('${bldg}', '${name}')" class="text-center p-1.5 rounded-lg ${bgColor} hover:brightness-95 cursor-pointer transition flex flex-col justify-between">
-                            <div class="text-base font-bold">${count}</div>
-                            <div class="text-[10px] leading-tight break-words font-medium mt-0.5" title="${name}">
+                        <div onclick="event.stopPropagation(); renderFurnitureRoomDetail('${bldg}', '${name}')" class="text-center p-2 rounded-xl ${bgColor} hover:brightness-95 active:scale-95 cursor-pointer transition flex flex-col justify-between">
+                            <div class="text-base font-black leading-none">${count}</div>
+                            <div class="text-[10px] leading-tight break-words font-bold mt-1" title="${name}">
                                 <i class="fa-solid ${icon} mr-0.5 text-[9px]"></i><span>${name}</span>
                             </div>
                         </div>
@@ -910,16 +956,17 @@
 
             return `
                 <div onclick="renderFurnitureRoomDetail('${bldg}')" 
-                     class="w-52 md:w-56 bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 cursor-pointer transition-all duration-200 overflow-hidden flex flex-col">
-                    <div class="bg-gray-800 text-white text-center py-2 px-3 font-bold text-lg tracking-wide flex items-center justify-between">
-                        <span class="w-6"></span>
-                        <span>${bldg}</span>
-                        <button type="button" onclick="event.stopPropagation(); updateActiveNav(1); renderRoomList('${bldg}')" class="w-6 h-6 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-gray-700 transition" title="สลับไปดูผังห้องพักว่าง">
+                     class="w-full sm:w-52 md:w-56 bg-white rounded-2xl border border-gray-200 shadow-xs hover:shadow-md hover:-translate-y-0.5 cursor-pointer transition-all duration-200 overflow-hidden flex flex-col">
+                    <div class="bg-gray-800 text-white py-2 px-3 font-extrabold text-base md:text-lg tracking-wide flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span>${bldg}</span>
+                            <span class="text-[11px] font-semibold text-gray-300 bg-white/10 px-2 py-0.5 rounded-full">${totalRooms} ห้อง</span>
+                        </div>
+                        <button type="button" onclick="event.stopPropagation(); updateActiveNav(1); renderRoomList('${bldg}')" class="w-7 h-7 rounded-lg flex items-center justify-center text-gray-300 hover:text-white bg-white/10 hover:bg-gray-700 transition" title="สลับไปดูผังห้องพักว่าง">
                             <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
                         </button>
                     </div>
-                    <div class="text-center text-[11px] text-gray-500 py-1 border-b border-gray-100">ทั้งหมด ${totalRooms} ห้อง</div>
-                    <div class="p-2 flex-1">
+                    <div class="p-2.5 flex-1">
                         ${cellsHtml}
                     </div>
                 </div>
@@ -989,10 +1036,8 @@
                     const info = parseRoomInfo(r.roomNo);
                     const roomItems = (STATE.roomFurniture[info.building] || {})[r.roomNo] || {};
                     if (itemMode === 'missing') {
-                        // Room must miss at least one of the selected items
                         return selectedItems.some(item => !roomItems[item] || roomItems[item] === 0);
                     } else {
-                        // Room must have at least one of the selected items
                         return selectedItems.some(item => roomItems[item] > 0);
                     }
                 });
@@ -1022,7 +1067,7 @@
             const nonDailyRooms = STATE.data.filter(r => !isDailyRoom(r));
             const allBuildings = Array.from(new Set(nonDailyRooms.map(r => parseRoomInfo(r.roomNo).building))).sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
             const bldgCheckboxesHtml = allBuildings.map(b => `
-                <label class="inline-flex items-center space-x-1.5 p-1.5 px-3 rounded-full border ${selectedBldgs.includes(b) ? 'bg-blue-50 border-blue-200 text-blue-700 font-bold' : 'bg-white border-gray-200 text-gray-600'} hover:bg-blue-50 cursor-pointer transition text-xs shrink-0 shadow-sm">
+                <label class="inline-flex items-center space-x-1.5 py-1 px-2.5 rounded-full border ${selectedBldgs.includes(b) ? 'bg-blue-600 border-blue-600 text-white font-bold shadow-2xs' : 'bg-gray-50 border-gray-200 text-gray-600'} cursor-pointer transition text-xs shrink-0">
                     <input type="checkbox" value="${b}" class="hidden fur-bldg-filter" ${selectedBldgs.includes(b) ? 'checked' : ''} onchange="applyFurnitureDetailFilter()">
                     <span>ตึก ${b}</span>
                 </label>
@@ -1034,9 +1079,9 @@
                 const icon = item ? item.icon : 'fa-couch';
                 const isSelected = selectedItems.includes(f);
                 return `
-                <label class="inline-flex items-center space-x-1.5 p-1.5 px-3 rounded-full border ${isSelected ? 'bg-amber-50 border-amber-200 text-amber-700 font-bold' : 'bg-white border-gray-200 text-gray-600'} hover:bg-amber-50 cursor-pointer transition text-xs shrink-0 shadow-sm">
+                <label class="inline-flex items-center space-x-1.5 py-1 px-2.5 rounded-full border ${isSelected ? 'bg-amber-500 border-amber-500 text-white font-bold shadow-2xs' : 'bg-gray-50 border-gray-200 text-gray-600'} cursor-pointer transition text-xs shrink-0">
                     <input type="checkbox" value="${f}" class="hidden fur-item-filter" ${isSelected ? 'checked' : ''} onchange="applyFurnitureDetailFilter()">
-                    <i class="fa-solid ${icon} ${isSelected ? 'text-amber-500' : 'text-gray-400'}"></i>
+                    <i class="fa-solid ${icon} ${isSelected ? 'text-white' : 'text-gray-400'}"></i>
                     <span>${f}</span>
                 </label>
                 `;
@@ -1046,7 +1091,7 @@
             const statusCheckboxesHtml = allStatuses.map(s => {
                 const isSelected = selectedStatuses.includes(s);
                 return `
-                <label class="inline-flex items-center space-x-1.5 p-1.5 px-3 rounded-full border ${isSelected ? 'bg-emerald-50 border-emerald-200 text-emerald-700 font-bold' : 'bg-white border-gray-200 text-gray-600'} hover:bg-emerald-50 cursor-pointer transition text-xs shrink-0 shadow-sm">
+                <label class="inline-flex items-center space-x-1.5 py-1 px-2.5 rounded-full border ${isSelected ? 'bg-emerald-600 border-emerald-600 text-white font-bold shadow-2xs' : 'bg-gray-50 border-gray-200 text-gray-600'} cursor-pointer transition text-xs shrink-0">
                     <input type="checkbox" value="${s}" class="hidden fur-status-filter" ${isSelected ? 'checked' : ''} onchange="applyFurnitureDetailFilter()">
                     <span>${s}</span>
                 </label>
@@ -1056,91 +1101,84 @@
             const isCollapsed = STATE.furnitureDetailFilter.collapsed;
 
             let html = `
-                <div class="flex flex-col h-full bg-white relative overflow-hidden">
-                    <div class="px-4 py-3 border-b border-gray-200 flex justify-between items-center bg-gray-50 shrink-0 z-20">
-                        <div class="flex items-center font-bold text-base text-gray-800">
-                            <button onclick="renderFurnitureMap()" class="mr-3 text-gray-500 hover:text-amber-600 bg-white p-1 rounded-full shadow w-8 h-8 flex items-center justify-center transition hover:bg-gray-50">
-                                <i class="fa-solid fa-arrow-left"></i>
+                <div class="flex flex-col h-full bg-gray-50 relative overflow-hidden">
+                    <div class="px-3.5 py-2.5 border-b border-gray-200 flex justify-between items-center bg-white shrink-0 z-20 shadow-2xs">
+                        <div class="flex items-center font-extrabold text-base text-gray-900 min-w-0">
+                            <button onclick="renderFurnitureMap()" class="mr-2.5 text-gray-600 hover:text-amber-600 bg-gray-100 rounded-xl w-8 h-8 flex items-center justify-center transition shrink-0">
+                                <i class="fa-solid fa-arrow-left text-sm"></i>
                             </button>
-                            <i class="fa-solid fa-couch text-amber-500 mr-2"></i> รายละเอียดเฟอร์นิเจอร์
+                            <i class="fa-solid fa-couch text-amber-500 mr-2 shrink-0"></i>
+                            <span class="truncate">เฟอร์นิเจอร์รายห้อง</span>
+                            <span class="ml-2 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full shrink-0">${rooms.length} ห้อง</span>
                         </div>
-                        <div class="flex space-x-2 items-center">
-                            <button onclick="openFurnitureReportModal()" class="bg-gray-600 text-white px-3 py-1.5 rounded-lg hover:bg-gray-700 transition text-xs font-medium flex items-center shadow-sm">
-                                <i class="fa-solid fa-file-excel mr-1"></i> รายงาน
+                        <div class="flex space-x-1.5 items-center shrink-0">
+                            <button onclick="openFurnitureReportModal()" class="bg-gray-700 text-white px-2.5 py-1.5 rounded-xl hover:bg-gray-800 transition text-xs font-bold flex items-center shadow-2xs">
+                                <i class="fa-solid fa-file-excel sm:mr-1"></i><span class="hidden sm:inline">รายงาน</span>
                             </button>
                             ${selectedBldgs.length === 1 ? `
-                            <button onclick="openTransferToCentralModal('${selectedBldgs[0]}')" class="bg-indigo-500 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-600 transition text-xs font-medium flex items-center shadow-sm">
-                                <i class="fa-solid fa-truck mr-1"></i> เบิกไปส่วนกลาง
+                            <button onclick="openTransferToCentralModal('${selectedBldgs[0]}')" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded-xl hover:bg-indigo-700 transition text-xs font-bold flex items-center shadow-2xs">
+                                <i class="fa-solid fa-truck mr-1"></i><span>เบิกส่วนกลาง</span>
                             </button>
                             ` : ''}
                         </div>
                     </div>
                     
-                    <!-- Filters & Totals Section -->
-                    <div class="bg-white border-b border-gray-100 p-3 shrink-0 z-10 shadow-sm flex items-start justify-between">
-                        <!-- Left: Filter Rows -->
-                        <div class="flex-1 overflow-hidden transition-all duration-300 ${isCollapsed ? 'max-h-12' : 'max-h-96'}">
-                            ${isCollapsed ? `
-                                <div class="flex flex-wrap items-center gap-1.5 text-xs text-gray-500 py-1">
-                                    <span class="font-bold mr-1"><i class="fa-solid fa-filter mr-1"></i>กำลังกรอง:</span>
-                                    ${[
-                                        ...selectedBldgs.map(b => `<span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full border border-blue-200">ตึก ${b}</span>`),
-                                        ...selectedItems.map(i => `<span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full border border-amber-200">${i}</span>`),
-                                        ...selectedStatuses.map(s => `<span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">${s}</span>`)
-                                    ].join('')}
-                                    ${(selectedBldgs.length===0 && selectedItems.length===0 && selectedStatuses.length===0) ? '<span>ทั้งหมด</span>' : ''}
-                                </div>
-                            ` : `
-                                <div class="flex flex-col space-y-2">
-                                    <div class="flex items-center">
-                                        <span class="text-xs font-bold text-gray-500 mr-2 whitespace-nowrap"><i class="fa-regular fa-building mr-1"></i>ตึก:</span>
-                                        <div class="flex overflow-x-auto space-x-2 pb-1 scrollbar-hide flex-1">
-                                            ${bldgCheckboxesHtml}
-                                        </div>
-                                    </div>
-                                    <div class="flex items-center">
-                                        <span class="text-xs font-bold text-gray-500 mr-2 whitespace-nowrap"><i class="fa-solid fa-couch mr-1"></i>เฟอร์ฯ:</span>
-                                        <select id="furItemMode" onchange="applyFurnitureDetailFilter()" class="text-xs bg-gray-50 border border-gray-200 rounded-lg py-1 px-2 outline-none focus:ring-1 focus:ring-amber-500 mr-3 shadow-sm font-medium text-gray-600">
-                                            <option value="has" ${STATE.furnitureDetailFilter.itemMode === 'has' ? 'selected' : ''}>ห้องที่มี</option>
-                                            <option value="missing" ${STATE.furnitureDetailFilter.itemMode === 'missing' ? 'selected' : ''}>ห้องที่ไม่มี</option>
-                                        </select>
-                                        <div class="flex overflow-x-auto space-x-2 pb-1 scrollbar-hide flex-1">
-                                            ${furCheckboxesHtml}
-                                        </div>
-                                    </div>
-                                    <div class="flex items-center">
-                                        <span class="text-xs font-bold text-gray-500 mr-2 whitespace-nowrap"><i class="fa-solid fa-tag mr-1"></i>สถานะห้อง:</span>
-                                        <div class="flex overflow-x-auto space-x-2 pb-1 scrollbar-hide flex-1">
-                                            ${statusCheckboxesHtml}
-                                        </div>
-                                    </div>
-                                </div>
-                            `}
-                        </div>
-                        
-                        <!-- Right: Totals & Toggle -->
-                        <div class="flex flex-col items-end pl-4 ml-4 border-l border-gray-100 shrink-0 min-w-[120px]">
-                            <button onclick="toggleFurnitureDetailFilters()" class="text-[11px] text-gray-400 hover:text-gray-700 font-medium flex items-center mb-1.5 transition">
-                                <i class="fa-solid ${isCollapsed ? 'fa-chevron-down' : 'fa-chevron-up'} mr-1"></i> 
-                                ${isCollapsed ? 'ขยายตัวกรอง' : 'ย่อตัวกรอง'}
-                            </button>
-                            
-                            <!-- Totals -->
-                            <div class="flex ${isCollapsed ? 'flex-row space-x-2' : 'flex-col space-y-1'} items-end justify-end flex-wrap">
-                                ${itemsToShowTotals.map(item => {
-                                    const icon = itemMap[item] ? itemMap[item].icon : 'fa-couch';
-                                    if (isCollapsed) {
-                                        return `<span class="text-[10px] text-gray-500 flex items-center"><i class="fa-solid ${icon} text-amber-500/70 mr-1"></i>${item} <span class="ml-1 text-amber-600 font-bold">${totals[item]}</span></span>`;
-                                    } else {
-                                        return `<span class="text-xs font-bold text-gray-700 flex items-center bg-amber-50/50 px-2 py-0.5 rounded border border-amber-100/50"><i class="fa-solid ${icon} text-amber-500 mr-1"></i>${item} <span class="ml-1 text-amber-600 bg-amber-100 px-1.5 py-0.5 rounded">${totals[item]}</span></span>`;
-                                    }
-                                }).join('')}
-                                ${itemsToShowTotals.length === 0 ? `<span class="text-[10px] text-gray-400">ไม่มียอด</span>` : ''}
+                    <!-- Filters & Totals Section (Stacked cleanly on mobile) -->
+                    <div class="bg-white border-b border-gray-200 px-3.5 py-2.5 shrink-0 z-10 shadow-2xs space-y-2">
+                        <!-- Top Row: Active Filter Summary / Toggle Button -->
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-hide text-xs text-gray-600">
+                                <span class="font-extrabold text-gray-700 shrink-0"><i class="fa-solid fa-sliders mr-1 text-amber-500"></i>ตัวกรอง:</span>
+                                ${[
+                                    ...selectedBldgs.map(b => `<span class="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-full border border-blue-200 shrink-0">ตึก ${b}</span>`),
+                                    ...selectedItems.map(i => `<span class="bg-amber-50 text-amber-700 font-bold px-2 py-0.5 rounded-full border border-amber-200 shrink-0">${i}</span>`),
+                                    ...selectedStatuses.map(s => `<span class="bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200 shrink-0">${s}</span>`)
+                                ].join('') || '<span class="text-gray-400 font-medium">แสดงทั้งหมด</span>'}
                             </div>
+                            <button onclick="toggleFurnitureDetailFilters()" class="text-xs text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-xl font-bold flex items-center shrink-0 transition">
+                                <i class="fa-solid ${isCollapsed ? 'fa-chevron-down' : 'fa-chevron-up'} mr-1 text-[10px]"></i> 
+                                ${isCollapsed ? 'ตั้งค่าตัวกรอง' : 'ซ่อนตัวกรอง'}
+                            </button>
+                        </div>
+
+                        ${!isCollapsed ? `
+                        <div class="space-y-2 pt-1 border-t border-gray-100">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-gray-500 w-14 shrink-0">เลือกตึก:</span>
+                                <div class="mobile-pill-scroll gap-1.5 flex-1 py-0.5">
+                                    ${bldgCheckboxesHtml}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <select id="furItemMode" onchange="applyFurnitureDetailFilter()" class="text-xs bg-amber-50 border border-amber-200 rounded-xl py-1 px-2 outline-none font-bold text-amber-800 shrink-0">
+                                    <option value="has" ${STATE.furnitureDetailFilter.itemMode === 'has' ? 'selected' : ''}>ห้องที่มี</option>
+                                    <option value="missing" ${STATE.furnitureDetailFilter.itemMode === 'missing' ? 'selected' : ''}>ห้องที่ขาด</option>
+                                </select>
+                                <div class="mobile-pill-scroll gap-1.5 flex-1 py-0.5">
+                                    ${furCheckboxesHtml}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-gray-500 w-14 shrink-0">สถานะ:</span>
+                                <div class="mobile-pill-scroll gap-1.5 flex-1 py-0.5">
+                                    ${statusCheckboxesHtml}
+                                </div>
+                            </div>
+                        </div>
+                        ` : ''}
+
+                        <!-- Horizontal Totals Strip -->
+                        <div class="mobile-pill-scroll items-center gap-1.5 pt-1.5 border-t border-gray-100">
+                            <span class="text-[11px] font-bold text-gray-400 shrink-0 mr-1">รวมยอด:</span>
+                            ${itemsToShowTotals.map(item => {
+                                const icon = itemMap[item] ? itemMap[item].icon : 'fa-couch';
+                                return `<span class="text-xs font-bold text-gray-700 flex items-center bg-amber-50/80 px-2.5 py-0.5 rounded-full border border-amber-200/60 shrink-0"><i class="fa-solid ${icon} text-amber-500 mr-1 text-[10px]"></i>${item} <span class="ml-1.5 text-amber-700 font-black">${totals[item]}</span></span>`;
+                            }).join('')}
+                            ${itemsToShowTotals.length === 0 ? `<span class="text-xs text-gray-400">ไม่มียอดเฟอร์นิเจอร์</span>` : ''}
                         </div>
                     </div>
 
-                    <div class="p-3 flex-1 overflow-y-auto pb-24 bg-gray-50/30">
+                    <div class="p-3 md:p-4 flex-1 overflow-y-auto pb-24">
             `;
 
             if (allFurNames.length === 0) {
@@ -1148,31 +1186,32 @@
             } else if (rooms.length === 0) {
                 html += `<div class="text-center text-gray-400 py-10"><i class="fa-regular fa-folder-open text-4xl mb-3"></i><p>ไม่พบห้องตามเงื่อนไข</p></div>`;
             } else {
-                html += `<div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">`;
+                html += `<div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5 md:gap-4">`;
 
                 rooms.forEach(r => {
                     const info = parseRoomInfo(r.roomNo);
                     const roomItems = (STATE.roomFurniture[info.building] || {})[r.roomNo] || {};
 
                     html += `
-                    <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-200 hover:shadow-lg hover:border-amber-400 transition group relative overflow-hidden flex flex-col">
-                        <div class="absolute -right-4 -top-4 w-14 h-14 bg-amber-50 rounded-full group-hover:bg-amber-100 transition"></div>
-                        <div class="relative z-10 flex justify-between items-start mb-2">
-                            <div>
-                                <div class="font-bold text-xl text-gray-800 mb-0.5 group-hover:text-amber-600 transition cursor-pointer" onclick="openModal('${r.rowIndex}')">${r.roomNo} <span class="text-xs bg-gray-100 px-1 py-0.5 rounded text-gray-500 font-normal ml-1">${info.building}</span></div>
-                                <div class="text-xs text-gray-500 flex items-center"><i class="fa-regular fa-building mr-1"></i> FL.${info.floor}</div>
+                    <div class="bg-white p-3 rounded-2xl shadow-xs border border-gray-200/90 hover:shadow-md hover:border-amber-400 transition group relative overflow-hidden flex flex-col">
+                        <div class="relative z-10 flex justify-between items-start mb-2 gap-1">
+                            <div class="min-w-0 cursor-pointer" onclick="openModal('${r.rowIndex}')">
+                                <div class="font-black text-base md:text-lg text-gray-900 group-hover:text-amber-600 transition flex items-center gap-1">
+                                    <span>${r.roomNo}</span>
+                                </div>
+                                <div class="text-[11px] text-gray-400 font-semibold">ตึก ${info.building} • ชั้น ${info.floor}</div>
                             </div>
-                            <div class="flex flex-col space-y-1">
-                                <button onclick="openAddFurnitureModal('${r.roomNo}')" class="text-emerald-500 hover:text-emerald-700 p-1 bg-emerald-50 rounded w-6 h-6 flex justify-center items-center transition" title="เพิ่มเฟอร์">
-                                    <i class="fa-solid fa-plus text-[10px]"></i>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="openAddFurnitureModal('${r.roomNo}')" class="text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 rounded-lg w-7 h-7 flex justify-center items-center transition active:scale-95" title="เพิ่มเฟอร์">
+                                    <i class="fa-solid fa-plus text-xs"></i>
                                 </button>
-                                <button onclick="openReturnFurnitureModal('${r.roomNo}')" class="text-red-500 hover:text-red-700 p-1 bg-red-50 rounded w-6 h-6 flex justify-center items-center transition" title="คืนเฟอร์">
-                                    <i class="fa-solid fa-arrow-right-from-bracket text-[10px]"></i>
+                                <button onclick="openReturnFurnitureModal('${r.roomNo}')" class="text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200/70 rounded-lg w-7 h-7 flex justify-center items-center transition active:scale-95" title="คืนเฟอร์">
+                                    <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
                                 </button>
                             </div>
                         </div>
                         
-                        <div class="flex flex-wrap gap-1 mt-auto pt-2 border-t border-gray-50">
+                        <div class="flex flex-wrap gap-1 mt-auto pt-2 border-t border-gray-100">
                     `;
 
                     let hasAnyFurniture = false;
@@ -1182,17 +1221,17 @@
                             hasAnyFurniture = true;
                             const icon = itemMap[name] ? itemMap[name].icon : 'fa-couch';
                             const isFiltered = selectedItems.length > 0 && selectedItems.includes(name);
-                            const highlightClass = isFiltered ? 'bg-amber-100 text-amber-700 border-amber-200 shadow-sm font-bold' : 'bg-gray-50 border-gray-200 text-gray-600';
+                            const highlightClass = isFiltered ? 'bg-amber-100 text-amber-800 border-amber-300 font-bold' : 'bg-gray-50 border-gray-200 text-gray-700 font-medium';
                             const iconClass = isFiltered ? 'text-amber-600' : 'text-gray-400';
                             
-                            html += `<div class="${highlightClass} border px-2 py-0.5 rounded-md text-[10px] flex items-center transition">
-                                        <i class="fa-solid ${icon} mr-1 ${iconClass}"></i><span class="truncate max-w-[60px]" title="${name}">${name}</span> <span class="ml-1 font-bold">x${qty}</span>
+                            html += `<div class="${highlightClass} border px-2 py-0.5 rounded-lg text-[10px] flex items-center transition">
+                                        <i class="fa-solid ${icon} mr-1 text-[9px] ${iconClass}"></i><span>${name}</span><span class="ml-1 font-extrabold text-amber-700">x${qty}</span>
                                     </div>`;
                         }
                     });
 
                     if (!hasAnyFurniture) {
-                        html += `<div class="text-[10px] text-gray-400 italic w-full text-center py-1">ไม่มีเฟอร์นิเจอร์</div>`;
+                        html += `<div class="text-[11px] text-gray-400 italic w-full text-center py-1">ไม่มีเฟอร์นิเจอร์</div>`;
                     }
 
                     html += `
@@ -1713,38 +1752,38 @@
 
             let html = `
                 <div class="flex flex-col h-full fade-in-up">
-                    <div class="px-6 pt-6 pb-4 bg-white shadow-sm flex items-center justify-between sticky top-0 z-30 border-b border-gray-100">
+                    <div class="px-3.5 md:px-6 pt-3.5 md:pt-5 pb-3 bg-white shadow-xs flex items-center justify-between sticky top-0 z-30 border-b border-gray-100">
                         <div class="flex items-center">
-                            <button onclick="renderFurnitureMap()" class="mr-3 text-gray-500 hover:text-amber-600 bg-gray-100 p-2 rounded-full transition hover:bg-gray-200">
-                                <i class="fa-solid fa-arrow-left"></i>
+                            <button onclick="renderFurnitureMap()" class="mr-2.5 text-gray-600 hover:text-amber-600 bg-gray-100 w-9 h-9 flex items-center justify-center rounded-xl transition hover:bg-gray-200">
+                                <i class="fa-solid fa-arrow-left text-sm"></i>
                             </button>
-                            <h2 class="font-bold text-xl text-gray-800"><i class="fa-solid fa-warehouse mr-2 text-amber-500"></i>สต๊อกเฟอร์นิเจอร์</h2>
+                            <h2 class="font-extrabold text-base md:text-xl text-gray-900"><i class="fa-solid fa-warehouse mr-2 text-amber-500"></i>สต๊อกเฟอร์นิเจอร์</h2>
                         </div>
                     </div>
-                    <div class="p-6 space-y-6 pb-24 overflow-y-auto">
+                    <div class="p-3.5 md:p-6 space-y-4 md:space-y-6 pb-24 overflow-y-auto">
             `;
 
             // Central Stock
             html += `
-                <div class="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-2xl p-5 border border-indigo-100 shadow-sm">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="font-bold text-lg text-indigo-800 flex items-center">
+                <div class="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-2xl p-4 md:p-5 border border-indigo-100 shadow-xs">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+                        <h3 class="font-extrabold text-base md:text-lg text-indigo-900 flex items-center">
                             <i class="fa-solid fa-building-columns mr-2 text-indigo-500"></i>สต๊อกส่วนกลาง
                         </h3>
-                        <div class="flex space-x-2">
+                        <div class="flex flex-wrap gap-1.5">
                             ${STATE.user && STATE.user.role === 'Admin' ? `
-                            <button onclick="openAddCentralStockModal()" class="text-xs text-emerald-500 hover:text-emerald-700 transition font-bold bg-white px-3 py-1.5 rounded-lg border border-emerald-100 shadow-sm">
-                                <i class="fa-solid fa-plus mr-1"></i>เพิ่มเข้าสต๊อก
+                            <button onclick="openAddCentralStockModal()" class="text-xs text-emerald-700 hover:text-emerald-800 transition font-bold bg-white px-3 py-1.5 rounded-xl border border-emerald-200 shadow-2xs">
+                                <i class="fa-solid fa-plus mr-1"></i>เพิ่มสต๊อก
                             </button>
                             ` : ''}
                             ${Object.keys(centralStock).length > 0 ? `
                                 ${STATE.user && STATE.user.role === 'Admin' ? `
-                                <button onclick="openDisposeCentralStockModal()" class="text-xs text-red-500 hover:text-red-700 transition font-bold bg-white px-3 py-1.5 rounded-lg border border-red-100 shadow-sm">
+                                <button onclick="openDisposeCentralStockModal()" class="text-xs text-red-600 hover:text-red-700 transition font-bold bg-white px-3 py-1.5 rounded-xl border border-red-200 shadow-2xs">
                                     <i class="fa-solid fa-trash-can mr-1"></i>ตัดสต๊อก
                                 </button>
                                 ` : ''}
-                                <button onclick="openTransferFromCentralModal()" class="text-xs text-indigo-500 hover:text-indigo-700 transition font-bold bg-white px-3 py-1.5 rounded-lg border border-indigo-100 shadow-sm">
-                                    <i class="fa-solid fa-truck mr-1"></i>เบิกกลับไปตึก
+                                <button onclick="openTransferFromCentralModal()" class="text-xs text-indigo-700 hover:text-indigo-800 transition font-bold bg-white px-3 py-1.5 rounded-xl border border-indigo-200 shadow-2xs">
+                                    <i class="fa-solid fa-truck mr-1"></i>เบิกไปตึก
                                 </button>
                             ` : ''}
                         </div>

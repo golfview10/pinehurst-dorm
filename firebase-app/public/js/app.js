@@ -219,14 +219,10 @@ window.SafeStorage = {
             
             if (STATE.user && STATE.user.role === 'Admin') {
                 if (navGolfD) navGolfD.classList.remove('hidden');
-                if (navGolfM) navGolfM.classList.remove('hidden');
                 if (navLogsD) navLogsD.classList.remove('hidden');
-                if (navLogsM) navLogsM.classList.remove('hidden');
             } else {
                 if (navGolfD) navGolfD.classList.add('hidden');
-                if (navGolfM) navGolfM.classList.add('hidden');
                 if (navLogsD) navLogsD.classList.add('hidden');
-                if (navLogsM) navLogsM.classList.add('hidden');
             }
                         } else {
                             const viewLogin = document.getElementById('view-login');
@@ -238,12 +234,20 @@ window.SafeStorage = {
                         viewLogin.style.display = 'flex';
                     }
                 } else {
-                    // Not signed in — try localStorage fallback
+                    // Not signed in — try localStorage fallback only if valid name exists
                     const stored = window.SafeStorage.getItem('dms_user');
                     if (stored) {
                         try {
-                            STATE.user = JSON.parse(stored);
-                            initApp();
+                            const parsedUser = JSON.parse(stored);
+                            if (parsedUser && (parsedUser.name || parsedUser.username)) {
+                                parsedUser.name = parsedUser.name || parsedUser.username;
+                                STATE.user = parsedUser;
+                                initApp();
+                            } else {
+                                window.SafeStorage.removeItem('dms_user');
+                                const viewLogin = document.getElementById('view-login');
+                                viewLogin.style.display = 'flex';
+                            }
                         } catch (e) {
                             window.SafeStorage.removeItem('dms_user');
                             const viewLogin = document.getElementById('view-login');
@@ -332,20 +336,21 @@ window.SafeStorage = {
             const viewMain = document.getElementById('view-main');
             viewMain.style.display = 'flex';
             
-            document.getElementById('userDisplay').innerText = `${STATE.user.name}`;
+            const displayUserName = (STATE.user && (STATE.user.name || STATE.user.username)) || 'ผู้ใช้งาน';
+            if (STATE.user && !STATE.user.name) STATE.user.name = displayUserName;
+            const userDisplayEl = document.getElementById('userDisplay');
+            if (userDisplayEl) userDisplayEl.innerText = displayUserName;
+            const userDisplayMobileEl = document.getElementById('userDisplayMobile');
+            if (userDisplayMobileEl) userDisplayMobileEl.innerText = displayUserName;
 
             // Check Golf View Access
             const hasGolfAccess = STATE.user.role === 'Admin' || (STATE.user.projects && STATE.user.projects.includes('กอล์ฟวิว'));
             const golfDesktop = document.getElementById('nav_golf_booking_desktop');
-            const golfMobile = document.getElementById('nav_golf_booking_mobile');
 
             if (hasGolfAccess) {
                 if (golfDesktop) golfDesktop.classList.remove('hidden');
-                if (golfMobile) golfMobile.classList.remove('hidden');
-                if (golfMobile) golfMobile.style.display = 'flex';
             } else {
                 if (golfDesktop) golfDesktop.classList.add('hidden');
-                if (golfMobile) golfMobile.classList.add('hidden');
             }
 
             fetchSettings();
@@ -453,24 +458,36 @@ window.SafeStorage = {
             STATE.currentView = 'selector';
             const container = document.getElementById('mainContent');
             let html = `
-                <div class="max-w-4xl mx-auto pt-10 px-4 fade-in-up">
-                    <h2 class="text-3xl font-bold text-center mb-10 text-gray-800">เลือกโครงการ</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="max-w-4xl mx-auto pt-5 md:pt-10 px-3.5 md:px-4 pb-24 fade-in-up">
+                    <div class="text-center mb-6 md:mb-10">
+                        <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 mb-2.5 shadow-xs">
+                            <i class="fa-solid fa-building-circle-check text-xl"></i>
+                        </div>
+                        <h2 class="text-xl md:text-3xl font-extrabold text-gray-800">เลือกโครงการที่ต้องการจัดการ</h2>
+                        <p class="text-xs md:text-sm text-gray-500 mt-1">แตะที่ชื่อโครงการเพื่อเข้าสู่หน้าผังห้องพัก</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-5">
             `;
             STATE.user.projects.forEach(p => {
+                const isCurrent = STATE.currentProject === p;
                 html += `
-                    <div onclick="selectProject('${p}')" class="bg-white rounded-xl shadow-lg hover:shadow-2xl transition cursor-pointer p-6 border-t-4 border-apple-blue transform hover:-translate-y-1">
-                        <div class="flex items-center justify-between mb-4">
-                            <i class="fa-solid fa-building text-3xl text-blue-600"></i>
-                            <span class="bg-blue-100 text-emerald-800 text-xs px-2 py-1 rounded-full font-bold">AVAILABLE</span>
+                    <div onclick="selectProject('${p}')" class="bg-white rounded-2xl shadow-sm hover:shadow-xl transition cursor-pointer p-4 md:p-6 border-2 ${isCurrent ? 'border-emerald-500 ring-2 ring-emerald-500/15 bg-emerald-50/20' : 'border-gray-100 hover:border-emerald-300'} flex items-center md:block gap-4">
+                        <div class="w-12 h-12 md:w-14 md:h-14 rounded-2xl ${isCurrent ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-600'} flex items-center justify-center shrink-0 md:mb-4 shadow-xs">
+                            <i class="fa-solid fa-city text-xl md:text-2xl"></i>
                         </div>
-                        <h3 class="text-xl font-bold text-gray-800">${p}</h3>
-                        <p class="text-gray-500 text-sm mt-2">จัดการข้อมูลห้องพัก</p>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-base md:text-xl font-extrabold text-gray-800 truncate">${p}</h3>
+                                ${isCurrent ? '<span class="bg-emerald-100 text-emerald-700 text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0">กำลังเปิด</span>' : ''}
+                            </div>
+                            <p class="text-gray-500 text-xs md:text-sm mt-0.5 md:mt-1">จัดการข้อมูลห้องพักและเฟอร์นิเจอร์</p>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-gray-300 md:hidden"></i>
                     </div>`;
             });
             html += `</div></div>`;
             container.innerHTML = html;
-            document.getElementById('navProjectName').innerText = "เลือกโครงการ";
+            document.getElementById('navProjectName').innerText = STATE.currentProject || "เลือกโครงการ";
             document.querySelector('aside').classList.add('hidden');
         }
 

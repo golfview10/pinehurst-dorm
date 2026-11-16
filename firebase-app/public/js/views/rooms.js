@@ -1,17 +1,52 @@
-        // --- Room List ---
-        // --- Room List (Redigned) ---
+        // --- Room List (Redesigned for Mobile & Desktop) ---
+        STATE.mobileRoomFloorFilter = STATE.mobileRoomFloorFilter || 'ALL';
+        STATE.mobileRoomStatusFilter = STATE.mobileRoomStatusFilter || 'ALL';
+        STATE.mobileRoomViewMode = STATE.mobileRoomViewMode || 'grid'; // 'grid' (4-col) or 'corridor' (2-row scroll)
+
+        window.setMobileRoomFloorFilter = function(floorVal) {
+            STATE.mobileRoomFloorFilter = floorVal;
+            renderRoomList(STATE.currentBuildingFilter, floorVal === 'ALL' ? null : floorVal);
+        };
+
+        window.setMobileRoomStatusFilter = function(statusVal) {
+            STATE.mobileRoomStatusFilter = statusVal;
+            renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
+        };
+
+        window.toggleMobileRoomViewMode = function(mode) {
+            STATE.mobileRoomViewMode = mode;
+            renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
+        };
+
+        function getNormalizedRoomStatusLabel(item) {
+            if (!item) return 'ว่าง';
+            if ((item.status === 'ห้องจอง' || item.status === 'จอง') && typeof isBookingExpired === 'function' && isBookingExpired(item)) {
+                return 'หลุดจอง';
+            }
+            const st = item.status || 'ห้องว่าง';
+            if (st === 'ห้องว่าง' || st === 'ว่าง') return 'ว่าง';
+            if (st === 'ห้องจอง' || st === 'จอง') return 'จอง';
+            if (st === 'ห้องออกคืนประกัน' || st === 'คืนประกัน') return 'คืนประกัน';
+            if (st === 'ห้องตัดหนี' || st === 'ตัดหนี') return 'ตัดหนี';
+            if (st === 'ปรับปรุง' || st === 'รอซ่อม' || st === 'ชำรุด') return 'ซ่อม';
+            return st;
+        }
+
         function renderRoomList(filterBuilding = null, preferredFloor = null) {
             STATE.currentView = 'room_list';
+            if (STATE.currentBuildingFilter !== filterBuilding) {
+                STATE.mobileRoomFloorFilter = 'ALL';
+                STATE.mobileRoomStatusFilter = 'ALL';
+            }
             STATE.currentBuildingFilter = filterBuilding;
             let displayData = STATE.data;
             let backBtn = '';
             let title = "รายการห้องพัก";
 
             if (filterBuilding) {
-                // Filter by Exact Building using new logic
                 displayData = STATE.data.filter(r => parseRoomInfo(r.roomNo).building === filterBuilding);
                 title = `ตึก ${filterBuilding}`;
-                backBtn = `<button onclick="renderVisualMap()" class="mr-3 text-gray-500 hover:text-blue-600 bg-white p-1 rounded-full shadow w-8 h-8 flex items-center justify-center transition hover:bg-gray-50"><i class="fa-solid fa-arrow-left"></i></button>`;
+                backBtn = `<button onclick="renderVisualMap()" class="mr-2.5 text-gray-600 hover:text-emerald-600 bg-gray-100 hover:bg-emerald-50 rounded-xl w-8 h-8 flex items-center justify-center transition shrink-0"><i class="fa-solid fa-arrow-left text-sm"></i></button>`;
             }
 
             const floorSet = new Set();
@@ -25,28 +60,29 @@
             if (!activeFloor || !floorSet.has(parseInt(activeFloor))) activeFloor = sortedFloors[0] || 1;
             STATE.currentFloor = activeFloor;
 
-            // Ultra-Compact View Mode
-            let html = `
-                <div class="flex flex-col h-full bg-white relative overflow-hidden">
-                    <div class="px-2 py-2 border-b border-gray-200 flex justify-between items-center bg-gray-50 shrink-0 z-20">
-                        <div class="flex items-center font-bold text-base text-gray-800">${backBtn}${title}</div>
-                        <div class="flex space-x-1 items-center">
-                             ${filterBuilding ? `<button onclick="renderBuildingFloors('${filterBuilding}')" class="bg-purple-600 text-white px-2.5 py-1 rounded hover:bg-purple-700 transition text-xs flex items-center gap-1 shadow-sm font-semibold" title="จัดผังห้อง & ใส่อีโมจิ"><i class="fa-solid fa-grip"></i><span class="hidden sm:inline">จัดผัง/อีโมจิ</span></button>` : ''}
-                             ${STATE.user && STATE.user.role === 'Admin' ? `<button onclick="renderSettingsBatchBuilding('${filterBuilding || ''}')" class="bg-indigo-600 text-white px-2.5 py-1 rounded hover:bg-indigo-700 transition text-xs flex items-center gap-1 shadow-sm font-semibold" style="background-color: #4f46e5; color: #ffffff;" title="สร้างตึกใหม่ / เพิ่มห้องชุด (Admin)"><i class="fa-solid fa-city" style="color: #ffffff;"></i><span class="hidden sm:inline">สร้างตึก</span></button>` : ''}
-                             <button onclick="openReportModal()" class="bg-gray-600 text-white px-2 py-1 rounded hover:bg-gray-700 transition text-xs" title="พิมพ์รายงาน"><i class="fa-solid fa-print"></i></button>
-                             <button onclick="openModal()" class="bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700 transition text-xs" title="เพิ่มห้องพัก"><i class="fa-solid fa-plus"></i></button>
-                        </div>
-                    </div>
-                    <div class="p-1 flex-1 overflow-y-auto" id="cardContainer">
-                        <div class="flex flex-col space-y-1">
-            `;
+            // Count statuses across the building for mobile filter pills
+            const statusCounts = { ALL: displayData.length };
+            displayData.forEach(r => {
+                const lbl = getNormalizedRoomStatusLabel(r);
+                statusCounts[lbl] = (statusCounts[lbl] || 0) + 1;
+            });
 
+            const statusOrder = ['ว่าง', 'ไม่ว่าง', 'จอง', 'หลุดจอง', 'ซ่อม', 'คืนประกัน', 'ตัดหนี'];
+            const availableStatusFilters = statusOrder.filter(s => statusCounts[s] > 0);
+            Object.keys(statusCounts).forEach(s => {
+                if (s !== 'ALL' && !availableStatusFilters.includes(s)) availableStatusFilters.push(s);
+            });
+
+            if (STATE.mobileRoomStatusFilter !== 'ALL' && !statusCounts[STATE.mobileRoomStatusFilter]) {
+                STATE.mobileRoomStatusFilter = 'ALL';
+            }
+
+            // Build Floor helper map (unique rooms per floor)
+            const floorRoomsMap = new Map();
             sortedFloors.forEach(f => {
-                let floorRooms = displayData.filter(r => parseRoomInfo(r.roomNo).floor === f);
-
-                // Ensure unique room numbers per floor
+                let fRooms = displayData.filter(r => parseRoomInfo(r.roomNo).floor === f);
                 const uniqueMap = new Map();
-                floorRooms.forEach(r => {
+                fRooms.forEach(r => {
                     if (!uniqueMap.has(r.roomNo)) {
                         uniqueMap.set(r.roomNo, r);
                     } else {
@@ -58,33 +94,206 @@
                         }
                     }
                 });
-                floorRooms = Array.from(uniqueMap.values());
-
-                // Sort by Room Index (numeric)
-                floorRooms.sort((a, b) => {
+                fRooms = Array.from(uniqueMap.values());
+                fRooms.sort((a, b) => {
                     const idxA = parseInt(parseRoomInfo(a.roomNo).roomIndex);
                     const idxB = parseInt(parseRoomInfo(b.roomNo).roomIndex);
                     return idxA - idxB;
                 });
+                floorRoomsMap.set(f, fRooms);
+            });
+
+            // Helper to get floor layout template
+            const getFloorLayout = (bldg, floorNum) => {
+                if (!bldg || !STATE.layouts) return null;
+                const fStr = String(floorNum);
+                if (STATE.layouts[bldg] && STATE.layouts[bldg][fStr]) return STATE.layouts[bldg][fStr];
+                const prefix = bldg.includes('/') ? bldg.split('/')[0] : null;
+                const suffix = bldg.includes('/') ? bldg.split('/')[1] : null;
+                if (prefix && STATE.layouts[prefix] && STATE.layouts[prefix][fStr]) return STATE.layouts[prefix][fStr];
+                if (suffix && STATE.layouts[suffix] && STATE.layouts[suffix][fStr]) return STATE.layouts[suffix][fStr];
+                for (const key of Object.keys(STATE.layouts)) {
+                    if (key.includes('/') && (key.startsWith(bldg + '/') || key.endsWith('/' + bldg))) {
+                        if (STATE.layouts[key] && STATE.layouts[key][fStr]) return STATE.layouts[key][fStr];
+                    }
+                }
+                return null;
+            };
+
+            let html = `
+                <div class="flex flex-col h-full bg-gray-50 md:bg-white relative overflow-hidden">
+                    <!-- Top Header -->
+                    <div class="px-3 py-2.5 border-b border-gray-200 flex justify-between items-center bg-white shrink-0 z-20 shadow-2xs">
+                        <div class="flex items-center min-w-0">
+                            ${backBtn}
+                            <div>
+                                <div class="font-extrabold text-base md:text-lg text-gray-900 flex items-center gap-2">
+                                    <span>${title}</span>
+                                    <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">ว่าง ${statusCounts['ว่าง'] || 0}/${displayData.length}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex space-x-1.5 items-center shrink-0">
+                             ${filterBuilding ? `<button onclick="renderFurnitureRoomDetail('${filterBuilding}')" class="bg-amber-500 text-white px-2.5 py-1.5 rounded-xl hover:bg-amber-600 transition text-xs flex items-center gap-1 shadow-2xs font-bold" title="ดูผังเฟอร์นิเจอร์ตึกนี้"><i class="fa-solid fa-couch"></i><span class="hidden sm:inline">เฟอร์ฯ</span></button>` : ''}
+                             ${filterBuilding ? `<button onclick="renderBuildingFloors('${filterBuilding}')" class="bg-purple-600 text-white px-2.5 py-1.5 rounded-xl hover:bg-purple-700 transition text-xs flex items-center gap-1 shadow-2xs font-bold" title="จัดผังห้อง & ใส่อีโมจิ"><i class="fa-solid fa-grip"></i><span class="hidden sm:inline">จัดผัง</span></button>` : ''}
+                             ${STATE.user && STATE.user.role === 'Admin' ? `<button onclick="renderSettingsBatchBuilding('${filterBuilding || ''}')" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded-xl hover:bg-indigo-700 transition text-xs flex items-center gap-1 shadow-2xs font-bold" style="background-color: #4f46e5; color: #ffffff;" title="สร้างตึกใหม่ / เพิ่มห้องชุด (Admin)"><i class="fa-solid fa-city" style="color: #ffffff;"></i><span class="hidden sm:inline">สร้างตึก</span></button>` : ''}
+                             <button onclick="openReportModal()" class="bg-gray-700 text-white w-8 h-8 rounded-xl hover:bg-gray-800 transition text-xs flex items-center justify-center" title="พิมพ์รายงาน"><i class="fa-solid fa-print"></i></button>
+                             <button onclick="openModal()" class="bg-blue-600 text-white w-8 h-8 rounded-xl hover:bg-blue-700 transition text-xs flex items-center justify-center" title="เพิ่มห้องพัก"><i class="fa-solid fa-plus"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Controls Bar (< 768px) -->
+                    <div class="md:hidden bg-white border-b border-gray-200 px-3 py-2 space-y-2 shrink-0 z-10">
+                        <!-- Row 1: Status Filter Pills + View Mode Toggle -->
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="mobile-pill-scroll gap-1.5 flex-1 pr-1">
+                                <button type="button" onclick="setMobileRoomStatusFilter('ALL')" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${STATE.mobileRoomStatusFilter === 'ALL' ? 'bg-gray-900 text-white shadow-2xs' : 'bg-gray-100 text-gray-600'}">ทั้งหมด (${displayData.length})</button>
+                                ${availableStatusFilters.map(st => {
+                                    const active = STATE.mobileRoomStatusFilter === st;
+                                    const colorMap = { 'ว่าง': 'emerald', 'ไม่ว่าง': 'red', 'จอง': 'amber', 'หลุดจอง': 'orange', 'ซ่อม': 'gray', 'คืนประกัน': 'cyan', 'ตัดหนี': 'purple' };
+                                    const c = colorMap[st] || 'blue';
+                                    return `<button type="button" onclick="setMobileRoomStatusFilter('${st}')" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${active ? `bg-${c}-600 text-white shadow-2xs` : `bg-${c}-50 text-${c}-700 border border-${c}-200`}">${st} (${statusCounts[st]})</button>`;
+                                }).join('')}
+                            </div>
+                            <div class="flex bg-gray-100 p-0.5 rounded-xl border border-gray-200 shrink-0">
+                                <button type="button" onclick="toggleMobileRoomViewMode('grid')" class="px-2 py-1 rounded-lg text-[10px] font-extrabold transition flex items-center gap-1 ${STATE.mobileRoomViewMode !== 'corridor' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-gray-500'}" title="มุมมองการ์ด 4 ช่อง">
+                                    <i class="fa-solid fa-table-cells-large"></i><span>การ์ด</span>
+                                </button>
+                                <button type="button" onclick="toggleMobileRoomViewMode('corridor')" class="px-2 py-1 rounded-lg text-[10px] font-extrabold transition flex items-center gap-1 ${STATE.mobileRoomViewMode === 'corridor' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-gray-500'}" title="มุมมองผังทางเดิน">
+                                    <i class="fa-solid fa-arrows-left-right"></i><span>ผังตึก</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Row 2: Floor Selector Tabs -->
+                        <div class="mobile-pill-scroll gap-1.5">
+                            <button type="button" onclick="setMobileRoomFloorFilter('ALL')" class="shrink-0 px-3 py-1 rounded-xl text-xs font-extrabold transition ${STATE.mobileRoomFloorFilter === 'ALL' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-gray-100 text-gray-600'}">ทุกชั้น</button>
+                            ${sortedFloors.map(f => {
+                                const fRooms = floorRoomsMap.get(f) || [];
+                                const vacantOnFloor = fRooms.filter(r => getNormalizedRoomStatusLabel(r) === 'ว่าง').length;
+                                const isSel = String(STATE.mobileRoomFloorFilter) === String(f);
+                                return `
+                                    <button type="button" onclick="setMobileRoomFloorFilter(${f})" class="shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1 ${isSel ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-gray-100 text-gray-700'}">
+                                        <span>ชั้น ${f}</span>
+                                        ${vacantOnFloor > 0 ? `<span class="text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${isSel ? 'bg-white text-emerald-700' : 'bg-emerald-100 text-emerald-700'}">${vacantOnFloor}</span>` : ''}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <!-- MOBILE ROOM LIST CONTAINER (< 768px) -->
+                    <div class="md:hidden p-3 flex-1 overflow-y-auto space-y-3 pb-24" id="mobileCardContainer">
+            `;
+
+            // Render Mobile Floors
+            let mobileRenderedAny = false;
+            sortedFloors.forEach(f => {
+                if (STATE.mobileRoomFloorFilter !== 'ALL' && String(STATE.mobileRoomFloorFilter) !== String(f)) return;
+                const rawFloorRooms = floorRoomsMap.get(f) || [];
+                const filteredFloorRooms = STATE.mobileRoomStatusFilter === 'ALL'
+                    ? rawFloorRooms
+                    : rawFloorRooms.filter(r => getNormalizedRoomStatusLabel(r) === STATE.mobileRoomStatusFilter);
+
+                if (filteredFloorRooms.length === 0) return;
+                mobileRenderedAny = true;
+
+                const vacantOnFloor = rawFloorRooms.filter(r => getNormalizedRoomStatusLabel(r) === 'ว่าง').length;
+                const layoutTemplate = filterBuilding ? getFloorLayout(filterBuilding, f) : null;
+                let topEmoji = layoutTemplate ? (layoutTemplate.topEmoji || '') : '';
+                let bottomEmoji = layoutTemplate ? (layoutTemplate.bottomEmoji || '') : '';
+
+                if (STATE.mobileRoomViewMode === 'corridor' && STATE.mobileRoomStatusFilter === 'ALL') {
+                    // Corridor 2-row horizontal scrollable mode on mobile
+                    let row1, row2, half;
+                    if (layoutTemplate && typeof applyLayoutTemplate === 'function') {
+                        const arranged = applyLayoutTemplate(layoutTemplate, rawFloorRooms, f);
+                        row1 = arranged.topRow;
+                        row2 = arranged.bottomRow;
+                        if (arranged.topEmoji) topEmoji = arranged.topEmoji;
+                        if (arranged.bottomEmoji) bottomEmoji = arranged.bottomEmoji;
+                        const effectiveCols = (items) => items.reduce((sum, r) => sum + (r._isSuite ? 2 : 1), 0);
+                        half = Math.max(effectiveCols(row1), effectiveCols(row2));
+                    } else {
+                        half = Math.ceil(rawFloorRooms.length / 2);
+                        row1 = rawFloorRooms.slice(0, half);
+                        row2 = rawFloorRooms.slice(half).reverse();
+                    }
+
+                    const mobileCorridorGridStyle = `grid-template-columns: repeat(${half}, minmax(60px, 1fr)); min-width: ${Math.max(half * 64, 320)}px;`;
+                    const renderMobileCorridorRow = (items) => items.map(r => {
+                        const spanClass = r._isSuite ? `grid-column: span 2;` : '';
+                        if (r._isSpecial) {
+                            const spClr = r._specialType === 'store' ? 'bg-orange-100 text-orange-600' : r._specialType === 'lounge' ? 'bg-teal-100 text-teal-600' : r._specialType === 'custom' ? 'bg-blue-100 text-blue-600' : 'bg-gray-200 text-gray-500';
+                            return `<div class="${spClr} rounded-xl shadow-2xs flex flex-col items-center justify-center h-14" style="${spanClass}">
+                                <i class="fa-solid ${r._specialIcon} text-sm"></i>
+                                <span class="text-[9px] font-bold mt-0.5">${r._specialLabel}</span>
+                            </div>`;
+                        }
+                        return `<div style="${spanClass}">${generateMobileRoomCardHtml(r)}</div>`;
+                    }).join('');
+
+                    html += `
+                        <div class="bg-white rounded-2xl p-3 border border-gray-200/80 shadow-xs">
+                            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-gray-100">
+                                <div class="flex items-center gap-2">
+                                    <span class="bg-gray-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">ชั้น ${f}</span>
+                                    <span class="text-xs text-gray-500 font-semibold">${rawFloorRooms.length} ห้อง</span>
+                                </div>
+                                <span class="text-[11px] font-bold text-gray-400"><i class="fa-solid fa-arrows-left-right mr-1"></i>เลื่อนซ้าย-ขวาเพื่อดูผัง</span>
+                            </div>
+                            ${topEmoji ? `<div class="text-center text-xs font-bold text-gray-600 bg-gray-50 py-1 rounded-lg mb-1.5 border border-gray-100">${escapeHtml(topEmoji)}</div>` : ''}
+                            <div class="overflow-x-auto pb-1">
+                                <div class="grid gap-1.5 mb-1.5" style="${mobileCorridorGridStyle}">
+                                    ${renderMobileCorridorRow(row1)}
+                                </div>
+                                <div class="grid gap-1.5" style="${mobileCorridorGridStyle}">
+                                    ${renderMobileCorridorRow(row2)}
+                                </div>
+                            </div>
+                            ${bottomEmoji ? `<div class="text-center text-xs font-bold text-gray-600 bg-gray-50 py-1 rounded-lg mt-1.5 border border-gray-100">${escapeHtml(bottomEmoji)}</div>` : ''}
+                        </div>
+                    `;
+                } else {
+                    // Default Mobile 4-column Clean Card Grid Mode
+                    html += `
+                        <div class="bg-white rounded-2xl p-3 border border-gray-200/80 shadow-xs">
+                            <div class="flex items-center justify-between mb-2.5 pb-1.5 border-b border-gray-100">
+                                <div class="flex items-center gap-2">
+                                    <span class="bg-gray-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">ชั้น ${f}</span>
+                                    <span class="text-xs text-gray-500 font-medium">แสดง ${filteredFloorRooms.length} ห้อง</span>
+                                </div>
+                                <span class="text-xs font-bold ${vacantOnFloor > 0 ? 'text-emerald-600 bg-emerald-50 border border-emerald-200' : 'text-gray-400 bg-gray-50'} px-2 py-0.5 rounded-full">ว่าง ${vacantOnFloor} ห้อง</span>
+                            </div>
+                            <div class="grid grid-cols-4 gap-2">
+                                ${filteredFloorRooms.map(r => generateMobileRoomCardHtml(r)).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            if (!mobileRenderedAny) {
+                html += `
+                    <div class="bg-white rounded-2xl p-8 text-center text-gray-400 border border-gray-100">
+                        <i class="fa-regular fa-folder-open text-3xl mb-2 opacity-40"></i>
+                        <p class="text-sm font-medium">ไม่พบห้องพักตามตัวกรองที่เลือก</p>
+                    </div>
+                `;
+            }
+
+            html += `
+                    </div>
+
+                    <!-- DESKTOP / IPAD MATRIX CONTAINER (>= 768px) -->
+                    <div class="hidden md:block p-2 flex-1 overflow-y-auto" id="cardContainer">
+                        <div class="flex flex-col space-y-1">
+            `;
+
+            sortedFloors.forEach(f => {
+                const floorRooms = floorRoomsMap.get(f) || [];
 
                 if (floorRooms.length > 0) {
-                    // Check if this floor has a custom layout template (with flexible building name matching)
-                    const getFloorLayout = (bldg, floorNum) => {
-                        if (!bldg || !STATE.layouts) return null;
-                        const fStr = String(floorNum);
-                        if (STATE.layouts[bldg] && STATE.layouts[bldg][fStr]) return STATE.layouts[bldg][fStr];
-                        const prefix = bldg.includes('/') ? bldg.split('/')[0] : null;
-                        const suffix = bldg.includes('/') ? bldg.split('/')[1] : null;
-                        if (prefix && STATE.layouts[prefix] && STATE.layouts[prefix][fStr]) return STATE.layouts[prefix][fStr];
-                        if (suffix && STATE.layouts[suffix] && STATE.layouts[suffix][fStr]) return STATE.layouts[suffix][fStr];
-                        for (const key of Object.keys(STATE.layouts)) {
-                            if (key.includes('/') && (key.startsWith(bldg + '/') || key.endsWith('/' + bldg))) {
-                                if (STATE.layouts[key] && STATE.layouts[key][fStr]) return STATE.layouts[key][fStr];
-                            }
-                        }
-                        return null;
-                    };
-
                     const layoutTemplate = filterBuilding ? getFloorLayout(filterBuilding, f) : null;
                     let row1, row2, half;
 
@@ -92,27 +301,22 @@
                     let bottomEmoji = layoutTemplate ? (layoutTemplate.bottomEmoji || '') : '';
 
                     if (layoutTemplate && typeof applyLayoutTemplate === 'function') {
-                        // Use custom layout template
                         const arranged = applyLayoutTemplate(layoutTemplate, floorRooms, f);
                         row1 = arranged.topRow;
                         row2 = arranged.bottomRow;
                         if (arranged.topEmoji) topEmoji = arranged.topEmoji;
                         if (arranged.bottomEmoji) bottomEmoji = arranged.bottomEmoji;
-                        // Suites span 2 columns, so count effective column slots
                         const effectiveCols = (items) => items.reduce((sum, r) => sum + (r._isSuite ? 2 : 1), 0);
                         half = Math.max(effectiveCols(row1), effectiveCols(row2));
                     } else {
-                        // Default: split in half
                         half = Math.ceil(floorRooms.length / 2);
                         row1 = floorRooms.slice(0, half);
                         row2 = floorRooms.slice(half).reverse();
                     }
 
-                    // Dynamic Sizing Logic based on column count (half) AND total floors (sortedFloors.length)
                     let cardHeightClass = 'h-10';
                     let fontSizeClass = 'text-sm';
-
-                    const isHighRise = sortedFloors.length >= 7; // U, M, N have 8 floors
+                    const isHighRise = sortedFloors.length >= 7;
 
                     if (half <= 6) {
                         cardHeightClass = isHighRise ? 'h-11' : 'h-16';
@@ -124,14 +328,12 @@
                         cardHeightClass = isHighRise ? 'h-9' : 'h-12';
                         fontSizeClass = 'text-base';
                     } else {
-                        // Very dense floors
                         cardHeightClass = 'h-8';
                         fontSizeClass = 'text-[10px]';
                     }
 
                     const gridStyle = `grid-template-columns: repeat(${half}, minmax(0, 1fr)) !important; width: 100%;`;
 
-                    // Helper to render one row of items
                     const renderRowHtml = (items) => items.map(r => {
                         const spanClass = r._isSuite ? `grid-column: span 2;` : '';
                         if (r._isSpecial) {
@@ -184,31 +386,83 @@
                     } else {
                         bgClass = `bg-${s.color}-500 border border-${s.color}-600`;
                     }
-                    legendHtml += `<div class="flex items-center"><span class="w-6 h-6 rounded mr-2 ${bgClass}" ${styleAttr}></span>${s.name.replace('ห้อง', '')}</div>`;
+                    legendHtml += `<div class="flex items-center"><span class="w-5 h-5 rounded mr-1.5 ${bgClass}" ${styleAttr}></span>${s.name.replace('ห้อง', '')}</div>`;
                 });
                 if (STATE.projectRoomStatuses.find(s => s.name.includes('จอง'))) {
-                    legendHtml += `<div class="flex items-center"><span class="w-6 h-6 bg-orange-500 rounded mr-2 border border-orange-600"></span>หลุดจอง</div>`;
+                    legendHtml += `<div class="flex items-center"><span class="w-5 h-5 bg-orange-500 rounded mr-1.5 border border-orange-600"></span>หลุดจอง</div>`;
                 }
             } else {
                 legendHtml = `
-                    <div class="flex items-center"><span class="w-6 h-6 bg-emerald-500 rounded mr-2 border border-emerald-600"></span>ว่าง</div>
-                    <div class="flex items-center"><span class="w-6 h-6 bg-red-500 rounded mr-2 border border-red-600"></span>ไม่ว่าง</div>
-                    <div class="flex items-center"><span class="w-6 h-6 bg-yellow-500 rounded mr-2 border border-yellow-600"></span>จอง</div>
-                    <div class="flex items-center"><span class="w-6 h-6 bg-orange-500 rounded mr-2 border border-orange-600"></span>หลุดจอง</div>
-                    <div class="flex items-center"><span class="w-6 h-6 bg-gray-700 rounded mr-2 border border-gray-800"></span>ซ่อม</div>
-                    <div class="flex items-center"><span class="w-6 h-6 bg-cyan-500 rounded mr-2 border border-cyan-600"></span>คืนประกัน</div>
-                    <div class="flex items-center"><span class="w-6 h-6 bg-purple-500 rounded mr-2 border border-purple-600"></span>ตัดหนี</div>
+                    <div class="flex items-center"><span class="w-5 h-5 bg-emerald-500 rounded mr-1.5 border border-emerald-600"></span>ว่าง</div>
+                    <div class="flex items-center"><span class="w-5 h-5 bg-red-500 rounded mr-1.5 border border-red-600"></span>ไม่ว่าง</div>
+                    <div class="flex items-center"><span class="w-5 h-5 bg-yellow-500 rounded mr-1.5 border border-yellow-600"></span>จอง</div>
+                    <div class="flex items-center"><span class="w-5 h-5 bg-orange-500 rounded mr-1.5 border border-orange-600"></span>หลุดจอง</div>
+                    <div class="flex items-center"><span class="w-5 h-5 bg-gray-700 rounded mr-1.5 border border-gray-800"></span>ซ่อม</div>
+                    <div class="flex items-center"><span class="w-5 h-5 bg-cyan-500 rounded mr-1.5 border border-cyan-600"></span>คืนประกัน</div>
+                    <div class="flex items-center"><span class="w-5 h-5 bg-purple-500 rounded mr-1.5 border border-purple-600"></span>ตัดหนี</div>
                 `;
             }
 
             html += `
-                <div class="mt-4 pt-4 border-t border-gray-100 flex flex-wrap justify-center gap-6 text-sm text-gray-700 pb-2">
+                <div class="mt-4 pt-4 border-t border-gray-100 flex flex-wrap justify-center gap-5 text-xs text-gray-700 pb-2">
                     ${legendHtml}
                 </div>
             `;
 
             html += `</div></div></div>`;
             document.getElementById('mainContent').innerHTML = html;
+        }
+
+        function generateMobileRoomCardHtml(item) {
+            if (!item || item.isDummy) return `<div class="h-14 rounded-xl bg-gray-100/50 border border-dashed border-gray-200"></div>`;
+
+            let statusConfig = getStatusConfig(item.status);
+            let isHex = statusConfig.colorType === 'hex';
+            let colorVal = statusConfig.color;
+            let bgClass = '';
+            let styleAttr = '';
+            let statusText = getNormalizedRoomStatusLabel(item);
+
+            if ((item.status === 'ห้องจอง' || item.status === 'จอง') && isBookingExpired(item)) {
+                isHex = false;
+                colorVal = 'orange';
+            }
+
+            if (isHex) {
+                styleAttr = `style="background-color: ${colorVal};"`;
+            } else {
+                bgClass = `bg-${colorVal}-500`;
+            }
+
+            let sampleHtml = item.isSampleRoom
+                ? `<div class="absolute top-1 left-1 bg-yellow-300 text-yellow-950 text-[8px] font-black px-1 rounded shadow-2xs z-20" title="ห้องตัวอย่าง">★</div>`
+                : '';
+
+            let furHtml = '';
+            if (typeof parseRoomInfo === 'function' && STATE.roomFurniture) {
+                const bldgInfo = parseRoomInfo(item.roomNo);
+                const buildingFurniture = STATE.roomFurniture[bldgInfo.building] || {};
+                const roomFur = buildingFurniture[item.roomNo] || {};
+                let totalFur = 0;
+                for (const qty of Object.values(roomFur)) {
+                    if (qty > 0) totalFur += qty;
+                }
+                if (totalFur > 0) {
+                    furHtml = `
+                    <div class="absolute top-1 right-1 bg-black/25 backdrop-blur-2xs text-white text-[9px] font-bold px-1 rounded flex items-center z-20">
+                        <i class="fa-solid fa-couch mr-0.5 text-[7px]"></i>${totalFur}
+                    </div>`;
+                }
+            }
+
+            return `
+                <div class="${bgClass} relative overflow-hidden rounded-xl shadow-xs cursor-pointer active:scale-95 transition flex flex-col items-center justify-center text-white h-14 px-1 select-none" ${styleAttr} onclick="openModal('${item.rowIndex}')">
+                    ${sampleHtml}
+                    ${furHtml}
+                    <span class="font-black text-sm leading-tight tracking-tight z-10 mt-1">${item.roomNo}</span>
+                    <span class="text-[10px] font-bold opacity-90 leading-none mt-0.5 z-10">${statusText}</span>
+                </div>
+            `;
         }
 
         function generateCompactCardHtml(item, heightClass = 'h-8', fontSizeClass = 'text-[12px]') {
