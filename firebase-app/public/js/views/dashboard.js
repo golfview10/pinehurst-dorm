@@ -189,7 +189,7 @@
                 const mobileSpanClass = (isGrouped || isRevenue) ? 'col-span-2 md:col-span-1' : 'col-span-1';
 
                 return `
-                        <div onclick="renderRoomListByStatus('${id.replace(/'/g, "\\'")}')" class="${mobileSpanClass} bg-white p-3.5 md:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border ${isSummary ? 'border-teal-200 ring-1 ring-teal-400/20' : (isRevenue ? 'border-emerald-200 ring-1 ring-emerald-400/20 bg-gradient-to-br from-white to-emerald-50/40' : 'border-gray-100')} flex flex-col justify-between cursor-pointer hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] ${s.hoverBorder} hover:-translate-y-0.5 transition-all duration-300 group min-h-[108px] md:min-h-[160px] relative overflow-hidden">
+                        <div onclick="renderRoomListByStatus('${id.replace(/'/g, "\\'")}')" class="${mobileSpanClass} bg-white p-3.5 md:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border ${isSummary ? 'border-teal-200 ring-1 ring-teal-400/20' : (isRevenue ? 'border-emerald-200 ring-1 ring-emerald-400/20 bg-gradient-to-br from-white to-emerald-50/40' : 'border-gray-100')} flex flex-col justify-between cursor-pointer hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] ${s.hoverBorder} hover:-translate-y-0.5 transition-all duration-300 group min-h-[108px] md:min-h-[148px] relative overflow-hidden">
                             <!-- Subtle Glow -->
                             <div class="absolute -right-12 -top-12 w-36 h-36 ${s.glowClass} rounded-full blur-2xl transition-opacity duration-500 pointer-events-none" ${s.glowStyle}></div>
                             
@@ -227,7 +227,7 @@
                             ` : (info && info.mode === 'single' ? `
                                 <div class="flex flex-col justify-end flex-1 z-10 relative pt-1">
                                     <div class="flex items-baseline justify-between gap-2">
-                                        <span class="text-3xl md:text-5xl font-black text-gray-800 tracking-tight leading-none">${info.total}</span>
+                                        <span class="text-3xl md:text-4xl lg:text-[40px] font-black text-gray-800 tracking-tight leading-none">${info.total}</span>
                                         ${expiredCount > 0 ? `<span class="text-[10px] md:text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full shadow-2xs" title="หลุดจอง (เกินกำหนด)">${expiredCount} หลุด</span>` : `<span class="text-[11px] text-gray-400 font-medium">ห้อง</span>`}
                                     </div>
                                 </div>
@@ -375,31 +375,31 @@
                         </div>
                     </div>
 
-                    <!-- Mobile Visual Occupancy Banner (Visible only on phones < 768px) -->
-                    <div class="md:hidden bg-white rounded-2xl p-3.5 mb-4 border border-gray-100 shadow-xs">
-                        <div class="flex items-center justify-between mb-2">
-                            <div class="flex items-center gap-2">
-                                <span class="text-xs font-extrabold text-gray-700">อัตราการเข้าพัก</span>
-                                <span class="text-xs font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">${occupancyPct}%</span>
+                    <!-- Visual Occupancy Banner (Desktop & Mobile) -->
+                    <div class="bg-white rounded-2xl p-3.5 md:p-5 mb-4 md:mb-6 border border-gray-100 shadow-xs">
+                        <div class="flex items-center justify-between mb-2 md:mb-2.5">
+                            <div class="flex items-center gap-2 md:gap-3">
+                                <span class="text-xs md:text-sm font-extrabold text-gray-700">อัตราการเข้าพัก</span>
+                                <span class="text-xs md:text-sm font-black text-emerald-700 bg-emerald-50 px-2 md:px-2.5 py-0.5 rounded-full border border-emerald-200">${occupancyPct}%</span>
                             </div>
-                            <span class="text-[11px] font-semibold text-gray-400">ทั้งหมด ${total} ห้อง</span>
+                            <span class="text-[11px] md:text-xs font-semibold text-gray-400">ทั้งหมด ${total.toLocaleString()} ห้อง</span>
                         </div>
                         <!-- Multi-segment Progress Bar -->
-                        <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden flex mb-2.5">
+                        <div class="w-full h-2.5 md:h-3.5 bg-gray-100 rounded-full overflow-hidden flex mb-2.5 md:mb-3">
                             <div class="bg-red-500 h-full transition-all" style="width: ${occupancyPct}%" title="ไม่ว่าง ${occupiedAllCount}"></div>
                             <div class="bg-emerald-500 h-full transition-all" style="width: ${vacantPct}%" title="ว่าง ${vacantAllCount}"></div>
                             <div class="bg-amber-400 h-full transition-all" style="width: ${reservedPct}%" title="จอง ${reservedAllCount}"></div>
                         </div>
-                        <div class="flex items-center justify-between text-[11px] text-gray-600 font-semibold">
-                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>ว่าง ${vacantAllCount}</span>
-                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span>ไม่ว่าง ${occupiedAllCount}</span>
-                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>จอง ${reservedAllCount}</span>
-                            ${otherAllCount > 0 ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-gray-400"></span>อื่นๆ ${otherAllCount}</span>` : ''}
+                        <div class="flex items-center justify-between text-[11px] md:text-xs text-gray-600 font-semibold flex-wrap gap-2">
+                            <span class="flex items-center gap-1 md:gap-1.5"><span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-emerald-500"></span>ว่าง ${vacantAllCount.toLocaleString()}</span>
+                            <span class="flex items-center gap-1 md:gap-1.5"><span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-red-500"></span>ไม่ว่าง ${occupiedAllCount.toLocaleString()}</span>
+                            <span class="flex items-center gap-1 md:gap-1.5"><span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-amber-400"></span>จอง ${reservedAllCount.toLocaleString()}</span>
+                            ${otherAllCount > 0 ? `<span class="flex items-center gap-1 md:gap-1.5"><span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-gray-400"></span>อื่นๆ ${otherAllCount.toLocaleString()}</span>` : ''}
                         </div>
                     </div>
                     
                     <!-- Main Status Cards -->
-                    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-8 gap-2.5 md:gap-4 mb-6 md:mb-8">
+                    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-2.5 md:gap-4 mb-6 md:mb-8">
                         ${CARD_DEFS.map(def => {
                             const info = def.isRevenue ? null : getCardCountGroups(def.id, def.filterFn);
                             let expired = 0;
