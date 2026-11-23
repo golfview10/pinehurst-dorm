@@ -516,6 +516,8 @@ async function handleSaveRoomDataFirebase(project, rowIndex, data, userName) {
 
             const existingRoomPrice = (existingRoomIndex >= 0 && rooms[existingRoomIndex].roomPrice !== undefined) ? rooms[existingRoomIndex].roomPrice : 0;
             const finalRoomPrice = data.roomPrice !== undefined ? (parseFloat(data.roomPrice) || 0) : existingRoomPrice;
+            const existingTenantType = (existingRoomIndex >= 0 && rooms[existingRoomIndex].tenantType !== undefined) ? rooms[existingRoomIndex].tenantType : '';
+            const finalTenantType = data.tenantType !== undefined ? (data.tenantType || '') : existingTenantType;
 
             const roomData = {
                 roomNo: data.roomNo,
@@ -528,6 +530,7 @@ async function handleSaveRoomDataFirebase(project, rowIndex, data, userName) {
                 bookingDuration: data.bookingDuration || '',
                 noBookingExpiry: data.noBookingExpiry || false,
                 roomPrice: finalRoomPrice,
+                tenantType: finalTenantType,
                 oldDocId: rowIndex || null // preserve old reference if any
             };
 
@@ -1400,31 +1403,136 @@ async function handleGetCardOrderFirebase(project) {
     try {
         const doc = await db.collection('cardOrder').doc(project).get();
         if (!doc.exists) {
-            return { success: true, order: [] };
+            return { success: true, order: [], hiddenCards: [] };
         }
         const data = doc.data();
-        return { success: true, order: Array.isArray(data.order) ? data.order : [] };
+        return {
+            success: true,
+            order: Array.isArray(data.order) ? data.order : [],
+            hiddenCards: Array.isArray(data.hiddenCards) ? data.hiddenCards : []
+        };
     } catch (error) {
         console.error('[handleGetCardOrderFirebase]', error);
-        return { success: true, order: [] };
+        return { success: true, order: [], hiddenCards: [] };
     }
 }
 
-async function handleSaveCardOrderFirebase(project, orderArray) {
+async function handleSaveCardOrderFirebase(project, orderArray, hiddenCardsArray) {
     if (!project || !Array.isArray(orderArray)) {
         return { success: false, message: 'Missing project or orderArray' };
     }
 
     try {
-        await db.collection('cardOrder').doc(project).set({
+        const payload = {
             project: project,
             order: orderArray,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        return { success: true, message: 'บันทึกลำดับการ์ดเรียบร้อย' };
+        };
+        if (Array.isArray(hiddenCardsArray)) {
+            payload.hiddenCards = hiddenCardsArray;
+        }
+        await db.collection('cardOrder').doc(project).set(payload, { merge: true });
+        return { success: true, message: 'บันทึกลำดับและการแสดงการ์ดเรียบร้อย' };
     } catch (error) {
         console.error('[handleSaveCardOrderFirebase]', error);
         return { success: false, message: error.message };
+    }
+}
+
+/**
+ * แก้คำผิด "โอนกรมสิทธิ์" -> "โอนกรรมสิทธิ์" อัตโนมัติใน Firestore (Idempotent)
+ */
+async function fixOwnershipTypoInFirestore(project = null) {
+    const WRONG = 'โอนกรมสิทธิ์';
+    const RIGHT = 'โอนกรรมสิทธิ์';
+    try {
+        // 1. roomStatuses
+        const stSnap = await db.collection('roomStatuses').get();
+        const stBatch = db.batch();
+        let stChanged = 0;
+        stSnap.docs.forEach(doc => {
+            const d = doc.data();
+            if (d.name && String(d.name).includes(WRONG)) {
+                stBatch.update(doc.ref, { name: String(d.name).replaceAll(WRONG, RIGHT) });
+                stChanged++;
+            }
+        });
+        if (stChanged > 0) await stBatch.commit();
+
+        // 2. summaryCards
+        const scSnap = await db.collection('summaryCards').get();
+        const scBatch = db.batch();
+        let scChanged = 0;
+        scSnap.docs.forEach(doc => {
+            const d = doc.data();
+            const updates = {};
+            if (d.title && String(d.title).includes(WRONG)) {
+                updates.title = String(d.title).replaceAll(WRONG, RIGHT);
+            }
+            if (Array.isArray(d.statuses) && d.statuses.some(s => String(s).includes(WRONG))) {
+                updates.statuses = d.statuses.map(s => String(s).replaceAll(WRONG, RIGHT));
+            }
+            if (Object.keys(updates).length > 0) {
+                scBatch.update(doc.ref, updates);
+                scChanged++;
+            }
+        });
+        if (scChanged > 0) await scBatch.commit();
+
+        // 3. cardOrder
+        const coSnap = await db.collection('cardOrder').get();
+        const coBatch = db.batch();
+        let coChanged = 0;
+        coSnap.docs.forEach(doc => {
+            const d = doc.data();
+            const updates = {};
+            if (Array.isArray(d.order) && d.order.some(s => String(s).includes(WRONG))) {
+                updates.order = d.order.map(s => String(s).replaceAll(WRONG, RIGHT));
+            }
+            if (Array.isArray(d.hiddenCards) && d.hiddenCards.some(s => String(s).includes(WRONG))) {
+                updates.hiddenCards = d.hiddenCards.map(s => String(s).replaceAll(WRONG, RIGHT));
+            }
+            if (Object.keys(updates).length > 0) {
+                coBatch.update(doc.ref, updates);
+                coChanged++;
+            }
+        });
+        if (coChanged > 0) await coBatch.commit();
+
+        // 4. buildingRooms
+        let brQuery = db.collection('buildingRooms');
+        if (project) brQuery = brQuery.where('project', '==', project);
+        const brSnap = await brQuery.get();
+        const brBatch = db.batch();
+        let brChanged = 0;
+        brSnap.docs.forEach(doc => {
+            const d = doc.data();
+            if (Array.isArray(d.rooms)) {
+                let docDirty = false;
+                const updatedRooms = d.rooms.map(r => {
+                    let nr = r;
+                    if (r.status && String(r.status).includes(WRONG)) {
+                        nr = { ...nr, status: String(r.status).replaceAll(WRONG, RIGHT) };
+                        docDirty = true;
+                    }
+                    if (r.roomType && String(r.roomType).includes(WRONG)) {
+                        nr = { ...nr, roomType: String(r.roomType).replaceAll(WRONG, RIGHT) };
+                        docDirty = true;
+                    }
+                    return nr;
+                });
+                if (docDirty) {
+                    brBatch.update(doc.ref, { rooms: updatedRooms });
+                    brChanged++;
+                }
+            }
+        });
+        if (brChanged > 0) await brBatch.commit();
+        if (stChanged + scChanged + coChanged + brChanged > 0) {
+            console.log(`[fixOwnershipTypo] Updated: statuses=${stChanged}, summaryCards=${scChanged}, cardOrder=${coChanged}, buildings=${brChanged}`);
+        }
+    } catch (e) {
+        console.warn('[fixOwnershipTypoInFirestore] skipped:', e);
     }
 }
 
@@ -1572,7 +1680,7 @@ async function firebaseApiHandler(request) {
                 return await handleGetCardOrderFirebase(payload.project);
 
             case 'saveCardOrder':
-                return await handleSaveCardOrderFirebase(payload.project, payload.order);
+                return await handleSaveCardOrderFirebase(payload.project, payload.order, payload.hiddenCards);
 
             // =====================================================
             // FURNITURE MANAGEMENT API

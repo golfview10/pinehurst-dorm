@@ -107,12 +107,36 @@
                 subLabel: `จาก ${occupiedRooms.length} ห้องไม่ว่าง`,
                 filterFn: r => r.status === 'ไม่ว่าง'
             });
+
+            // Calculate Tenant Type counts (occupied rooms)
+            const studentCount = occupiedRooms.filter(r => r.tenantType === 'นักศึกษา').length;
+            const generalCount = occupiedRooms.filter(r => r.tenantType === 'บุคคลทั่วไป').length;
+            const unspecifiedTenantCount = occupiedRooms.filter(r => !r.tenantType).length;
+            const tenantGroups = [
+                { name: 'นักศึกษา', count: studentCount, tenantTypeKey: 'นักศึกษา' },
+                { name: 'บุคคลทั่วไป', count: generalCount, tenantTypeKey: 'บุคคลทั่วไป' }
+            ];
+            if (unspecifiedTenantCount > 0) {
+                tenantGroups.push({ name: 'ยังไม่ระบุ', count: unspecifiedTenantCount, tenantTypeKey: 'unspecified' });
+            }
+
+            CARD_DEFS.push({
+                id: 'tenant_type',
+                label: 'ประเภทผู้พัก',
+                color: 'indigo',
+                isHex: false,
+                icon: 'fa-user-graduate',
+                isTenantType: true,
+                tenantInfo: { mode: 'grouped', groups: tenantGroups, total: occupiedRooms.length },
+                filterFn: r => r.status === 'ไม่ว่าง'
+            });
             
             // Sort CARD_DEFS
             const orderMap = {
                 'ไม่ว่าง': 1,
                 'occupied': 1,
                 'total_rent': 2,
+                'tenant_type': 2.5,
                 'ห้องว่าง': 3,
                 'vacant': 3,
                 'ห้องจอง': 4,
@@ -156,6 +180,12 @@
 
             // Always add 'all' at the end
             CARD_DEFS.push({ id: 'all', label: 'ทั้งหมด', color: 'blue', isHex: false, filterFn: r => true, icon: 'fa-border-all' });
+
+            // Filter out hidden cards configured for this project
+            const projectHiddenCards = (STATE.hiddenCards && STATE.hiddenCards[STATE.currentProject]) || [];
+            if (Array.isArray(projectHiddenCards) && projectHiddenCards.length > 0) {
+                CARD_DEFS = CARD_DEFS.filter(c => !projectHiddenCards.includes(c.id) && !projectHiddenCards.includes(c.label));
+            }
 
             // Apply custom card order if configured
             const projectCardOrder = STATE.cardOrder && STATE.cardOrder[STATE.currentProject];
@@ -233,13 +263,18 @@
                                 </div>
                             ` : `
                                 <div class="grid grid-cols-2 md:grid-cols-1 gap-1.5 md:overflow-y-auto md:pr-1 scrollbar-hide mb-2 md:mb-3 md:max-h-[120px] z-10 relative mt-1">
-                                    ${info && info.groups ? info.groups.map(g => `
-                                        <div onclick="event.stopPropagation(); renderRoomListByStatus('${id.replace(/'/g, "\\'")}', { groupName: '${g.name.replace(/'/g, "\\'")}' })" 
+                                    ${info && info.groups ? info.groups.map(g => {
+                                        const subClick = g.tenantTypeKey
+                                            ? `renderRoomListByStatus('tenant_type', { tenantType: '${g.tenantTypeKey.replace(/'/g, "\\'")}' })`
+                                            : `renderRoomListByStatus('${id.replace(/'/g, "\\'")}', { groupName: '${g.name.replace(/'/g, "\\'")}' })`;
+                                        return `
+                                        <div onclick="event.stopPropagation(); ${subClick}" 
                                              class="flex items-center justify-between cursor-pointer bg-gray-50/90 ${s.itemHover} px-2.5 py-2 rounded-xl border border-gray-100 ${s.hoverBorder} transition-colors group/item">
                                             <span class="text-xs font-semibold text-gray-600 group-hover/item:text-gray-900 truncate mr-1.5">${g.name}</span>
                                             <span class="text-sm font-extrabold text-gray-800 ${s.textClass} shrink-0 leading-none" ${s.textStyle}>${g.count}</span>
                                         </div>
-                                    `).join('') : ''}
+                                        `;
+                                    }).join('') : ''}
                                 </div>
                                 <div class="shrink-0 pt-2 border-t border-gray-100 flex items-center justify-between z-10 relative">
                                     <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">รวมทั้งหมด</span>
@@ -401,7 +436,7 @@
                     <!-- Main Status Cards -->
                     <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-2.5 md:gap-4 mb-6 md:mb-8">
                         ${CARD_DEFS.map(def => {
-                            const info = def.isRevenue ? null : getCardCountGroups(def.id, def.filterFn);
+                            const info = def.isRevenue ? null : (def.isTenantType ? def.tenantInfo : getCardCountGroups(def.id, def.filterFn));
                             let expired = 0;
                             if (def.label && def.label.includes('จอง') || def.id === 'reserved') {
                                 expired = expiredBooking;
@@ -786,6 +821,11 @@
                 themeColor = 'emerald';
                 icon = 'fa-coins';
                 filterFn = r => r.status === 'ไม่ว่าง';
+            } else if (statusKey === 'tenant_type') {
+                title = 'รายการห้องตามประเภทผู้พัก';
+                themeColor = 'indigo';
+                icon = 'fa-user-graduate';
+                filterFn = r => r.status === 'ไม่ว่าง';
             } else if (statusKey === 'all') {
                 title = 'รายการห้องทั้งหมด';
                 themeColor = 'blue';
@@ -794,6 +834,37 @@
             }
 
             let allData = STATE.data.filter(filterFn);
+            const selectedTenantType = opts.tenantType || 'All';
+            const showTenantTypeFilter = (statusKey === 'tenant_type' || statusKey === 'occupied' || statusKey === 'ไม่ว่าง' || statusKey === 'total_rent');
+            if (showTenantTypeFilter && selectedTenantType !== 'All') {
+                if (selectedTenantType === 'unspecified') {
+                    allData = allData.filter(r => !r.tenantType);
+                    title += ' — ยังไม่ระบุ';
+                } else {
+                    allData = allData.filter(r => r.tenantType === selectedTenantType);
+                    title += ` — ${selectedTenantType}`;
+                }
+            }
+
+            let tenantTypeFilterHtml = '';
+            if (showTenantTypeFilter) {
+                tenantTypeFilterHtml = `
+                    <div class="relative flex-1 md:w-44">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-indigo-400">
+                            <i class="fa-solid fa-user-graduate text-xs"></i>
+                        </div>
+                        <select id="st_tenant_type_filter" onchange="filterRoomListByStatus('${statusKey}')" class="w-full appearance-none bg-indigo-50/70 border border-indigo-200 text-indigo-900 py-2 pl-8 pr-7 rounded-xl leading-tight focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs md:text-sm font-semibold cursor-pointer transition">
+                            <option value="All" ${selectedTenantType === 'All' ? 'selected' : ''}>ผู้พักทุกประเภท</option>
+                            <option value="นักศึกษา" ${selectedTenantType === 'นักศึกษา' ? 'selected' : ''}>นักศึกษา</option>
+                            <option value="บุคคลทั่วไป" ${selectedTenantType === 'บุคคลทั่วไป' ? 'selected' : ''}>บุคคลทั่วไป</option>
+                            <option value="unspecified" ${selectedTenantType === 'unspecified' ? 'selected' : ''}>ยังไม่ระบุ</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-indigo-500">
+                            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                        </div>
+                    </div>
+                `;
+            }
             // Group Filter Configuration
             const keyMap = {
                 'ห้องว่าง': 'vacant', 'ว่าง': 'vacant',
@@ -961,6 +1032,7 @@
                                     <i class="fa-solid fa-chevron-down text-[10px]"></i>
                                 </div>
                             </div>
+                            ${tenantTypeFilterHtml}
                             ${groupFilterHtml}
                             ${monthFilterHtml}
                         </div>
@@ -987,10 +1059,20 @@
             else if (statusKey === 'repair' || statusKey === 'ปรับปรุง' || statusKey === 'รอซ่อม' || statusKey === 'ชำรุด') filterFn = r => r.status === 'ปรับปรุง' || r.status === 'รอซ่อม' || r.status === 'ชำรุด';
             else if (statusKey === 'refund' || statusKey === 'ห้องออกคืนประกัน' || statusKey === 'คืนประกัน') filterFn = r => r.status === 'ห้องออกคืนประกัน' || r.status === 'คืนประกัน';
             else if (statusKey === 'writeoff' || statusKey === 'ห้องตัดหนี' || statusKey === 'ตัดหนี') filterFn = r => r.status === 'ห้องตัดหนี' || r.status === 'ตัดหนี';
-            else if (statusKey === 'occupied' || statusKey === 'ไม่ว่าง' || statusKey === 'total_rent') filterFn = r => r.status === 'ไม่ว่าง';
+            else if (statusKey === 'occupied' || statusKey === 'ไม่ว่าง' || statusKey === 'total_rent' || statusKey === 'tenant_type') filterFn = r => r.status === 'ไม่ว่าง';
             else if (statusKey === 'all') filterFn = r => true;
 
             let filtered = STATE.data.filter(filterFn);
+
+            // Filter by Tenant Type
+            const tenantFilter = document.getElementById('st_tenant_type_filter');
+            if (tenantFilter && tenantFilter.value !== 'All') {
+                if (tenantFilter.value === 'unspecified') {
+                    filtered = filtered.filter(r => !r.tenantType);
+                } else {
+                    filtered = filtered.filter(r => r.tenantType === tenantFilter.value);
+                }
+            }
 
             // Filter by Building
             if (bldg !== 'All') {
@@ -1145,9 +1227,18 @@
             else if (statusKey === 'repair' || statusKey === 'ปรับปรุง' || statusKey === 'รอซ่อม' || statusKey === 'ชำรุด') { filterFn = r => r.status === 'ปรับปรุง' || r.status === 'รอซ่อม' || r.status === 'ชำรุด'; statusFilterType = 'ปรับปรุง'; }
             else if (statusKey === 'refund' || statusKey === 'ห้องออกคืนประกัน' || statusKey === 'คืนประกัน') { filterFn = r => r.status === 'ห้องออกคืนประกัน' || r.status === 'คืนประกัน'; statusFilterType = 'ห้องออกคืนประกัน'; }
             else if (statusKey === 'writeoff' || statusKey === 'ห้องตัดหนี' || statusKey === 'ตัดหนี') { filterFn = r => r.status === 'ห้องตัดหนี' || r.status === 'ตัดหนี'; statusFilterType = 'ห้องตัดหนี'; }
-            else if (statusKey === 'occupied' || statusKey === 'ไม่ว่าง' || statusKey === 'total_rent') { filterFn = r => r.status === 'ไม่ว่าง'; statusFilterType = 'ไม่ว่าง'; }
+            else if (statusKey === 'occupied' || statusKey === 'ไม่ว่าง' || statusKey === 'total_rent' || statusKey === 'tenant_type') { filterFn = r => r.status === 'ไม่ว่าง'; statusFilterType = 'ไม่ว่าง'; }
 
             let filtered = STATE.data.filter(filterFn);
+
+            const tenantFilter = document.getElementById('st_tenant_type_filter');
+            if (tenantFilter && tenantFilter.value !== 'All') {
+                if (tenantFilter.value === 'unspecified') {
+                    filtered = filtered.filter(r => !r.tenantType);
+                } else {
+                    filtered = filtered.filter(r => r.tenantType === tenantFilter.value);
+                }
+            }
 
             if (bldg !== 'All') {
                 filtered = filtered.filter(r => parseRoomInfo(r.roomNo).building === bldg);
@@ -1336,6 +1427,7 @@
                                     <div class="w-1.5 h-1.5 bg-${cardBadgeColor}-500 rounded-full mr-1.5"></div> ${expired ? 'หลุดจอง' : (statusKey === 'repair' ? 'ชำรุด' : r.status)}
                                 </div>
                                 ${r.roomPrice ? `<div class="mt-1 text-xs font-bold text-emerald-600 flex items-center"><i class="fa-solid fa-baht-sign mr-1"></i>฿${(parseFloat(r.roomPrice) || 0).toLocaleString()} / ด.</div>` : ''}
+                                ${r.status === 'ไม่ว่าง' && r.tenantType ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${r.tenantType === 'นักศึกษา' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}"><i class="fa-solid ${r.tenantType === 'นักศึกษา' ? 'fa-user-graduate' : 'fa-user-tie'} mr-1 text-[9px]"></i>${r.tenantType}</div>` : (statusKey === 'tenant_type' ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-500">ยังไม่ระบุผู้พัก</div>` : '')}
                                 <div class="mt-2 text-[10px] text-gray-400 truncate"><i class="fa-solid fa-tag mr-1"></i> ${r.roomType || '-'}</div>
                             </div>
                         </div>

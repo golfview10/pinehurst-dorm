@@ -444,8 +444,11 @@ window.SafeStorage = {
         function fetchCardOrder(project) {
             return callApi('getCardOrder', { project: project || STATE.currentProject }, { silent: true }).then(res => {
                 if (res && res.success) {
+                    const p = project || STATE.currentProject;
                     if (!STATE.cardOrder) STATE.cardOrder = {};
-                    STATE.cardOrder[project || STATE.currentProject] = res.order || [];
+                    if (!STATE.hiddenCards) STATE.hiddenCards = {};
+                    STATE.cardOrder[p] = res.order || [];
+                    STATE.hiddenCards[p] = res.hiddenCards || [];
                     if (STATE.currentView === 'dashboard') renderDashboard();
                 }
             }).catch(err => {
@@ -503,6 +506,9 @@ window.SafeStorage = {
             // Save last selected project for auto-restore
             window.SafeStorage.setItem('dms_lastProject', p);
             // Load layouts first, then fetch project data (so layout templates are ready when rendering)
+            if (typeof fixOwnershipTypoInFirestore === 'function') {
+                fixOwnershipTypoInFirestore(p);
+            }
             fetchLayouts(p).catch(err => { console.error('[selectProject] fetchLayouts failed:', err); }).finally(() => {
                 fetchBuildingStripes(p);
                 fetchCardGroups(p);

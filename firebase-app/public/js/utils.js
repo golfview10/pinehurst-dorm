@@ -320,6 +320,9 @@ function exportExcelFile(data, bldg, statusFilters, dateSub = '') {
                 row['วันที่จอง'] = formatDateThai(d.bookingDate);
             }
         }
+        if (d.status === 'ไม่ว่าง' || d.tenantType) {
+            row["ประเภทผู้พัก"] = d.tenantType || '-';
+        }
         row["หมายเหตุ"] = d.remark || '-';
         return row;
     });

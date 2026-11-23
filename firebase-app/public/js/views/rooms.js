@@ -659,6 +659,10 @@
                 if (priceInp) {
                     priceInp.value = (item.roomPrice !== undefined && item.roomPrice !== null && item.roomPrice !== '') ? item.roomPrice : '';
                 }
+                const tenantInp = document.getElementById('inp_tenantType');
+                if (tenantInp) {
+                    tenantInp.value = item.tenantType || '';
+                }
             } else {
                 document.getElementById('modalTitle').innerText = "เพิ่มห้องใหม่";
                 document.getElementById('editRowIndex').value = "";
@@ -671,6 +675,8 @@
                 }
                 const priceInp = document.getElementById('inp_roomPrice');
                 if (priceInp) priceInp.value = '';
+                const tenantInp = document.getElementById('inp_tenantType');
+                if (tenantInp) tenantInp.value = '';
                 
                 // Furniture
                 const furList = document.getElementById('roomModalFurnitureList');
@@ -775,6 +781,9 @@
                 roomPrice = (existingItem && existingItem.roomPrice !== undefined) ? existingItem.roomPrice : ((rawRoomPrice !== '' && !isNaN(rawRoomPrice)) ? parseFloat(rawRoomPrice) : 0);
             }
 
+            const rawTenantType = document.getElementById('inp_tenantType') ? document.getElementById('inp_tenantType').value.trim() : '';
+            const tenantType = status === 'ไม่ว่าง' ? rawTenantType : '';
+
             const formPayload = {
                 roomNo: roomNo,
                 roomType: document.getElementById('inp_roomType').value.trim(),
@@ -784,7 +793,8 @@
                 isSampleRoom: isSampleRoom,
                 bookingDuration: bookingDuration,
                 noBookingExpiry: noBookingExpiry,
-                roomPrice: roomPrice
+                roomPrice: roomPrice,
+                tenantType: tenantType
             };
 
             const serverPayload = {

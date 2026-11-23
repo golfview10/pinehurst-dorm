@@ -1818,6 +1818,17 @@
                 badge: 'ยอดเงิน'
             });
 
+            // C2. Tenant Type Card
+            cards.push({
+                id: 'tenant_type',
+                label: 'ประเภทผู้พัก',
+                color: 'indigo',
+                isHex: false,
+                icon: 'fa-user-graduate',
+                type: 'tenant',
+                badge: 'นักศึกษา/ทั่วไป'
+            });
+
             // D. 'all' card
             cards.push({
                 id: 'all',
@@ -1826,6 +1837,12 @@
                 isHex: false,
                 icon: 'fa-border-all',
                 type: 'all'
+            });
+
+            // Mark hidden state from STATE.hiddenCards
+            const savedHidden = (STATE.hiddenCards && STATE.hiddenCards[project]) || [];
+            cards.forEach(c => {
+                c.hidden = savedHidden.includes(c.id) || savedHidden.includes(c.label);
             });
 
             // 2. Sort cards according to saved order or default
@@ -1956,8 +1973,14 @@
                             </div>
                         </div>
 
-                        <!-- Arrow Buttons -->
-                        <div class="flex items-center gap-1">
+                        <!-- Visibility Toggle & Arrow Buttons -->
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="_toggleCardVisibility(${idx})" 
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 border transition ${c.hidden ? 'bg-gray-100 text-gray-400 border-gray-200 hover:bg-gray-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}"
+                                    title="${c.hidden ? 'ซ่อนอยู่ (คลิกเพื่อแสดงบนหน้าภาพรวม)' : 'แสดงอยู่ (คลิกเพื่อซ่อนจากหน้าภาพรวม)'}">
+                                <i class="fa-solid ${c.hidden ? 'fa-eye-slash' : 'fa-eye'}"></i>
+                                <span class="hidden sm:inline">${c.hidden ? 'ซ่อน' : 'แสดง'}</span>
+                            </button>
                             <button type="button" onclick="_moveCardOrder(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} 
                                     class="w-8 h-8 rounded-lg flex items-center justify-center ${idx === 0 ? 'text-gray-200 cursor-not-allowed' : 'text-gray-500 hover:bg-gray-200/80 hover:text-gray-800 active:scale-95'} transition">
                                 <i class="fa-solid fa-arrow-up text-xs"></i>
@@ -2017,18 +2040,28 @@
             _renderCardOrderRows();
         }
 
+        function _toggleCardVisibility(idx) {
+            const cards = window._cardOrderState || [];
+            if (!cards[idx]) return;
+            cards[idx].hidden = !cards[idx].hidden;
+            _renderCardOrderRows();
+        }
+
         function _saveCardOrder() {
             const project = window._cardOrderProject || STATE.currentProject;
             const cards = window._cardOrderState || [];
             const order = cards.map(c => c.id);
+            const hiddenCards = cards.filter(c => c.hidden).map(c => c.id);
 
             showLoading(true);
-            callApi('saveCardOrder', { project, order }).then(res => {
+            callApi('saveCardOrder', { project, order, hiddenCards }).then(res => {
                 showLoading(false);
                 if (res && res.success) {
                     if (!STATE.cardOrder) STATE.cardOrder = {};
+                    if (!STATE.hiddenCards) STATE.hiddenCards = {};
                     STATE.cardOrder[project] = order;
-                    showToast('สำเร็จ', 'บันทึกลำดับการ์ดเรียบร้อย', 'success');
+                    STATE.hiddenCards[project] = hiddenCards;
+                    showToast('สำเร็จ', 'บันทึกลำดับและการแสดงการ์ดเรียบร้อย', 'success');
                 } else {
                     showToast('Error', (res && res.message) || 'ไม่สามารถบันทึกได้', 'error');
                 }
