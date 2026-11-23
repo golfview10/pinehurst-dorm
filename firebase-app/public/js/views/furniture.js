@@ -712,8 +712,8 @@
                                 <label class="block text-sm font-bold text-gray-700 mb-1.5">
                                     หมายเหตุใหม่ <span class="text-red-500">*</span>
                                 </label>
-                                <textarea id="edit_fur_remark_input" rows="3" 
-                                          class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition"
+                                <textarea id="edit_fur_remark_input" rows="4" 
+                                          class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition min-h-[100px] resize-y leading-relaxed"
                                           placeholder="ระบุข้อความหมายเหตุที่ถูกต้อง...">${escapeHtml(safeCurrentRemark)}</textarea>
                             </div>
 
@@ -1298,7 +1298,7 @@
                             ${optionsHtml}
                         </div>
                         <div class="p-4 border-t border-gray-100">
-                            <textarea id="fur_return_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-lg p-2 text-sm mb-3" rows="2"></textarea>
+                            <textarea id="fur_return_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm mb-3 min-h-[88px] resize-y leading-relaxed" rows="3"></textarea>
                             <button onclick="executeReturnFurniture('${roomNo}')" class="w-full bg-red-500 text-white py-3 rounded-xl font-bold hover:bg-red-600 transition">
                                 <i class="fa-solid fa-check mr-2"></i>ยืนยันคืนเฟอร์
                             </button>
@@ -1416,7 +1416,7 @@
                             ${optionsHtml}
                         </div>
                         <div class="p-4 border-t border-gray-100">
-                            <textarea id="fur_add_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-lg p-2 text-sm mb-3" rows="2"></textarea>
+                            <textarea id="fur_add_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm mb-3 min-h-[88px] resize-y leading-relaxed" rows="3"></textarea>
                             <button onclick="executeAddFurniture('${roomNo}')" class="w-full bg-emerald-500 text-white py-3 rounded-xl font-bold hover:bg-emerald-600 transition">
                                 <i class="fa-solid fa-check mr-2"></i>ยืนยันเพิ่มเฟอร์
                             </button>
@@ -1531,7 +1531,7 @@
                             ${optionsHtml}
                         </div>
                         <div class="p-4 border-t border-gray-100">
-                            <textarea id="fur_xfer_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-lg p-2 text-sm mb-3" rows="2"></textarea>
+                            <textarea id="fur_xfer_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm mb-3 min-h-[88px] resize-y leading-relaxed" rows="3"></textarea>
                             <button onclick="executeTransferToCentral('${building}')" class="w-full bg-indigo-500 text-white py-3 rounded-xl font-bold hover:bg-indigo-600 transition">
                                 <i class="fa-solid fa-check mr-2"></i>ยืนยันเบิกไปส่วนกลาง
                             </button>
@@ -1660,7 +1660,7 @@
                             </div>
                         </div>
                         <div class="p-4 border-t border-gray-100 shrink-0">
-                            <textarea id="fur_xfer_from_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-lg p-2 text-sm mb-3" rows="2"></textarea>
+                            <textarea id="fur_xfer_from_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm mb-3 min-h-[88px] resize-y leading-relaxed" rows="3"></textarea>
                             <button onclick="executeTransferFromCentral()" class="w-full bg-indigo-500 text-white py-3 rounded-xl font-bold hover:bg-indigo-600 transition">
                                 <i class="fa-solid fa-check mr-2"></i>ยืนยันเบิกไปตึก
                             </button>
@@ -2201,7 +2201,7 @@
                             
                             <div>
                                 <label class="block text-sm font-bold text-gray-700 mb-2">หมายเหตุ <span class="text-red-500">*</span></label>
-                                <textarea id="addCentralRemark" rows="2" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none resize-none" placeholder="ระบุเหตุผลในการเพิ่มสต๊อก (เช่น ซื้อใหม่, ได้รับเพิ่มเติม)"></textarea>
+                                <textarea id="addCentralRemark" rows="3" class="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none min-h-[88px] resize-y leading-relaxed" placeholder="ระบุเหตุผลในการเพิ่มสต๊อก (เช่น ซื้อใหม่, ได้รับเพิ่มเติม)"></textarea>
                             </div>
                         </div>
 
@@ -2339,7 +2339,7 @@
                             </div>
                         </div>
                         <div class="p-4 border-t border-gray-100 shrink-0">
-                            <textarea id="fur_dispose_remark" placeholder="เหตุผลในการตัดสต๊อก (บังคับกรอก) *" class="w-full border border-red-300 rounded-lg p-2 text-sm mb-3 focus:ring-2 focus:ring-red-400 focus:border-red-400 outline-none" rows="2" required></textarea>
+                            <textarea id="fur_dispose_remark" placeholder="เหตุผลในการตัดสต๊อก (บังคับกรอก) *" class="w-full border border-red-300 rounded-xl p-2.5 text-sm mb-3 focus:ring-2 focus:ring-red-400 focus:border-red-400 outline-none min-h-[88px] resize-y leading-relaxed" rows="3" required></textarea>
                             <button onclick="executeDisposeCentralStock()" class="w-full bg-red-500 text-white py-3 rounded-xl font-bold hover:bg-red-600 transition">
                                 <i class="fa-solid fa-trash-can mr-2"></i>ยืนยันตัดสต๊อก
                             </button>
