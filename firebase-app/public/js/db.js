@@ -1043,15 +1043,21 @@ async function handleGetRoomStatusesFirebase() {
         const snapshot = await db.collection('roomStatuses').get();
         if (snapshot.empty) return { success: true, statuses: [] };
 
-        const statuses = snapshot.docs.map(doc => {
+        const seen = new Set();
+        const statuses = [];
+        snapshot.docs.forEach(doc => {
             const d = doc.data();
-            return {
+            const normalizedName = d.name ? String(d.name).replace(/โอนกรมสิทธิ์/g, 'โอนกรรมสิทธิ์') : d.name;
+            const key = `${d.project || ''}__${normalizedName || ''}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            statuses.push({
                 id: doc.id,
                 project: d.project,
-                name: d.name,
+                name: normalizedName,
                 colorType: d.colorType || 'predefined', // predefined or custom
                 color: d.color || 'gray'
-            };
+            });
         });
         return { success: true, statuses };
     } catch (error) {
@@ -1528,11 +1534,14 @@ async function fixOwnershipTypoInFirestore(project = null) {
             }
         });
         if (brChanged > 0) await brBatch.commit();
-        if (stChanged + scChanged + coChanged + brChanged > 0) {
+        const totalChanged = stChanged + scChanged + coChanged + brChanged;
+        if (totalChanged > 0) {
             console.log(`[fixOwnershipTypo] Updated: statuses=${stChanged}, summaryCards=${scChanged}, cardOrder=${coChanged}, buildings=${brChanged}`);
         }
+        return totalChanged > 0;
     } catch (e) {
         console.warn('[fixOwnershipTypoInFirestore] skipped:', e);
+        return false;
     }
 }
 

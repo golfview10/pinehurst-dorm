@@ -390,6 +390,8 @@ window.SafeStorage = {
                         STATE.projectRoomStatuses = STATE.allRoomStatuses.filter(s => s.project === STATE.currentProject);
                         // Make sure we re-render dashboard if needed (since statuses might be loaded async)
                         if (STATE.currentView === 'dashboard') renderDashboard();
+                        else if (STATE.currentView === 'visual_map') renderVisualMap();
+                        else if (STATE.currentView === 'room_list' && STATE.currentBuildingFilter) renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
                     }
                 }
             });
@@ -507,7 +509,13 @@ window.SafeStorage = {
             window.SafeStorage.setItem('dms_lastProject', p);
             // Load layouts first, then fetch project data (so layout templates are ready when rendering)
             if (typeof fixOwnershipTypoInFirestore === 'function') {
-                fixOwnershipTypoInFirestore(p);
+                fixOwnershipTypoInFirestore(p).then(changed => {
+                    if (changed) {
+                        fetchSettings();
+                        fetchSummaryCards(p);
+                        fetchCardOrder(p);
+                    }
+                });
             }
             fetchLayouts(p).catch(err => { console.error('[selectProject] fetchLayouts failed:', err); }).finally(() => {
                 fetchBuildingStripes(p);
@@ -548,8 +556,8 @@ window.SafeStorage = {
                 if (res.success) {
                     STATE.data = res.data.map(item => ({
                         ...item,
-                        roomType: item.roomType ? item.roomType.toString().trim() : 'Standard',
-                        status: item.status ? item.status.toString().trim() : 'ห้องว่าง'
+                        roomType: item.roomType ? item.roomType.toString().trim().replace(/โอนกรมสิทธิ์/g, 'โอนกรรมสิทธิ์') : 'Standard',
+                        status: item.status ? item.status.toString().trim().replace(/โอนกรมสิทธิ์/g, 'โอนกรรมสิทธิ์') : 'ห้องว่าง'
                     }));
 
                     window.SafeStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: STATE.data }));
