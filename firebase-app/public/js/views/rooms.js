@@ -133,10 +133,10 @@
                                 <div class="font-extrabold text-base md:text-lg text-gray-900 flex items-center gap-1.5 flex-wrap">
                                     <span>${title}</span>
                                     ${filterBuilding ? (bldgAlias ? `
-                                        <button type="button" onclick="openEditBuildingAliasModal('${safeFilterBldgJs}')" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 rounded-full transition max-w-[180px] sm:max-w-[260px]" title="คลิกเพื่อแก้ไขชื่อกำกับตึก">
-                                            <i class="fa-solid fa-tag text-[10px] shrink-0"></i>
+                                        <button type="button" onclick="openEditBuildingAliasModal('${safeFilterBldgJs}')" class="inline-flex items-center gap-1.5 text-sm md:text-base font-extrabold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-0.5 rounded-xl transition max-w-[220px] sm:max-w-[360px]" title="คลิกเพื่อแก้ไขชื่อกำกับตึก">
+                                            <i class="fa-solid fa-tag text-xs shrink-0"></i>
                                             <span class="truncate">${escapeHtml(bldgAlias)}</span>
-                                            <i class="fa-solid fa-pen text-[9px] text-indigo-400 shrink-0"></i>
+                                            <i class="fa-solid fa-pen text-[10px] text-indigo-400 shrink-0"></i>
                                         </button>
                                     ` : `
                                         <button type="button" onclick="openEditBuildingAliasModal('${safeFilterBldgJs}')" class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-indigo-700 bg-gray-100 hover:bg-indigo-50 border border-gray-200 hover:border-indigo-200 px-2 py-0.5 rounded-full transition" title="ตั้งชื่อกำกับตึก">

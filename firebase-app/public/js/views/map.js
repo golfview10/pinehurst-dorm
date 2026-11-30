@@ -248,7 +248,7 @@
                             <span class="truncate">${bldg}</span>
                             <span class="md:hidden text-[10px] font-semibold bg-black/20 px-2 py-0.5 rounded-full shrink-0">${totalRooms} ห้อง</span>
                         </div>
-                        ${bldgAlias ? `<div class="text-[11px] font-semibold text-white/95 bg-black/15 px-2 py-0.5 rounded-full mt-1 max-w-full truncate" title="${escapeHtml(bldgAlias)}">${escapeHtml(bldgAlias)}</div>` : ''}
+                        ${bldgAlias ? `<div class="text-sm md:text-base font-extrabold text-white bg-black/20 px-2.5 py-0.5 rounded-lg mt-1 max-w-full leading-snug break-words" title="${escapeHtml(bldgAlias)}">${escapeHtml(bldgAlias)}</div>` : ''}
                     </div>
                     
                     <div class="flex-1 flex flex-col justify-between items-center bg-white md:bg-gray-50 p-2.5 md:p-2">
