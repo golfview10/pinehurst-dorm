@@ -181,61 +181,36 @@
                 ? 'text-white py-2 px-3 font-extrabold text-base md:text-xl transition flex items-center justify-between md:justify-center min-h-[40px] md:min-h-[44px]'
                 : 'bg-gray-800 text-white py-2 px-3 font-extrabold text-base md:text-xl group-hover:bg-emerald-600 transition flex items-center justify-between md:justify-center min-h-[40px] md:min-h-[44px]';
 
-            // Separate primary vs secondary statuses for ultra-clean mobile card
-            const primaryNames = ['ว่าง', 'ห้องว่าง', 'ไม่ว่าง', 'จอง', 'ห้องจอง'];
-            const primaryStatuses = statusesToRender.filter(st => primaryNames.includes(st.name));
-            const secondaryActiveStatuses = statusesToRender.filter(st => !primaryNames.includes(st.name) && st.count > 0);
-
-            const renderStatusCell = (st, isMobileCompact = false) => {
+            const renderStatusCell = (st) => {
                 let bgStyle = '', textStyle = '', bgClass = '', textClass = '';
+                const isActive = st.count > 0;
                 if (st.isHex) {
-                    bgStyle = `style="background-color: ${st.color}26;"`;
-                    textStyle = `style="color: ${st.color};"`;
-                    bgClass = `bg-gray-50`;
-                    textClass = st.count > 0 ? '' : 'text-gray-500';
+                    if (isActive) {
+                        bgStyle = `style="background-color: ${st.color}20; border-color: ${st.color}40;"`;
+                        textStyle = `style="color: ${st.color};"`;
+                        bgClass = 'border';
+                        textClass = '';
+                    } else {
+                        bgClass = 'bg-gray-100/70 border border-gray-200/50';
+                        textClass = 'text-gray-500';
+                    }
                 } else {
-                    bgClass = st.count > 0 ? `bg-${st.color}-100/90 border border-${st.color}-200/70` : `bg-gray-100/70 border border-gray-200/50`;
-                    textClass = st.count > 0 ? `text-${st.color}-700` : `text-gray-500`;
+                    bgClass = isActive ? `bg-${st.color}-100/90 border border-${st.color}-200/70` : `bg-gray-100/70 border border-gray-200/50`;
+                    textClass = isActive ? `text-${st.color}-700` : `text-gray-500`;
                 }
                 let label = st.name === 'ห้องออกคืนประกัน' ? 'คืน' : st.name === 'ห้องตัดหนี' ? 'ตัดหนี' : st.name.replace('ห้อง', '');
 
-                if (isMobileCompact) {
-                    return `
-                        <div class="flex flex-col items-center justify-center ${bgClass} rounded-xl py-1.5 px-1" ${bgStyle}>
-                            <span class="text-base font-black leading-none ${textClass}" ${st.isHex && st.count > 0 ? textStyle : ''}>${st.count}</span>
-                            <span class="text-[10px] font-bold mt-0.5 ${textClass} truncate max-w-full" ${st.isHex ? textStyle : ''}>${label}</span>
-                        </div>
-                    `;
-                }
                 return `
-                    <div class="flex flex-col items-center ${bgClass} rounded-lg py-1 flex-1 min-w-[28%] max-w-[32%]" ${bgStyle}>
-                        <span class="text-lg font-extrabold ${textClass}" ${st.isHex && st.count > 0 ? textStyle : ''}>${st.count}</span>
-                        <span class="text-[9px] font-bold ${textClass}" ${st.isHex ? textStyle : ''}>${label}</span>
+                    <div class="flex flex-col items-center justify-center ${bgClass} rounded-lg py-1 px-0.5 min-w-0" ${bgStyle}>
+                        <span class="text-sm md:text-lg font-extrabold leading-tight ${textClass}" ${st.isHex && isActive ? textStyle : ''}>${st.count}</span>
+                        <span class="text-[9px] font-bold leading-tight mt-0.5 break-words w-full ${textClass}" ${st.isHex && isActive ? textStyle : ''}>${label}</span>
                     </div>
                 `;
             };
 
-            const mobilePrimaryHtml = `
-                <div class="md:hidden w-full space-y-1.5 mt-1">
-                    <div class="grid grid-cols-3 gap-1.5 w-full">
-                        ${primaryStatuses.map(st => renderStatusCell(st, true)).join('')}
-                    </div>
-                    ${secondaryActiveStatuses.length > 0 ? `
-                        <div class="flex flex-wrap gap-1 pt-0.5 justify-center">
-                            ${secondaryActiveStatuses.map(st => {
-                                let label = st.name === 'ห้องออกคืนประกัน' ? 'คืนประกัน' : st.name === 'ห้องตัดหนี' ? 'ตัดหนี' : st.name.replace('ห้อง', '');
-                                const pillColor = st.isHex ? '' : `bg-${st.color}-50 text-${st.color}-700 border-${st.color}-200`;
-                                const pillStyle = st.isHex ? `style="background:${st.color}18;color:${st.color};border-color:${st.color}40;"` : '';
-                                return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${pillColor}" ${pillStyle}>${label} ${st.count}</span>`;
-                            }).join('')}
-                        </div>
-                    ` : ''}
-                </div>
-            `;
-
-            const desktopStatusesHtml = `
-                <div class="hidden md:flex flex-wrap gap-1 w-full mt-1 justify-center">
-                    ${statusesToRender.map(st => renderStatusCell(st, false)).join('')}
+            const allStatusesHtml = `
+                <div class="grid grid-cols-3 gap-1 w-full mt-1">
+                    ${statusesToRender.map(st => renderStatusCell(st)).join('')}
                 </div>
             `;
 
@@ -251,15 +226,14 @@
                         ${bldgAlias ? `<div class="text-sm md:text-base font-extrabold text-white bg-black/20 px-2.5 py-0.5 rounded-lg mt-1 max-w-full leading-snug break-words" title="${escapeHtml(bldgAlias)}">${escapeHtml(bldgAlias)}</div>` : ''}
                     </div>
                     
-                    <div class="flex-1 flex flex-col justify-between items-center bg-white md:bg-gray-50 p-2.5 md:p-2">
+                    <div class="flex-1 flex flex-col justify-between items-center bg-white md:bg-gray-50 p-2">
                         <div class="w-full">
                             <div class="hidden md:block text-[11px] text-gray-500 mb-0.5">ทั้งหมด ${totalRooms} ห้อง</div>
-                            <div class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50/80 border border-emerald-100 rounded-lg py-0.5 px-2 mb-1.5 flex items-center justify-center gap-1" title="ยอดรวมค่าห้อง (สถานะไม่ว่าง)">
+                            <div class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50/80 border border-emerald-100 rounded-lg py-0.5 px-2 mb-1 flex items-center justify-center gap-1" title="ยอดรวมค่าห้อง (สถานะไม่ว่าง)">
                                 <span>฿${bldgTotalRent.toLocaleString()}</span>
                             </div>
                         </div>
-                        ${mobilePrimaryHtml}
-                        ${desktopStatusesHtml}
+                        ${allStatusesHtml}
                     </div>
                 </div>`;
         }
