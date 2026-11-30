@@ -47,7 +47,7 @@
                             </h2>
                             <div class="relative flex-1 max-w-[220px] md:max-w-xs">
                                 <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-xs"></i>
-                                <input type="text" id="mapRoomSearch" onkeyup="handleMapSearch(this.value)" placeholder="ค้นหาเลขห้อง..." class="w-full pl-8 pr-3 py-1.5 md:py-2 text-xs md:text-sm bg-gray-50/80 border border-gray-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+                                <input type="text" id="mapRoomSearch" onkeyup="handleMapSearch(this.value)" placeholder="ค้นหาเลขห้อง / หมายเหตุ..." class="w-full pl-8 pr-3 py-1.5 md:py-2 text-xs md:text-sm bg-gray-50/80 border border-gray-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
                             </div>
                         </div>
                         ${activeZones.length > 1 ? `
@@ -550,7 +550,10 @@
             defaultContent.classList.add('hidden');
             searchResults.classList.remove('hidden');
 
-            const matchedRooms = STATE.data.filter(r => r.roomNo.toLowerCase().includes(query));
+            const matchedRooms = STATE.data.filter(r =>
+                String(r.roomNo || '').toLowerCase().includes(query) ||
+                String(r.remark || '').toLowerCase().includes(query)
+            );
             matchedRooms.sort((a, b) => a.roomNo.localeCompare(b.roomNo, undefined, { numeric: true }));
 
             if (matchedRooms.length === 0) {
@@ -600,13 +603,14 @@
                 }
 
                 resultHtml += `
-                    <div onclick="openModal('${item.rowIndex}')" class="bg-white border rounded-xl p-3 cursor-pointer hover:shadow-md transition group hover:border-gray-300 relative overflow-hidden flex flex-col justify-between h-24">
+                    <div onclick="openModal('${item.rowIndex}')" class="bg-white border rounded-xl p-3 cursor-pointer hover:shadow-md transition group hover:border-gray-300 relative overflow-hidden flex flex-col justify-between min-h-[6rem]">
                         <div class="flex justify-between items-start mb-1">
                             <span class="font-bold text-lg text-gray-800 transition tracking-tight leading-none">${item.roomNo}</span>
                             <span class="${bgClass} ${textClass} border ${borderClass} text-[9px] px-1.5 py-0.5 rounded-full font-bold shadow-sm whitespace-nowrap flex items-center" ${styleAttr}>
                                 <i class="fa-solid ${statusIcon} mr-1"></i> ${st}
                             </span>
                         </div>
+                        ${item.remark ? `<div class="text-[10px] text-gray-500 truncate bg-amber-50/70 px-1.5 py-0.5 rounded border border-amber-100/80 my-1" title="${escapeHtml(item.remark)}"><i class="fa-regular fa-note-sticky mr-1 text-amber-500"></i>${escapeHtml(item.remark)}</div>` : ''}
                         <div class="text-[10px] text-gray-400 mt-auto flex items-center justify-between">
                             <span><i class="fa-solid fa-building mr-1"></i> ${info.building} <span class="mx-0.5">•</span> FL.${info.floor}</span>
                             <span class="truncate max-w-[60px] text-right" title="${item.roomType || '-'}">${item.roomType || '-'}</span>

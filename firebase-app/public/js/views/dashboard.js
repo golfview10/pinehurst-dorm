@@ -525,7 +525,7 @@
                                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                                     <i class="fa-solid fa-search text-xs"></i>
                                 </div>
-                                <input type="text" id="av_search_filter" onkeyup="filterAvailableRooms('${type}')" placeholder="ค้นหาเลขห้อง..." 
+                                <input type="text" id="av_search_filter" onkeyup="filterAvailableRooms('${type}')" placeholder="ค้นหาเลขห้อง / หมายเหตุ..." 
                                     class="w-full bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm transition">
                             </div>
                             <div class="relative flex-1 md:w-48">
@@ -564,9 +564,12 @@
                 filtered = filtered.filter(r => parseRoomInfo(r.roomNo).building === bldg);
             }
 
-            // Filter by Search Text
+            // Filter by Search Text (roomNo or remark)
             if (searchText) {
-                filtered = filtered.filter(r => r.roomNo.toLowerCase().includes(searchText));
+                filtered = filtered.filter(r =>
+                    String(r.roomNo || '').toLowerCase().includes(searchText) ||
+                    String(r.remark || '').toLowerCase().includes(searchText)
+                );
             }
 
             document.getElementById('availableRoomsContainer').innerHTML = generateAvailableGrid(filtered);
@@ -1016,7 +1019,7 @@
                                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                                     <i class="fa-solid fa-search text-xs"></i>
                                 </div>
-                                <input type="text" id="st_search_filter" onkeyup="filterRoomListByStatus('${statusKey}')" placeholder="ค้นหาเลขห้อง..." 
+                                <input type="text" id="st_search_filter" onkeyup="filterRoomListByStatus('${statusKey}')" placeholder="ค้นหาเลขห้อง / หมายเหตุ..." 
                                     class="w-full bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm transition">
                             </div>
 
@@ -1109,9 +1112,12 @@
                 filtered = filtered.filter(r => typeFilters.includes(r.roomType || 'Standard'));
             }
 
-            // Filter by Search Text
+            // Filter by Search Text (roomNo or remark)
             if (searchText) {
-                filtered = filtered.filter(r => r.roomNo.toLowerCase().includes(searchText));
+                filtered = filtered.filter(r =>
+                    String(r.roomNo || '').toLowerCase().includes(searchText) ||
+                    String(r.remark || '').toLowerCase().includes(searchText)
+                );
             }
 
             // Filter by Month (for reserved/moveout)
@@ -1428,6 +1434,7 @@
                                 </div>
                                 ${r.roomPrice ? `<div class="mt-1 text-xs font-bold text-emerald-600 flex items-center"><i class="fa-solid fa-baht-sign mr-1"></i>฿${(parseFloat(r.roomPrice) || 0).toLocaleString()} / ด.</div>` : ''}
                                 ${r.status === 'ไม่ว่าง' && r.tenantType ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${r.tenantType === 'นักศึกษา' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}"><i class="fa-solid ${r.tenantType === 'นักศึกษา' ? 'fa-user-graduate' : 'fa-user-tie'} mr-1 text-[9px]"></i>${r.tenantType}</div>` : (statusKey === 'tenant_type' ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-500">ยังไม่ระบุผู้พัก</div>` : '')}
+                                ${r.remark ? `<div class="mt-1.5 text-[10px] text-gray-500 truncate bg-amber-50/70 px-1.5 py-0.5 rounded border border-amber-100/80" title="${escapeHtml(r.remark)}"><i class="fa-regular fa-note-sticky mr-1 text-amber-500"></i>${escapeHtml(r.remark)}</div>` : ''}
                                 <div class="mt-2 text-[10px] text-gray-400 truncate"><i class="fa-solid fa-tag mr-1"></i> ${r.roomType || '-'}</div>
                             </div>
                         </div>
