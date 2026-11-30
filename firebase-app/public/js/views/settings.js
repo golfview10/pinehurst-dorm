@@ -3464,11 +3464,13 @@
         // =====================================================
 
         let currentCsvImportState = {
+            fileName: '',
             parsedRows: [],
             diffSummary: { total: 0, changed: 0, unchanged: 0, errors: 0 },
             validatedRows: [],
             filterMode: 'all', // 'all', 'changed', 'error'
-            selectedFields: ['roomType', 'status', 'moveInDate', 'roomPrice', 'tenantType', 'bookingDuration', 'noBookingExpiry', 'remark', 'isSampleRoom']
+            selectedFields: ['roomType', 'status', 'moveInDate', 'roomPrice', 'tenantType', 'bookingDuration', 'noBookingExpiry', 'remark', 'isSampleRoom'],
+            snapshotsCache: []
         };
 
         const CSV_FIELD_DEFS = [
@@ -3521,14 +3523,18 @@
                         </div>
 
                         <!-- Mode Tabs -->
-                        <div class="flex bg-gray-200/80 p-1 rounded-xl self-start sm:self-auto">
+                        <div class="flex flex-wrap bg-gray-200/80 p-1 rounded-xl self-start sm:self-auto gap-1">
                             <button type="button" onclick="switchCsvTab('export')" id="csvTabBtn_export"
-                                class="px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 ${activeTab === 'export' ? 'bg-white text-emerald-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}">
-                                <i class="fa-solid fa-cloud-arrow-down"></i> ส่งออก (Export)
+                                class="px-3.5 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 ${activeTab === 'export' ? 'bg-white text-emerald-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}">
+                                <i class="fa-solid fa-cloud-arrow-down"></i> ส่งออก
                             </button>
                             <button type="button" onclick="switchCsvTab('import')" id="csvTabBtn_import"
-                                class="px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 ${activeTab === 'import' ? 'bg-white text-emerald-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}">
-                                <i class="fa-solid fa-cloud-arrow-up"></i> นำเข้า (Import)
+                                class="px-3.5 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 ${activeTab === 'import' ? 'bg-white text-emerald-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> นำเข้า
+                            </button>
+                            <button type="button" onclick="switchCsvTab('rollback')" id="csvTabBtn_rollback"
+                                class="px-3.5 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 ${activeTab === 'rollback' ? 'bg-white text-amber-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}">
+                                <i class="fa-solid fa-clock-rotate-left"></i> ประวัติ & คืนค่า
                             </button>
                         </div>
                     </div>
@@ -3722,29 +3728,61 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- TAB 3: ROLLBACK / SNAPSHOT HISTORY -->
+                    <div id="csvPanel_rollback" class="${activeTab === 'rollback' ? '' : 'hidden'} space-y-5">
+                        <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-shield-halved text-lg"></i>
+                                </div>
+                                <div>
+                                    <h2 class="text-sm md:text-base font-bold text-amber-950">ระบบสำรองอัตโนมัติก่อนนำเข้า (Auto Snapshot)</h2>
+                                    <p class="text-xs text-amber-900 mt-0.5 leading-relaxed">
+                                        ระบบจะบันทึกสภาพห้องเดิมไว้ให้โดยอัตโนมัติ <b>30 วัน</b> (สูงสุด 10 ครั้งล่าสุดต่อโครงการ) สามารถเลือกคืนค่าได้ทั้งแบบ <b>เฉพาะคอลัมน์ที่แก้</b> หรือ <b>คืนค่าทั้งหมดของห้อง 100%</b> และสามารถกดคืนซ้ำได้
+                                    </p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="loadCsvRollbackHistory()"
+                                class="px-3.5 py-2 bg-white hover:bg-gray-50 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 self-start sm:self-center shadow-2xs">
+                                <i class="fa-solid fa-rotate"></i> รีเฟรช
+                            </button>
+                        </div>
+
+                        <div id="csvRollbackListContainer" class="space-y-3">
+                            <div class="bg-white rounded-2xl border border-gray-200 p-8 text-center text-gray-500 text-sm">
+                                <i class="fa-solid fa-spinner fa-spin text-xl text-emerald-600 mb-2"></i>
+                                <p>กำลังโหลดประวัติการสำรอง...</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             `;
 
             document.getElementById('mainContent').innerHTML = html;
             updateActiveNav('settings');
+            if (activeTab === 'rollback') {
+                loadCsvRollbackHistory();
+            }
         }
 
         function switchCsvTab(tab) {
-            const expBtn = document.getElementById('csvTabBtn_export');
-            const impBtn = document.getElementById('csvTabBtn_import');
-            const expPanel = document.getElementById('csvPanel_export');
-            const impPanel = document.getElementById('csvPanel_import');
-
-            if (tab === 'export') {
-                expBtn.className = 'px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 bg-white text-emerald-700 shadow-xs';
-                impBtn.className = 'px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 text-gray-600 hover:text-gray-900';
-                expPanel.classList.remove('hidden');
-                impPanel.classList.add('hidden');
-            } else {
-                impBtn.className = 'px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 bg-white text-emerald-700 shadow-xs';
-                expBtn.className = 'px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 text-gray-600 hover:text-gray-900';
-                impPanel.classList.remove('hidden');
-                expPanel.classList.add('hidden');
+            const tabs = ['export', 'import', 'rollback'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`csvTabBtn_${t}`);
+                const panel = document.getElementById(`csvPanel_${t}`);
+                if (!btn || !panel) return;
+                if (t === tab) {
+                    const activeColor = t === 'rollback' ? 'text-amber-700' : 'text-emerald-700';
+                    btn.className = `px-3.5 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 bg-white ${activeColor} shadow-xs`;
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = 'px-3.5 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 text-gray-600 hover:text-gray-900';
+                    panel.classList.add('hidden');
+                }
+            });
+            if (tab === 'rollback') {
+                loadCsvRollbackHistory();
             }
         }
 
@@ -3852,6 +3890,7 @@
             const file = event.target.files && event.target.files[0];
             if (!file) return;
 
+            currentCsvImportState.fileName = file.name;
             document.getElementById('csvUploadLabel').textContent = `ไฟล์: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
             showLoading(true);
 
@@ -4362,24 +4401,31 @@
             showConfirmModal(
                 'ยืนยันนำเข้าข้อมูลห้อง',
                 `คุณต้องการอัปเดตข้อมูลห้องจำนวน <b>${updates.length} ห้อง</b> ในโครงการ <b>${escapeHtml(project)}</b> ใช่หรือไม่?<br><br>
-                <div class="text-xs text-gray-600 bg-gray-50 p-2.5 rounded-lg border">
+                <div class="text-xs text-gray-600 bg-gray-50 p-2.5 rounded-lg border mb-2.5">
                     <b>คอลัมน์ที่จะอัปเดต:</b> ${selectedFields.map(f => {
                         const def = CSV_FIELD_DEFS.find(d => d.key === f);
                         return def ? def.label : f;
                     }).join(', ')}
+                </div>
+                <div class="text-xs text-emerald-800 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200">
+                    <i class="fa-solid fa-shield-halved mr-1"></i> ระบบจะสร้างจุดสำรอง (Auto Snapshot) ไว้ให้อัตโนมัติ 30 วัน หากมีปัญหาสามารถกดคืนค่าได้ในแท็บ <b>ประวัติ & คืนค่า</b>
                 </div>`,
                 async () => {
                     showLoading(true);
                     try {
-                        const res = await handleBulkImportRoomsFirebase(project, updates, selectedFields, STATE.user);
+                        const res = await handleBulkImportRoomsFirebase(project, updates, selectedFields, STATE.user, {
+                            fileName: currentCsvImportState.fileName || 'CSV/Excel Import'
+                        });
                         showLoading(false);
                         if (res.success) {
-                            showToast('สำเร็จ', `อัปเดตข้อมูล ${res.updatedCount} ห้องเรียบร้อยแล้ว`, 'success');
+                            showToast('สำเร็จ', `อัปเดตข้อมูล ${res.updatedCount} ห้อง และบันทึกจุดสำรอง (30 วัน) เรียบร้อยแล้ว`, 'success');
                             // Reset state & refresh view
+                            currentCsvImportState.fileName = '';
                             currentCsvImportState.parsedRows = [];
                             currentCsvImportState.validatedRows = [];
-                            document.getElementById('csvFileInput').value = '';
-                            renderSettingsRoomCsv('import');
+                            const fileEl = document.getElementById('csvFileInput');
+                            if (fileEl) fileEl.value = '';
+                            renderSettingsRoomCsv('rollback');
                         } else {
                             showToast('ผิดพลาด', res.message || 'เกิดข้อผิดพลาดในการนำเข้า', 'error');
                         }
@@ -4392,6 +4438,327 @@
                 'fa-file-import',
                 'bg-emerald-600'
             );
+        }
+
+        // =====================================================
+        // ROLLBACK / SNAPSHOT HISTORY UI (ADMIN ONLY)
+        // =====================================================
+
+        async function loadCsvRollbackHistory() {
+            const container = document.getElementById('csvRollbackListContainer');
+            if (!container) return;
+
+            const project = STATE.currentProject;
+            container.innerHTML = `
+                <div class="bg-white rounded-2xl border border-gray-200 p-8 text-center text-gray-500 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl text-emerald-600 mb-2"></i>
+                    <p>กำลังโหลดประวัติจุดสำรอง...</p>
+                </div>
+            `;
+
+            const res = await handleGetImportSnapshotsFirebase(project, STATE.user);
+            if (!res.success) {
+                container.innerHTML = `
+                    <div class="bg-red-50 rounded-2xl border border-red-200 p-6 text-center text-red-700 text-sm">
+                        <i class="fa-solid fa-triangle-exclamation text-xl mb-2"></i>
+                        <p>ไม่สามารถโหลดประวัติได้: ${escapeHtml(res.message || 'Unknown error')}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            currentCsvImportState.snapshotsCache = res.snapshots || [];
+            renderRollbackSnapshotsList();
+        }
+
+        function formatFieldLabels(fieldKeys) {
+            if (!Array.isArray(fieldKeys) || fieldKeys.length === 0) return '-';
+            return fieldKeys.map(k => {
+                const def = CSV_FIELD_DEFS.find(d => d.key === k);
+                return def ? def.label : k;
+            }).join(', ');
+        }
+
+        function renderRollbackSnapshotsList() {
+            const container = document.getElementById('csvRollbackListContainer');
+            if (!container) return;
+
+            const snapshots = currentCsvImportState.snapshotsCache || [];
+            if (snapshots.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-gray-200 p-10 text-center text-gray-500">
+                        <div class="w-14 h-14 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center mx-auto mb-3 text-2xl">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </div>
+                        <p class="font-bold text-gray-800 text-sm">ยังไม่มีประวัติการนำเข้าในโครงการนี้</p>
+                        <p class="text-xs text-gray-500 mt-1">เมื่อมีการนำเข้าไฟล์ CSV/Excel ระบบจะสร้างจุดสำรองอัตโนมัติที่นี่ (เก็บไว้ 30 วัน)</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const nowMs = Date.now();
+            container.innerHTML = snapshots.map(snap => {
+                const createdDate = snap.createdAtMs ? new Date(snap.createdAtMs).toLocaleString('th-TH', {
+                    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                }) : '-';
+                const daysLeft = snap.expiresAtMs ? Math.max(0, Math.ceil((snap.expiresAtMs - nowMs) / (24 * 60 * 60 * 1000))) : 30;
+                const isPreRollback = snap.type === 'pre_rollback';
+                const isRestored = snap.status === 'restored';
+                const restoredDate = snap.restoredAtMs ? new Date(snap.restoredAtMs).toLocaleString('th-TH', {
+                    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                }) : '';
+                const lastModeText = snap.lastRestoreMode === 'full_room' ? 'คืนทั้งหมด' : snap.lastRestoreMode === 'fields_only' ? 'คืนเฉพาะคอลัมน์' : '';
+                const bldgList = Array.isArray(snap.affectedBuildings) ? snap.affectedBuildings.join(', ') : '-';
+
+                return `
+                    <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-4 md:p-5 hover:shadow-sm transition">
+                        <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
+                            <div class="space-y-1.5 min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    ${isPreRollback
+                                        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"><i class="fa-solid fa-shield mr-1"></i>สำรองก่อนคืนค่า</span>'
+                                        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-file-import mr-1"></i>นำเข้า CSV/Excel</span>'
+                                    }
+                                    ${isRestored
+                                        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200"><i class="fa-solid fa-rotate-left mr-1"></i>เคยคืนค่าแล้ว (${lastModeText} • ${restoredDate})</span>`
+                                        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-700 border border-gray-200">พร้อมคืนค่า</span>'
+                                    }
+                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600">เหลือ ${daysLeft} วัน</span>
+                                </div>
+
+                                <h3 class="text-sm md:text-base font-bold text-gray-900 break-words">${escapeHtml(snap.fileName || 'CSV/Excel Import')}</h3>
+
+                                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
+                                    <span><i class="fa-regular fa-clock mr-1 text-gray-500"></i>${createdDate}</span>
+                                    <span><i class="fa-regular fa-user mr-1 text-gray-500"></i>โดย <b>${escapeHtml(snap.createdBy || 'Admin')}</b></span>
+                                    <span><i class="fa-solid fa-door-closed mr-1 text-emerald-600"></i><b>${snap.affectedRoomsCount || 0} ห้อง</b> (${Array.isArray(snap.affectedBuildings) ? snap.affectedBuildings.length : 0} ตึก: ${escapeHtml(bldgList)})</span>
+                                </div>
+
+                                <div class="text-xs text-gray-500 pt-0.5">
+                                    <span class="font-semibold text-gray-700">คอลัมน์ที่แก้ในรอบนี้:</span> ${escapeHtml(formatFieldLabels(snap.selectedFields))}
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-gray-100">
+                                <button type="button" onclick="openSnapshotDetailModal('${snap.id}')"
+                                    class="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-700 transition flex items-center gap-1.5 min-h-[40px]">
+                                    <i class="fa-solid fa-eye"></i> ดูห้อง
+                                </button>
+                                <button type="button" onclick="downloadSnapshotCsv('${snap.id}')"
+                                    class="px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition flex items-center gap-1.5 min-h-[40px]">
+                                    <i class="fa-solid fa-download"></i> โหลด CSV
+                                </button>
+                                <button type="button" onclick="openRollbackConfirmModal('${snap.id}')"
+                                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition flex items-center gap-1.5 min-h-[40px]">
+                                    <i class="fa-solid fa-rotate-left"></i> คืนค่า (Rollback)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openSnapshotDetailModal(snapshotId) {
+            const snap = (currentCsvImportState.snapshotsCache || []).find(s => s.id === snapshotId);
+            if (!snap) return;
+
+            const existingModal = document.getElementById('snapshotDetailModal');
+            if (existingModal) existingModal.remove();
+
+            const rooms = Array.isArray(snap.previousRooms) ? snap.previousRooms : [];
+            const modalHtml = `
+                <div id="snapshotDetailModal" role="dialog" aria-modal="true" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-[95] flex items-center justify-center p-4" onclick="if(event.target===this)this.remove()">
+                    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden fade-in-up">
+                        <div class="px-5 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-base font-bold text-gray-900">ข้อมูลห้องเดิมก่อนนำเข้า (${rooms.length} ห้อง)</h3>
+                                <p class="text-xs text-gray-500 mt-0.5">${escapeHtml(snap.fileName || '-')}</p>
+                            </div>
+                            <button type="button" onclick="document.getElementById('snapshotDetailModal').remove()" aria-label="ปิดหน้าต่าง"
+                                class="modal-close-btn w-9 h-9 rounded-full bg-white hover:bg-gray-100 text-gray-500 flex items-center justify-center shadow-2xs">
+                                <i class="fa-solid fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="flex-1 overflow-auto p-4">
+                            <table class="w-full text-left text-xs divide-y divide-gray-200 border border-gray-200 rounded-xl overflow-hidden">
+                                <thead class="bg-gray-100 text-gray-700 font-bold sticky top-0">
+                                    <tr>
+                                        <th class="py-2 px-3">เลขห้อง</th>
+                                        <th class="py-2 px-3">สถานะเดิม</th>
+                                        <th class="py-2 px-3">ประเภทห้อง</th>
+                                        <th class="py-2 px-3">ราคาเดิม</th>
+                                        <th class="py-2 px-3">ผู้พักเดิม</th>
+                                        <th class="py-2 px-3">หมายเหตุเดิม</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100 bg-white">
+                                    ${rooms.map(r => `
+                                        <tr class="hover:bg-gray-50">
+                                            <td class="py-2 px-3 font-bold text-gray-900">${escapeHtml(r.roomNo || '-')}</td>
+                                            <td class="py-2 px-3 text-gray-700">${escapeHtml(r.status || 'ห้องว่าง')}</td>
+                                            <td class="py-2 px-3 text-gray-600">${escapeHtml(r.roomType || 'Standard')}</td>
+                                            <td class="py-2 px-3 font-semibold text-emerald-700">฿${(parseFloat(r.roomPrice) || 0).toLocaleString()}</td>
+                                            <td class="py-2 px-3 text-gray-600">${escapeHtml(r.tenantType || '-')}</td>
+                                            <td class="py-2 px-3 text-gray-500 max-w-[200px] truncate" title="${escapeHtml(r.remark || '')}">${escapeHtml(r.remark || '-')}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="px-5 py-3 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
+                            <button type="button" onclick="downloadSnapshotCsv('${snap.id}')" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition">
+                                <i class="fa-solid fa-download mr-1"></i> ดาวน์โหลด CSV สำรอง
+                            </button>
+                            <button type="button" onclick="document.getElementById('snapshotDetailModal').remove()" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 transition">
+                                ปิด
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+        }
+
+        function downloadSnapshotCsv(snapshotId) {
+            const snap = (currentCsvImportState.snapshotsCache || []).find(s => s.id === snapshotId);
+            if (!snap || !Array.isArray(snap.previousRooms) || snap.previousRooms.length === 0) {
+                return showToast('Warning', 'ไม่พบข้อมูลห้องในจุดสำรองนี้', 'warning');
+            }
+
+            const headers = ['เลขห้อง', 'ประเภทห้อง', 'สถานะ', 'ราคาห้อง', 'ประเภทผู้พัก', 'วันที่เข้าอยู่/ตัดหนี', 'ระยะการจอง(วัน)', 'ไม่กำหนดวันหมดจอง', 'หมายเหตุ', 'ห้องตัวอย่าง'];
+            const lines = [headers.map(escapeCsvValue).join(',')];
+            snap.previousRooms.forEach(r => {
+                const row = [
+                    r.roomNo || '',
+                    r.roomType || 'Standard',
+                    r.status || 'ห้องว่าง',
+                    r.roomPrice !== undefined && r.roomPrice !== null ? r.roomPrice : 0,
+                    r.tenantType || '',
+                    r.moveInDate || '',
+                    r.bookingDuration || '',
+                    r.noBookingExpiry ? 'Y' : 'N',
+                    r.remark || '',
+                    r.isSampleRoom ? 'Y' : 'N'
+                ];
+                lines.push(row.map(escapeCsvValue).join(','));
+            });
+
+            const csvContent = '\uFEFF' + lines.join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = snap.createdAtMs ? new Date(snap.createdAtMs).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+            a.href = url;
+            a.download = `Snapshot_Backup_${(snap.project || 'Project').replace(/[^a-zA-Z0-9_\u0E00-\u0E7F-]/g, '_')}_${dateStr}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('สำเร็จ', `ดาวน์โหลดไฟล์สำรอง ${snap.previousRooms.length} ห้องเรียบร้อยแล้ว`, 'success');
+        }
+
+        function openRollbackConfirmModal(snapshotId) {
+            const snap = (currentCsvImportState.snapshotsCache || []).find(s => s.id === snapshotId);
+            if (!snap) return;
+
+            const existingModal = document.getElementById('rollbackConfirmModal');
+            if (existingModal) existingModal.remove();
+
+            const createdDate = snap.createdAtMs ? new Date(snap.createdAtMs).toLocaleString('th-TH', {
+                year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            }) : '-';
+            const fieldLabels = formatFieldLabels(snap.selectedFields);
+
+            const modalHtml = `
+                <div id="rollbackConfirmModal" role="dialog" aria-modal="true" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-[95] flex items-center justify-center p-4" onclick="if(event.target===this)this.remove()">
+                    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden fade-in-up">
+                        <div class="px-5 py-4 border-b border-gray-200 bg-amber-50 flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center">
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-bold text-gray-900">เลือกโหมดการคืนค่า (Rollback)</h3>
+                                    <p class="text-xs text-gray-600">${snap.affectedRoomsCount || 0} ห้อง • เมื่อ ${createdDate}</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="document.getElementById('rollbackConfirmModal').remove()" aria-label="ปิดหน้าต่าง"
+                                class="modal-close-btn w-9 h-9 rounded-full bg-white hover:bg-gray-100 text-gray-500 flex items-center justify-center">
+                                <i class="fa-solid fa-times"></i>
+                            </button>
+                        </div>
+
+                        <div class="p-5 space-y-4">
+                            <div class="text-xs text-gray-600 bg-gray-50 p-3 rounded-xl border border-gray-200">
+                                <div><b>ไฟล์อ้างอิง:</b> ${escapeHtml(snap.fileName || '-')}</div>
+                                <div class="mt-1"><b>คอลัมน์ที่ถูกแก้ในรอบนั้น:</b> ${escapeHtml(fieldLabels)}</div>
+                            </div>
+
+                            <div class="space-y-2.5">
+                                <label class="flex items-start gap-3 p-3.5 rounded-xl border-2 border-emerald-200 bg-emerald-50/50 cursor-pointer hover:border-emerald-400 transition">
+                                    <input type="radio" name="rollbackMode" value="fields_only" checked class="mt-1 text-emerald-600 focus:ring-emerald-500">
+                                    <div class="text-xs">
+                                        <div class="font-bold text-gray-900 text-sm">1. คืนเฉพาะคอลัมน์ที่ถูกแก้ไขในรอบนั้น (แนะนำก่อน)</div>
+                                        <p class="text-gray-600 mt-0.5 leading-relaxed">คืนค่าเฉพาะคอลัมน์ (${escapeHtml(fieldLabels)}) กลับเป็นค่าเดิม ไม่กระทบฟิลด์อื่นที่อาจมีคนแก้เพิ่มทีหลัง</p>
+                                    </div>
+                                </label>
+
+                                <label class="flex items-start gap-3 p-3.5 rounded-xl border-2 border-amber-200 bg-amber-50/50 cursor-pointer hover:border-amber-400 transition">
+                                    <input type="radio" name="rollbackMode" value="full_room" class="mt-1 text-amber-600 focus:ring-amber-500">
+                                    <div class="text-xs">
+                                        <div class="font-bold text-gray-900 text-sm">2. คืนค่าข้อมูลทั้งหมดของห้องในชุดนี้ (100%)</div>
+                                        <p class="text-gray-600 mt-0.5 leading-relaxed">เขียนทับทุกฟิลด์ของทั้ง ${snap.affectedRoomsCount || 0} ห้อง กลับไปเหมือนก่อนนำเข้าทุกประการ (ใช้เมื่อคืนเฉพาะคอลัมน์แล้วยังไม่ครบ)</p>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <div class="text-xs text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-start gap-2">
+                                <i class="fa-solid fa-shield-halved mt-0.5 text-indigo-600"></i>
+                                <span>ระบบจะสร้าง <b>จุดสำรองก่อนคืนค่า</b> ไว้ให้อัตโนมัติ และห้องอื่นที่ไม่ได้อยู่ในชุด ${snap.affectedRoomsCount || 0} ห้องนี้จะไม่ได้รับผลกระทบครับ</span>
+                            </div>
+                        </div>
+
+                        <div class="px-5 py-3.5 border-t border-gray-200 bg-gray-50 flex justify-end gap-2">
+                            <button type="button" onclick="document.getElementById('rollbackConfirmModal').remove()"
+                                class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 transition min-h-[44px]">
+                                ยกเลิก
+                            </button>
+                            <button type="button" onclick="executeRollbackSnapshot('${snap.id}')"
+                                class="px-5 py-2.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition flex items-center gap-1.5 min-h-[44px]">
+                                <i class="fa-solid fa-rotate-left"></i> ยืนยันคืนค่าข้อมูล
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+        }
+
+        async function executeRollbackSnapshot(snapshotId) {
+            const selectedRadio = document.querySelector('input[name="rollbackMode"]:checked');
+            const mode = selectedRadio ? selectedRadio.value : 'fields_only';
+
+            const modal = document.getElementById('rollbackConfirmModal');
+            if (modal) modal.remove();
+
+            showLoading(true);
+            try {
+                const res = await handleRollbackImportSnapshotFirebase(snapshotId, STATE.user, mode);
+                showLoading(false);
+                if (res.success) {
+                    const modeText = mode === 'full_room' ? 'คืนค่าข้อมูลห้องทั้งหมด 100%' : 'คืนเฉพาะคอลัมน์ที่แก้';
+                    showToast('คืนค่าสำเร็จ', `${modeText} จำนวน ${res.restoredCount} ห้องเรียบร้อยแล้ว`, 'success');
+                    loadCsvRollbackHistory();
+                } else {
+                    showToast('ผิดพลาด', res.message || 'ไม่สามารถคืนค่าได้', 'error');
+                }
+            } catch (err) {
+                showLoading(false);
+                console.error(err);
+                showToast('Error', err.message || 'เกิดข้อผิดพลาด', 'error');
+            }
         }
 
 

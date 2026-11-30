@@ -569,9 +569,9 @@ async function handleSaveRoomDataFirebase(project, rowIndex, data, userName) {
 
 /**
  * Bulk Import / Update Rooms for Admin
- * Group updates by building, update via transactions, and preserve unmodified fields.
+ * Group updates by building, capture pre-import snapshot (30-day retention), update via transactions, and preserve unmodified fields.
  */
-async function handleBulkImportRoomsFirebase(project, updates, selectedFields, user) {
+async function handleBulkImportRoomsFirebase(project, updates, selectedFields, user, meta = {}) {
     try {
         const currentUser = auth.currentUser;
         if (!currentUser || !user || user.role !== 'Admin') {
@@ -581,9 +581,10 @@ async function handleBulkImportRoomsFirebase(project, updates, selectedFields, u
             return { success: false, message: "ไม่มีข้อมูลที่ต้องการนำเข้า" };
         }
 
-        const validFields = Array.isArray(selectedFields) && selectedFields.length > 0
-            ? new Set(selectedFields)
-            : new Set(['roomType', 'status', 'moveInDate', 'roomPrice', 'tenantType', 'bookingDuration', 'noBookingExpiry', 'remark', 'isSampleRoom']);
+        const selectedFieldList = Array.isArray(selectedFields) && selectedFields.length > 0
+            ? selectedFields
+            : ['roomType', 'status', 'moveInDate', 'roomPrice', 'tenantType', 'bookingDuration', 'noBookingExpiry', 'remark', 'isSampleRoom'];
+        const validFields = new Set(selectedFieldList);
 
         // Group updates by building
         const updatesByBuilding = {};
@@ -596,8 +597,51 @@ async function handleBulkImportRoomsFirebase(project, updates, selectedFields, u
 
         const buildings = Object.keys(updatesByBuilding);
         let updatedRoomsCount = 0;
+        const previousRooms = [];
         const todayStr = new Date().toISOString().split('T')[0];
 
+        // 1. Capture pre-import state of all target rooms BEFORE modifying
+        for (const bldg of buildings) {
+            const updateSet = new Set(updatesByBuilding[bldg].map(item => item.roomNo));
+            const docId = getBuildingDocId(project, bldg);
+            const docSnap = await db.collection('buildingRooms').doc(docId).get();
+            if (docSnap.exists) {
+                const rooms = Array.isArray(docSnap.data().rooms) ? docSnap.data().rooms : [];
+                rooms.forEach(r => {
+                    if (updateSet.has(r.roomNo)) {
+                        previousRooms.push({ ...r });
+                    }
+                });
+            }
+        }
+
+        // 2. Save Auto Snapshot before applying updates (30 days retention)
+        let snapshotId = null;
+        if (previousRooms.length > 0) {
+            const nowMs = Date.now();
+            const RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+            const snapRef = await db.collection('roomImportSnapshots').add({
+                project: project,
+                type: 'import',
+                fileName: meta.fileName || 'CSV/Excel Import',
+                createdBy: user.name || user.username || 'Admin',
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                createdAtMs: nowMs,
+                expiresAtMs: nowMs + RETENTION_MS,
+                selectedFields: selectedFieldList,
+                affectedRoomsCount: previousRooms.length,
+                affectedBuildings: buildings,
+                status: 'active',
+                restoredAt: null,
+                restoredAtMs: null,
+                restoredBy: null,
+                lastRestoreMode: null,
+                previousRooms: previousRooms
+            });
+            snapshotId = snapRef.id;
+        }
+
+        // 3. Apply updates per building in transaction
         for (const bldg of buildings) {
             const bldgUpdates = updatesByBuilding[bldg];
             const updateMap = new Map(bldgUpdates.map(item => [item.roomNo, item]));
@@ -666,19 +710,239 @@ async function handleBulkImportRoomsFirebase(project, updates, selectedFields, u
             });
         }
 
+        // 4. Background cleanup of expired (>30 days) or excess (>10) snapshots
+        cleanupOldImportSnapshotsFirebase(project).catch(err => console.warn('[Snapshot Cleanup]', err));
+
         // Audit Log
         await logAction(
             user.name || user.username || 'Admin',
             project,
             `หลายตึก (${buildings.length} ตึก)`,
             'Bulk Import CSV',
-            `อัปเดตข้อมูล ${updatedRoomsCount} ห้อง (${Array.from(validFields).join(', ')})`,
+            `อัปเดตข้อมูล ${updatedRoomsCount} ห้อง (${selectedFieldList.join(', ')})`,
             'Success'
         );
 
-        return { success: true, updatedCount: updatedRoomsCount, buildingsCount: buildings.length };
+        return { success: true, updatedCount: updatedRoomsCount, buildingsCount: buildings.length, snapshotId };
     } catch (error) {
         console.error('[Bulk Import Error]', error);
+        return { success: false, message: error.message };
+    }
+}
+
+/**
+ * Auto-cleanup snapshots older than 30 days or exceeding 10 most recent per project
+ */
+async function cleanupOldImportSnapshotsFirebase(project) {
+    if (!project) return;
+    const snap = await db.collection('roomImportSnapshots')
+        .where('project', '==', project)
+        .get();
+    if (snap.empty) return;
+
+    const nowMs = Date.now();
+    const docs = snap.docs
+        .map(d => ({ id: d.id, data: d.data() }))
+        .sort((a, b) => (b.data.createdAtMs || 0) - (a.data.createdAtMs || 0));
+
+    const toDelete = [];
+    docs.forEach((item, index) => {
+        const isExpired = item.data.expiresAtMs && item.data.expiresAtMs < nowMs;
+        const isOverLimit = index >= 10;
+        if (isExpired || isOverLimit) {
+            toDelete.push(item.id);
+        }
+    });
+
+    if (toDelete.length > 0) {
+        const batch = db.batch();
+        toDelete.forEach(id => batch.delete(db.collection('roomImportSnapshots').doc(id)));
+        await batch.commit();
+    }
+}
+
+/**
+ * Fetch Import Snapshots for a project (Admin Only)
+ */
+async function handleGetImportSnapshotsFirebase(project, user) {
+    try {
+        const currentUser = auth.currentUser;
+        if (!currentUser || !user || user.role !== 'Admin') {
+            return { success: false, message: "สิทธิ์ไม่เพียงพอ: สำหรับ Admin เท่านั้น" };
+        }
+        if (!project) return { success: false, message: "ไม่ได้ระบุโครงการ" };
+
+        // Trigger background cleanup silently
+        cleanupOldImportSnapshotsFirebase(project).catch(() => {});
+
+        const snap = await db.collection('roomImportSnapshots')
+            .where('project', '==', project)
+            .get();
+
+        const nowMs = Date.now();
+        const snapshots = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .filter(item => !item.expiresAtMs || item.expiresAtMs >= nowMs)
+            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+        return { success: true, snapshots };
+    } catch (error) {
+        console.error('[Get Snapshots Error]', error);
+        return { success: false, message: error.message };
+    }
+}
+
+/**
+ * Rollback a Snapshot (Admin Only)
+ * mode: 'fields_only' (only restore selectedFields from that import) | 'full_room' (restore entire room object)
+ */
+async function handleRollbackImportSnapshotFirebase(snapshotId, user, mode = 'fields_only') {
+    try {
+        const currentUser = auth.currentUser;
+        if (!currentUser || !user || user.role !== 'Admin') {
+            return { success: false, message: "สิทธิ์ไม่เพียงพอ: สำหรับ Admin เท่านั้น" };
+        }
+        if (!snapshotId) return { success: false, message: "ไม่พบรหัส Snapshot" };
+
+        const snapRef = db.collection('roomImportSnapshots').doc(snapshotId);
+        const snapDoc = await snapRef.get();
+        if (!snapDoc.exists) {
+            return { success: false, message: "ไม่พบข้อมูลสำรอง (อาจหมดอายุหรือถูกลบไปแล้ว)" };
+        }
+
+        const snapData = snapDoc.data();
+        const project = snapData.project;
+        const previousRooms = Array.isArray(snapData.previousRooms) ? snapData.previousRooms : [];
+        const selectedFieldList = Array.isArray(snapData.selectedFields) && snapData.selectedFields.length > 0
+            ? snapData.selectedFields
+            : ['roomType', 'status', 'moveInDate', 'roomPrice', 'tenantType', 'bookingDuration', 'noBookingExpiry', 'remark', 'isSampleRoom'];
+        const restoreFieldsSet = new Set(selectedFieldList);
+
+        if (previousRooms.length === 0) {
+            return { success: false, message: "Snapshot นี้ไม่มีข้อมูลห้องที่บันทึกไว้" };
+        }
+
+        // Group previousRooms by building
+        const roomsByBuilding = {};
+        previousRooms.forEach(r => {
+            const bldg = parseRoomInfoForDb(r.roomNo).building;
+            if (!roomsByBuilding[bldg]) roomsByBuilding[bldg] = [];
+            roomsByBuilding[bldg].push(r);
+        });
+        const buildings = Object.keys(roomsByBuilding);
+
+        // 1. Create a Safety Snapshot of the CURRENT state before rolling back (Undo of Rollback)
+        const currentBeforeRollback = [];
+        for (const bldg of buildings) {
+            const targetSet = new Set(roomsByBuilding[bldg].map(r => r.roomNo));
+            const docId = getBuildingDocId(project, bldg);
+            const docSnap = await db.collection('buildingRooms').doc(docId).get();
+            if (docSnap.exists) {
+                const rooms = Array.isArray(docSnap.data().rooms) ? docSnap.data().rooms : [];
+                rooms.forEach(r => {
+                    if (targetSet.has(r.roomNo)) currentBeforeRollback.push({ ...r });
+                });
+            }
+        }
+
+        if (currentBeforeRollback.length > 0) {
+            const nowMs = Date.now();
+            const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+            await db.collection('roomImportSnapshots').add({
+                project: project,
+                type: 'pre_rollback',
+                fileName: `สำรองก่อนคืนค่า (${snapData.fileName || 'Import'})`,
+                createdBy: user.name || user.username || 'Admin',
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                createdAtMs: nowMs,
+                expiresAtMs: nowMs + RETENTION_MS,
+                selectedFields: selectedFieldList,
+                affectedRoomsCount: currentBeforeRollback.length,
+                affectedBuildings: buildings,
+                status: 'active',
+                restoredAt: null,
+                restoredAtMs: null,
+                restoredBy: null,
+                lastRestoreMode: null,
+                previousRooms: currentBeforeRollback
+            });
+        }
+
+        // 2. Restore rooms per building via Transaction
+        let restoredCount = 0;
+        for (const bldg of buildings) {
+            const prevMap = new Map(roomsByBuilding[bldg].map(r => [r.roomNo, r]));
+            const docId = getBuildingDocId(project, bldg);
+            const buildingRef = db.collection('buildingRooms').doc(docId);
+
+            await db.runTransaction(async (transaction) => {
+                const doc = await transaction.get(buildingRef);
+                if (!doc.exists) return;
+
+                const rooms = Array.isArray(doc.data().rooms) ? doc.data().rooms : [];
+                let bldgModified = false;
+
+                for (let i = 0; i < rooms.length; i++) {
+                    const curr = rooms[i];
+                    if (prevMap.has(curr.roomNo)) {
+                        const prev = prevMap.get(curr.roomNo);
+                        if (mode === 'full_room') {
+                            rooms[i] = { ...prev };
+                        } else {
+                            // fields_only: restore only selectedFields from prev
+                            const merged = { ...curr };
+                            restoreFieldsSet.forEach(field => {
+                                if (prev[field] !== undefined) {
+                                    merged[field] = prev[field];
+                                } else {
+                                    merged[field] = (field === 'roomPrice') ? 0 : (field === 'isSampleRoom' || field === 'noBookingExpiry') ? false : '';
+                                }
+                            });
+                            if (restoreFieldsSet.has('status') && prev.bookingDate !== undefined) {
+                                merged.bookingDate = prev.bookingDate;
+                            }
+                            rooms[i] = merged;
+                        }
+                        bldgModified = true;
+                        restoredCount++;
+                    }
+                }
+
+                if (bldgModified) {
+                    transaction.set(buildingRef, {
+                        project: project,
+                        building: bldg,
+                        rooms: rooms,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                }
+            });
+        }
+
+        // 3. Mark snapshot as restored (still allows re-restoring in another mode)
+        await snapRef.update({
+            status: 'restored',
+            restoredAt: firebase.firestore.FieldValue.serverTimestamp(),
+            restoredAtMs: Date.now(),
+            restoredBy: user.name || user.username || 'Admin',
+            lastRestoreMode: mode
+        });
+
+        cleanupOldImportSnapshotsFirebase(project).catch(() => {});
+
+        const modeLabel = mode === 'full_room' ? 'คืนค่าข้อมูลห้องทั้งหมด 100%' : 'คืนเฉพาะคอลัมน์ที่แก้ไข';
+        await logAction(
+            user.name || user.username || 'Admin',
+            project,
+            `หลายตึก (${buildings.length} ตึก)`,
+            'Rollback Import CSV',
+            `${modeLabel} จำนวน ${restoredCount} ห้อง (จากไฟล์ ${snapData.fileName || '-'})`,
+            'Restored'
+        );
+
+        return { success: true, restoredCount, buildingsCount: buildings.length, mode };
+    } catch (error) {
+        console.error('[Rollback Snapshot Error]', error);
         return { success: false, message: error.message };
     }
 }

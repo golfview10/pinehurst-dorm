@@ -99,6 +99,12 @@ service cloud.firestore {
       allow create: if isAuthenticated();
     }
 
+    // Room Import Snapshots (Admin Rollback History)
+    match /roomImportSnapshots/{snapshotId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
     // =====================================================
     // FURNITURE MANAGEMENT COLLECTIONS
     // =====================================================
