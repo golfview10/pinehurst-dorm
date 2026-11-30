@@ -120,16 +120,31 @@
                 return null;
             };
 
+            const bldgAlias = (filterBuilding && typeof getBuildingAlias === 'function') ? getBuildingAlias(filterBuilding) : '';
+            const safeFilterBldgJs = filterBuilding ? String(filterBuilding).replace(/\\/g, '\\\\').replace(/'/g, "\\'") : '';
+
             let html = `
                 <div class="flex flex-col h-full bg-gray-50 md:bg-white relative overflow-hidden">
                     <!-- Top Header -->
-                    <div class="px-3 py-2.5 border-b border-gray-200 flex justify-between items-center bg-white shrink-0 z-20 shadow-2xs">
+                    <div class="px-3 py-2.5 border-b border-gray-200 flex justify-between items-center bg-white shrink-0 z-20 shadow-2xs gap-2">
                         <div class="flex items-center min-w-0">
                             ${backBtn}
-                            <div>
-                                <div class="font-extrabold text-base md:text-lg text-gray-900 flex items-center gap-2">
+                            <div class="min-w-0">
+                                <div class="font-extrabold text-base md:text-lg text-gray-900 flex items-center gap-1.5 flex-wrap">
                                     <span>${title}</span>
-                                    <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">ว่าง ${statusCounts['ว่าง'] || 0}/${displayData.length}</span>
+                                    ${filterBuilding ? (bldgAlias ? `
+                                        <button type="button" onclick="openEditBuildingAliasModal('${safeFilterBldgJs}')" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 rounded-full transition max-w-[180px] sm:max-w-[260px]" title="คลิกเพื่อแก้ไขชื่อกำกับตึก">
+                                            <i class="fa-solid fa-tag text-[10px] shrink-0"></i>
+                                            <span class="truncate">${escapeHtml(bldgAlias)}</span>
+                                            <i class="fa-solid fa-pen text-[9px] text-indigo-400 shrink-0"></i>
+                                        </button>
+                                    ` : `
+                                        <button type="button" onclick="openEditBuildingAliasModal('${safeFilterBldgJs}')" class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-indigo-700 bg-gray-100 hover:bg-indigo-50 border border-gray-200 hover:border-indigo-200 px-2 py-0.5 rounded-full transition" title="ตั้งชื่อกำกับตึก">
+                                            <i class="fa-solid fa-pen text-[9px]"></i>
+                                            <span>ตั้งชื่อกำกับ</span>
+                                        </button>
+                                    `) : ''}
+                                    <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">ว่าง ${statusCounts['ว่าง'] || 0}/${displayData.length}</span>
                                 </div>
                             </div>
                         </div>

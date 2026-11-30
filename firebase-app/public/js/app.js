@@ -790,7 +790,7 @@ window.SafeStorage = {
             buildings.forEach(b => {
                 const opt = document.createElement('option');
                 opt.value = b;
-                opt.innerText = `ตึก ${b}`;
+                opt.innerText = typeof formatBuildingOptionLabel === 'function' ? formatBuildingOptionLabel(b) : `ตึก ${b}`;
                 buildingSelect.appendChild(opt);
             });
 

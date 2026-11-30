@@ -1234,17 +1234,19 @@ async function handleGetBuildingStripesFirebase(project) {
     try {
         const doc = await db.collection('buildingStripes').doc(project).get();
 
-        if (!doc.exists || !doc.data().stripes) {
-            return { success: true, stripes: {} };
+        if (!doc.exists) {
+            return { success: true, stripes: {}, aliases: {} };
         }
 
-        const stripes = typeof doc.data().stripes === 'string'
-            ? JSON.parse(doc.data().stripes)
-            : doc.data().stripes;
+        const data = doc.data() || {};
+        const stripes = data.stripes
+            ? (typeof data.stripes === 'string' ? JSON.parse(data.stripes) : data.stripes)
+            : {};
+        const aliases = (data.aliases && typeof data.aliases === 'object') ? data.aliases : {};
 
-        return { success: true, stripes };
+        return { success: true, stripes, aliases };
     } catch (error) {
-        return { success: true, stripes: {} };
+        return { success: true, stripes: {}, aliases: {} };
     }
 }
 
@@ -1255,10 +1257,43 @@ async function handleSaveBuildingStripesFirebase(project, stripes) {
         await db.collection('buildingStripes').doc(project).set({
             stripes: stripes || {},
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
+        }, { merge: true });
 
         return { success: true, message: "บันทึกแถบสีตึกเรียบร้อย" };
     } catch (error) {
+        return { success: false, message: error.message };
+    }
+}
+
+async function handleSaveBuildingAliasFirebase(project, building, alias) {
+    if (!project || !building) return { success: false, message: "Missing project or building" };
+
+    try {
+        const docRef = db.collection('buildingStripes').doc(project);
+        const cleanAlias = String(alias || '').trim();
+        let updatedAliases = {};
+
+        await db.runTransaction(async (transaction) => {
+            const doc = await transaction.get(docRef);
+            const data = doc.exists ? (doc.data() || {}) : {};
+            const aliases = (data.aliases && typeof data.aliases === 'object') ? { ...data.aliases } : {};
+
+            if (cleanAlias) {
+                aliases[building] = cleanAlias;
+            } else {
+                delete aliases[building];
+            }
+
+            updatedAliases = aliases;
+            transaction.set(docRef, {
+                aliases: aliases,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+        });
+
+        return { success: true, aliases: updatedAliases, message: cleanAlias ? "บันทึกชื่อกำกับตึกเรียบร้อย" : "ล้างชื่อกำกับตึกเรียบร้อย" };
+    } catch (error) {
+        console.error('[handleSaveBuildingAliasFirebase]', error);
         return { success: false, message: error.message };
     }
 }
@@ -1664,6 +1699,9 @@ async function firebaseApiHandler(request) {
 
             case 'saveBuildingStripes':
                 return await handleSaveBuildingStripesFirebase(payload.project, payload.stripes);
+
+            case 'saveBuildingAlias':
+                return await handleSaveBuildingAliasFirebase(payload.project, payload.building, payload.alias);
 
             case 'getCardGroups':
                 return await handleGetCardGroupsFirebase(payload.project);

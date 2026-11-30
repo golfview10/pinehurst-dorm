@@ -954,15 +954,20 @@
                 cellsHtml += `</div>`;
             }
 
+            const bldgAlias = typeof getBuildingAlias === 'function' ? getBuildingAlias(bldg) : '';
+
             return `
                 <div onclick="renderFurnitureRoomDetail('${bldg}')" 
                      class="w-full sm:w-52 md:w-56 bg-white rounded-2xl border border-gray-200 shadow-xs hover:shadow-md hover:-translate-y-0.5 cursor-pointer transition-all duration-200 overflow-hidden flex flex-col">
-                    <div class="bg-gray-800 text-white py-2 px-3 font-extrabold text-base md:text-lg tracking-wide flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <span>${bldg}</span>
-                            <span class="text-[11px] font-semibold text-gray-300 bg-white/10 px-2 py-0.5 rounded-full">${totalRooms} ห้อง</span>
+                    <div class="bg-gray-800 text-white py-2 px-3 font-extrabold text-base md:text-lg tracking-wide flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="truncate">${bldg}</span>
+                                <span class="text-[11px] font-semibold text-gray-300 bg-white/10 px-2 py-0.5 rounded-full shrink-0">${totalRooms} ห้อง</span>
+                            </div>
+                            ${bldgAlias ? `<div class="text-[11px] font-medium text-amber-300 truncate mt-0.5" title="${escapeHtml(bldgAlias)}">${escapeHtml(bldgAlias)}</div>` : ''}
                         </div>
-                        <button type="button" onclick="event.stopPropagation(); updateActiveNav(1); renderRoomList('${bldg}')" class="w-7 h-7 rounded-lg flex items-center justify-center text-gray-300 hover:text-white bg-white/10 hover:bg-gray-700 transition" title="สลับไปดูผังห้องพักว่าง">
+                        <button type="button" onclick="event.stopPropagation(); updateActiveNav(1); renderRoomList('${bldg}')" class="w-7 h-7 rounded-lg flex items-center justify-center text-gray-300 hover:text-white bg-white/10 hover:bg-gray-700 transition shrink-0" title="สลับไปดูผังห้องพักว่าง">
                             <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
                         </button>
                     </div>

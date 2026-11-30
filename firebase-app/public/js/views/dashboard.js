@@ -534,7 +534,7 @@
                                 </div>
                                 <select id="av_building_filter" onchange="filterAvailableRooms('${type}')" class="w-full appearance-none bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-7 rounded-xl leading-tight focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm font-semibold cursor-pointer transition">
                                     <option value="All">ทุกตึก (${allAvailable.length})</option>
-                                    ${buildings.map(b => `<option value="${b}">ตึก ${b}</option>`).join('')}
+                                    ${buildings.map(b => `<option value="${b}">${typeof formatBuildingOptionLabel === 'function' ? formatBuildingOptionLabel(b) : 'ตึก ' + b}</option>`).join('')}
                                 </select>
                                 <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-gray-500">
                                     <i class="fa-solid fa-chevron-down text-[10px]"></i>
@@ -660,7 +660,7 @@
                                     </div>
                                     <select id="st_building_filter" onchange="filterRoomListByStatus('${statusKey}')" class="appearance-none bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-8 rounded-lg leading-tight focus:outline-none focus:ring-2 focus:ring-${themeColor}-500 focus:border-transparent text-sm font-medium shadow-sm cursor-pointer hover:border-${themeColor}-300 transition">
                                         <option value="All">ทุกตึก / ทั้งหมด</option>
-                                        ${buildings.map(b => `<option value="${b}">ตึก ${b}</option>`).join('')}
+                                        ${buildings.map(b => `<option value="${b}">${typeof formatBuildingOptionLabel === 'function' ? formatBuildingOptionLabel(b) : 'ตึก ' + b}</option>`).join('')}
                                     </select>
                                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
                                         <i class="fa-solid fa-chevron-down text-xs"></i>
@@ -1026,7 +1026,7 @@
                                 </div>
                                 <select id="st_building_filter" onchange="filterRoomListByStatus('${statusKey}')" class="w-full appearance-none bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-7 rounded-xl leading-tight focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm font-semibold cursor-pointer transition">
                                     <option value="All">ทุกตึก (${allData.length})</option>
-                                    ${buildings.map(b => `<option value="${b}">ตึก ${b}</option>`).join('')}
+                                    ${buildings.map(b => `<option value="${b}">${typeof formatBuildingOptionLabel === 'function' ? formatBuildingOptionLabel(b) : 'ตึก ' + b}</option>`).join('')}
                                 </select>
                                 <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-gray-500">
                                     <i class="fa-solid fa-chevron-down text-[10px]"></i>

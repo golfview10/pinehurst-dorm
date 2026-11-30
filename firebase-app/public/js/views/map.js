@@ -239,11 +239,16 @@
                 </div>
             `;
 
+            const bldgAlias = typeof getBuildingAlias === 'function' ? getBuildingAlias(bldg) : '';
+
             return `
                 <div onclick="filterTableByBuilding('${bldg}')" class="w-full md:w-44 bg-white rounded-2xl shadow-xs cursor-pointer hover:shadow-md transition border border-gray-200/90 overflow-hidden text-center group transform hover:-translate-y-0.5 flex flex-col">
-                    <div class="${headerClass}" ${headerStyle}>
-                        <span>${bldg}</span>
-                        <span class="md:hidden text-[10px] font-semibold bg-black/20 px-2 py-0.5 rounded-full">${totalRooms} ห้อง</span>
+                    <div class="${headerClass} flex-col !py-2 px-2.5" ${headerStyle}>
+                        <div class="w-full flex items-center justify-between md:justify-center gap-1">
+                            <span class="truncate">${bldg}</span>
+                            <span class="md:hidden text-[10px] font-semibold bg-black/20 px-2 py-0.5 rounded-full shrink-0">${totalRooms} ห้อง</span>
+                        </div>
+                        ${bldgAlias ? `<div class="text-[11px] font-semibold text-white/95 bg-black/15 px-2 py-0.5 rounded-full mt-1 max-w-full truncate" title="${escapeHtml(bldgAlias)}">${escapeHtml(bldgAlias)}</div>` : ''}
                     </div>
                     
                     <div class="flex-1 flex flex-col justify-between items-center bg-white md:bg-gray-50 p-2.5 md:p-2">
@@ -261,12 +266,124 @@
 
         function filterTableByBuilding(bldg) { renderRoomList(bldg, null); }
 
+        // --- Building Alias Helpers ---
+        window.getBuildingAlias = function(bldg) {
+            if (!bldg || !STATE.buildingAliases) return '';
+            return STATE.buildingAliases[bldg] || '';
+        };
+
+        window.formatBuildingOptionLabel = function(bldg) {
+            const alias = window.getBuildingAlias(bldg);
+            return alias ? `ตึก ${bldg} (${alias})` : `ตึก ${bldg}`;
+        };
+
+        window.openEditBuildingAliasModal = function(bldg) {
+            if (!bldg) return;
+            const currentAlias = window.getBuildingAlias(bldg);
+            const existing = document.getElementById('buildingAliasModal');
+            if (existing) existing.remove();
+
+            const safeBldg = escapeHtml(bldg);
+            const safeBldgJs = String(bldg).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+            const modalHtml = `
+                <div id="buildingAliasModal" class="fixed inset-0 bg-gray-900/50 backdrop-blur-xs z-[90] flex items-center justify-center p-4" onclick="if(event.target===this)this.remove()">
+                    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden fade-in-up" onclick="event.stopPropagation()">
+                        <div class="px-5 py-4 bg-gray-900 text-white flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                                    <i class="fa-solid fa-tag text-sm"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-base leading-tight">ตั้งชื่อกำกับตึก</h3>
+                                    <p class="text-[11px] text-gray-300">รหัสตึกจริง: <span class="font-bold text-white">${safeBldg}</span></p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="document.getElementById('buildingAliasModal').remove()" class="text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10">
+                                <i class="fa-solid fa-xmark text-lg"></i>
+                            </button>
+                        </div>
+                        <form onsubmit="event.preventDefault(); saveBuildingAliasFromModal('${safeBldgJs}');" class="p-5 space-y-4">
+                            <div>
+                                <label class="label text-sm font-bold text-gray-700" for="inp_building_alias">ชื่อกำกับ / ชื่อแสดงเสริม</label>
+                                <input type="text" id="inp_building_alias" value="${escapeHtml(currentAlias)}" maxlength="60"
+                                    class="input-field font-semibold text-gray-800"
+                                    placeholder="เช่น ตึกหน้า, อาคาร A, เฟส 1 (เว้นว่างเพื่อลบชื่อกำกับ)">
+                                <p class="text-[11px] text-gray-400 mt-1.5 flex items-start gap-1.5">
+                                    <i class="fa-solid fa-circle-info text-emerald-500 mt-0.5 shrink-0"></i>
+                                    <span>ชื่อกำกับใช้สำหรับแสดงเสริมเพื่อให้อ่านง่ายขึ้นเท่านั้น ไม่มีผลต่อเลขห้อง ผังห้อง หรือข้อมูลเฟอร์นิเจอร์เดิม</span>
+                                </p>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 pt-2 border-t border-gray-100">
+                                ${currentAlias ? `
+                                <button type="button" onclick="document.getElementById('inp_building_alias').value=''; saveBuildingAliasFromModal('${safeBldgJs}');" class="px-3 py-2 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-xl border border-red-200 transition">
+                                    <i class="fa-solid fa-trash-can mr-1"></i>ล้างชื่อกำกับ
+                                </button>
+                                ` : '<span></span>'}
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="document.getElementById('buildingAliasModal').remove()" class="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">ยกเลิก</button>
+                                    <button type="submit" class="px-5 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition flex items-center gap-1.5">
+                                        <i class="fa-solid fa-check"></i><span>บันทึก</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+            const inp = document.getElementById('inp_building_alias');
+            if (inp) {
+                inp.focus();
+                inp.select();
+            }
+        };
+
+        window.saveBuildingAliasFromModal = async function(bldg) {
+            const inp = document.getElementById('inp_building_alias');
+            if (!inp) return;
+            const newAlias = inp.value.trim();
+
+            showLoading(true);
+            try {
+                const res = await callApi('saveBuildingAlias', {
+                    project: STATE.currentProject,
+                    building: bldg,
+                    alias: newAlias
+                }, { silent: true });
+                showLoading(false);
+
+                if (res && res.success) {
+                    STATE.buildingAliases = res.aliases || {};
+                    document.getElementById('buildingAliasModal')?.remove();
+                    showToast('สำเร็จ', res.message || 'บันทึกชื่อกำกับตึกเรียบร้อย', 'success');
+
+                    // Re-render active view immediately
+                    if (STATE.currentView === 'room_list' && STATE.currentBuildingFilter) {
+                        renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
+                    } else if (STATE.currentView === 'visual_map') {
+                        renderVisualMap();
+                    } else if (STATE.currentView === 'furniture_map') {
+                        renderFurnitureMap();
+                    }
+                } else {
+                    showToast('ผิดพลาด', (res && res.message) || 'ไม่สามารถบันทึกชื่อกำกับได้', 'error');
+                }
+            } catch (err) {
+                showLoading(false);
+                showToast('ผิดพลาด', err.message, 'error');
+            }
+        };
+
         // --- Building Stripe Config ---
         function fetchBuildingStripes(project) {
             callApi('getBuildingStripes', { project: project || STATE.currentProject }, { silent: true }).then(res => {
                 if (res && res.success) {
                     STATE.buildingStripes = res.stripes || {};
+                    STATE.buildingAliases = res.aliases || {};
                     if (STATE.currentView === 'visual_map') renderVisualMap();
+                    else if (STATE.currentView === 'room_list' && STATE.currentBuildingFilter) renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
+                    else if (STATE.currentView === 'furniture_map') renderFurnitureMap();
                 }
             }).catch(err => console.error('[fetchBuildingStripes] Error:', err));
         }
