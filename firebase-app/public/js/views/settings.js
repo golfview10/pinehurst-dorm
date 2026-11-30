@@ -3891,41 +3891,46 @@
             if (!file) return;
 
             currentCsvImportState.fileName = file.name;
+            currentCsvImportState.previewLimit = 150;
             document.getElementById('csvUploadLabel').textContent = `ไฟล์: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-            showLoading(true);
+            showLoading(true, 'กำลังอ่านและตรวจสอบไฟล์...', file.name);
 
             const isXlsx = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
 
             if (isXlsx) {
                 const reader = new FileReader();
                 reader.onload = (e) => {
-                    try {
-                        const data = new Uint8Array(e.target.result);
-                        const workbook = XLSX.read(data, { type: 'array' });
-                        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-                        const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-                        processRawImportedRows(jsonRows);
-                        showLoading(false);
-                    } catch (err) {
-                        showLoading(false);
-                        console.error(err);
-                        showToast('Error', 'ไม่สามารถอ่านไฟล์ Excel ได้: ' + err.message, 'error');
-                    }
+                    setTimeout(() => {
+                        try {
+                            const data = new Uint8Array(e.target.result);
+                            const workbook = XLSX.read(data, { type: 'array' });
+                            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                            const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+                            processRawImportedRows(jsonRows);
+                            showLoading(false);
+                        } catch (err) {
+                            showLoading(false);
+                            console.error(err);
+                            showToast('Error', 'ไม่สามารถอ่านไฟล์ Excel ได้: ' + err.message, 'error');
+                        }
+                    }, 30);
                 };
                 reader.readAsArrayBuffer(file);
             } else {
                 const reader = new FileReader();
                 reader.onload = (e) => {
-                    try {
-                        const text = e.target.result;
-                        const jsonRows = parseCsvText(text);
-                        processRawImportedRows(jsonRows);
-                        showLoading(false);
-                    } catch (err) {
-                        showLoading(false);
-                        console.error(err);
-                        showToast('Error', 'ไม่สามารถแยกวิเคราะห์ไฟล์ CSV ได้: ' + err.message, 'error');
-                    }
+                    setTimeout(() => {
+                        try {
+                            const text = e.target.result;
+                            const jsonRows = parseCsvText(text);
+                            processRawImportedRows(jsonRows);
+                            showLoading(false);
+                        } catch (err) {
+                            showLoading(false);
+                            console.error(err);
+                            showToast('Error', 'ไม่สามารถแยกวิเคราะห์ไฟล์ CSV ได้: ' + err.message, 'error');
+                        }
+                    }, 30);
                 };
                 reader.readAsText(file, 'utf-8');
             }
@@ -4301,6 +4306,11 @@
             renderCsvPreviewTbody();
         }
 
+        function loadMoreCsvPreviewRows() {
+            currentCsvImportState.previewLimit = (currentCsvImportState.previewLimit || 150) + 200;
+            renderCsvPreviewTbody();
+        }
+
         function renderCsvPreviewTbody() {
             const tbody = document.getElementById('csvPreviewTbody');
             const mode = currentCsvImportState.filterMode;
@@ -4310,11 +4320,15 @@
             else if (mode === 'error') rows = rows.filter(r => r.hasError);
 
             if (rows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-gray-400">ไม่พบรายการในตัวกรองนี้</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-gray-500">ไม่พบรายการในตัวกรองนี้</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = rows.map(r => {
+            const limit = currentCsvImportState.previewLimit || 150;
+            const visibleRows = rows.slice(0, limit);
+            const remaining = rows.length - visibleRows.length;
+
+            let html = visibleRows.map(r => {
                 let statusBadge = '';
                 let rowBg = '';
                 if (r.hasError) {
@@ -4336,26 +4350,40 @@
                             ${r.changes.map(c => `
                                 <div class="flex items-center gap-1.5 text-xs">
                                     <span class="font-bold text-gray-700 w-24 shrink-0">${c.field}:</span>
-                                    <span class="text-gray-400 line-through truncate max-w-[150px]">${escapeHtml(c.old)}</span>
-                                    <i class="fa-solid fa-arrow-right text-[10px] text-gray-400"></i>
+                                    <span class="text-gray-500 line-through truncate max-w-[150px]">${escapeHtml(c.old)}</span>
+                                    <i class="fa-solid fa-arrow-right text-[10px] text-gray-500"></i>
                                     <span class="font-bold text-emerald-700 truncate max-w-[200px]">${escapeHtml(c.new)}</span>
                                 </div>
                             `).join('')}
                         </div>
                     `;
                 } else {
-                    detailsHtml = '<span class="text-gray-400 italic">ข้อมูลเหมือนในระบบ</span>';
+                    detailsHtml = '<span class="text-gray-500 italic">ข้อมูลเหมือนในระบบ</span>';
                 }
 
                 return `
                     <tr class="${rowBg} hover:bg-gray-50/80 transition">
-                        <td class="py-2.5 px-3 font-mono text-gray-400">${r.rowIndex}</td>
+                        <td class="py-2.5 px-3 font-mono text-gray-500">${r.rowIndex}</td>
                         <td class="py-2.5 px-3 font-bold text-gray-900">${escapeHtml(r.roomNo || '-')}</td>
                         <td class="py-2.5 px-3 whitespace-nowrap">${statusBadge}</td>
                         <td class="py-2.5 px-3">${detailsHtml}</td>
                     </tr>
                 `;
             }).join('');
+
+            if (remaining > 0) {
+                html += `
+                    <tr class="bg-gray-50">
+                        <td colspan="4" class="py-3 px-4 text-center">
+                            <button type="button" onclick="loadMoreCsvPreviewRows()" class="px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition">
+                                แสดงเพิ่มอีก 200 แถว (เหลืออีก ${remaining.toLocaleString()} แถว จากทั้งหมด ${rows.length.toLocaleString()} แถว)
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }
+
+            tbody.innerHTML = html;
         }
 
         function normalizeDateString(val) {
@@ -4411,11 +4439,17 @@
                     <i class="fa-solid fa-shield-halved mr-1"></i> ระบบจะสร้างจุดสำรอง (Auto Snapshot) ไว้ให้อัตโนมัติ 30 วัน หากมีปัญหาสามารถกดคืนค่าได้ในแท็บ <b>ประวัติ & คืนค่า</b>
                 </div>`,
                 async () => {
-                    showLoading(true);
+                    showLoading(true, 'กำลังเตรียมนำเข้าข้อมูล...', `ทั้งหมด ${updates.length.toLocaleString()} ห้อง`);
+                    updateLoadingProgress(2, 'กำลังเตรียมนำเข้าข้อมูล...', `ทั้งหมด ${updates.length.toLocaleString()} ห้อง`);
                     try {
-                        const res = await handleBulkImportRoomsFirebase(project, updates, selectedFields, STATE.user, {
-                            fileName: currentCsvImportState.fileName || 'CSV/Excel Import'
-                        });
+                        const res = await handleBulkImportRoomsFirebase(
+                            project,
+                            updates,
+                            selectedFields,
+                            STATE.user,
+                            { fileName: currentCsvImportState.fileName || 'CSV/Excel Import' },
+                            (pct, text, sub) => updateLoadingProgress(pct, text, sub)
+                        );
                         showLoading(false);
                         if (res.success) {
                             showToast('สำเร็จ', `อัปเดตข้อมูล ${res.updatedCount} ห้อง และบันทึกจุดสำรอง (30 วัน) เรียบร้อยแล้ว`, 'success');

@@ -571,7 +571,7 @@ async function handleSaveRoomDataFirebase(project, rowIndex, data, userName) {
  * Bulk Import / Update Rooms for Admin
  * Group updates by building, capture pre-import snapshot (30-day retention), update via transactions, and preserve unmodified fields.
  */
-async function handleBulkImportRoomsFirebase(project, updates, selectedFields, user, meta = {}) {
+async function handleBulkImportRoomsFirebase(project, updates, selectedFields, user, meta = {}, onProgress = null) {
     try {
         const currentUser = auth.currentUser;
         if (!currentUser || !user || user.role !== 'Admin') {
@@ -596,12 +596,23 @@ async function handleBulkImportRoomsFirebase(project, updates, selectedFields, u
         });
 
         const buildings = Object.keys(updatesByBuilding);
+        const totalSteps = buildings.length * 2 + 2;
+        let completedSteps = 0;
+        const reportProgress = (text, subText) => {
+            if (typeof onProgress === 'function') {
+                onProgress(Math.round((completedSteps / totalSteps) * 100), text, subText);
+            }
+        };
+
         let updatedRoomsCount = 0;
         const previousRooms = [];
         const todayStr = new Date().toISOString().split('T')[0];
 
+        reportProgress('กำลังสร้างจุดสำรอง (Auto Snapshot)...', `ตรวจสอบ ${buildings.length} ตึก`);
+
         // 1. Capture pre-import state of all target rooms BEFORE modifying
-        for (const bldg of buildings) {
+        for (let bIdx = 0; bIdx < buildings.length; bIdx++) {
+            const bldg = buildings[bIdx];
             const updateSet = new Set(updatesByBuilding[bldg].map(item => item.roomNo));
             const docId = getBuildingDocId(project, bldg);
             const docSnap = await db.collection('buildingRooms').doc(docId).get();
@@ -613,6 +624,8 @@ async function handleBulkImportRoomsFirebase(project, updates, selectedFields, u
                     }
                 });
             }
+            completedSteps++;
+            reportProgress('กำลังสร้างจุดสำรอง (Auto Snapshot)...', `อ่านข้อมูลเดิมตึก ${bldg} (${bIdx + 1}/${buildings.length})`);
         }
 
         // 2. Save Auto Snapshot before applying updates (30 days retention)
@@ -640,9 +653,12 @@ async function handleBulkImportRoomsFirebase(project, updates, selectedFields, u
             });
             snapshotId = snapRef.id;
         }
+        completedSteps++;
+        reportProgress('กำลังนำเข้าข้อมูลห้อง...', `บันทึกจุดสำรองแล้ว เริ่มอัปเดต ${buildings.length} ตึก`);
 
         // 3. Apply updates per building in transaction
-        for (const bldg of buildings) {
+        for (let bIdx = 0; bIdx < buildings.length; bIdx++) {
+            const bldg = buildings[bIdx];
             const bldgUpdates = updatesByBuilding[bldg];
             const updateMap = new Map(bldgUpdates.map(item => [item.roomNo, item]));
             const docId = getBuildingDocId(project, bldg);
@@ -708,6 +724,8 @@ async function handleBulkImportRoomsFirebase(project, updates, selectedFields, u
                     }, { merge: true });
                 }
             });
+            completedSteps++;
+            reportProgress('กำลังนำเข้าข้อมูลห้อง...', `อัปเดตตึก ${bldg} แล้ว (${bIdx + 1}/${buildings.length}) • ${updatedRoomsCount} ห้อง`);
         }
 
         // 4. Background cleanup of expired (>30 days) or excess (>10) snapshots
@@ -722,6 +740,8 @@ async function handleBulkImportRoomsFirebase(project, updates, selectedFields, u
             `อัปเดตข้อมูล ${updatedRoomsCount} ห้อง (${selectedFieldList.join(', ')})`,
             'Success'
         );
+        completedSteps = totalSteps;
+        reportProgress('นำเข้าข้อมูลเสร็จสมบูรณ์!', `อัปเดต ${updatedRoomsCount} ห้องเรียบร้อย`);
 
         return { success: true, updatedCount: updatedRoomsCount, buildingsCount: buildings.length, snapshotId };
     } catch (error) {

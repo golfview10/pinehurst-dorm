@@ -82,7 +82,55 @@ function formatDateThai(dateStr) {
     return dateStr;
 }
 
-function showLoading(l) { document.getElementById('loadingOverlay').classList[l ? 'remove' : 'add']('hidden'); }
+function showLoading(l, text = 'กำลังประมวลผล...', subText = '') {
+    const overlay = document.getElementById('loadingOverlay');
+    if (!overlay) return;
+    const textEl = document.getElementById('loadingText');
+    const subEl = document.getElementById('loadingSubText');
+    const progWrap = document.getElementById('loadingProgressWrap');
+    const progBar = document.getElementById('loadingProgressBar');
+    const progPct = document.getElementById('loadingProgressPct');
+
+    if (l) {
+        if (textEl) textEl.textContent = text || 'กำลังประมวลผล...';
+        if (subEl) {
+            if (subText) {
+                subEl.textContent = subText;
+                subEl.classList.remove('hidden');
+            } else {
+                subEl.textContent = '';
+                subEl.classList.add('hidden');
+            }
+        }
+        if (progWrap) progWrap.classList.add('hidden');
+        if (progBar) progBar.style.width = '0%';
+        if (progPct) progPct.textContent = '0%';
+        overlay.classList.remove('hidden');
+    } else {
+        overlay.classList.add('hidden');
+        if (progWrap) progWrap.classList.add('hidden');
+    }
+}
+
+function updateLoadingProgress(percent, text = null, subText = null) {
+    const overlay = document.getElementById('loadingOverlay');
+    if (overlay) overlay.classList.remove('hidden');
+    const textEl = document.getElementById('loadingText');
+    const subEl = document.getElementById('loadingSubText');
+    const progWrap = document.getElementById('loadingProgressWrap');
+    const progBar = document.getElementById('loadingProgressBar');
+    const progPct = document.getElementById('loadingProgressPct');
+
+    const safePct = Math.max(0, Math.min(100, Math.round(percent || 0)));
+    if (text !== null && textEl) textEl.textContent = text;
+    if (subText !== null && subEl) {
+        subEl.textContent = subText;
+        subEl.classList.toggle('hidden', !subText);
+    }
+    if (progWrap) progWrap.classList.remove('hidden');
+    if (progBar) progBar.style.width = `${safePct}%`;
+    if (progPct) progPct.textContent = `${safePct}%`;
+}
 function showToast(t, m, y) {
     const el = document.getElementById('toast');
     document.getElementById('toastTitle').innerText = t; document.getElementById('toastMsg').innerText = m;
