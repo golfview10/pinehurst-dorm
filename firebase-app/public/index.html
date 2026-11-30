@@ -4,7 +4,7 @@
 <head>
     <!-- Firebase Migration: removed <base target="_top"> (not needed outside Apps Script) -->
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
     <!-- iOS / iPadOS Home Screen Icon Settings -->
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,42 +18,53 @@
     <!-- PWA: ติดตั้งเป็นแอปบนมือถือ -->
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#059669">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('dms_theme') === 'dark') {
+                    document.documentElement.classList.add('dark');
+                    var mc = document.querySelector('meta[name="theme-color"]');
+                    if (mc) mc.setAttribute('content', '#0f172a');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes">
 
     <title>ผังห้องว่าง</title>
-    <link rel="stylesheet" href="css/tailwind.css?v=57">
+    <link rel="stylesheet" href="css/tailwind.css?v=63">
 
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script defer src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 
     <!-- Firebase SDK (Compat mode for easy migration) -->
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 
-    <link rel="stylesheet" href="css/style.css?v=57">
+    <link rel="stylesheet" href="css/style.css?v=63">
 </head>
 
 <body class="bg-[#F5F5F7] text-[#1D1D1F] font-sans h-screen overflow-hidden flex flex-col">
     <!-- Loading Overlay (Transparent backdrop) -->
     <div id="loadingOverlay"
-        class="fixed inset-0 bg-transparent flex flex-col items-center justify-center z-[100] hidden">
+        class="fixed inset-0 bg-transparent flex flex-col items-center justify-center z-[100] hidden" role="status" aria-live="polite">
         <div class="bg-white/90 backdrop-blur-md p-6 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] flex flex-col items-center border border-white/20">
-            <div class="animate-spin rounded-full h-10 w-10 border-[3px] border-gray-100 border-t-apple-blue mb-4 shadow-sm"></div>
+            <div class="animate-spin rounded-full h-10 w-10 border-[3px] border-gray-100 border-t-emerald-600 mb-4 shadow-sm" aria-hidden="true"></div>
             <p class="text-[#1D1D1F] font-semibold tracking-tight">กำลังประมวลผล...</p>
         </div>
     </div>
 
     <!-- Toast (Z-Index 100) -->
     <div id="toast"
-        class="fixed top-6 right-6 z-[100] hidden transition-all duration-300 transform translate-y-[-20px] opacity-0">
+        class="fixed top-6 right-6 z-[100] hidden transition-all duration-300 transform translate-y-[-20px] opacity-0" role="status" aria-live="polite">
         <div class="bg-white/90 backdrop-blur-md border border-white/20 p-4 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] flex items-center min-w-[320px]" id="toastContent">
-            <div id="toastIcon" class="mr-4 text-xl"></div>
+            <div id="toastIcon" class="mr-4 text-xl" aria-hidden="true"></div>
             <div class="flex-1">
                 <p class="font-semibold text-sm text-[#1D1D1F]" id="toastTitle"></p>
                 <p class="text-xs text-gray-500 mt-1" id="toastMsg"></p>
@@ -65,18 +76,18 @@
     <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-3"></div>
 
     <!-- Alert Modal (e.g. for offline Cache flush) -->
-    <div id="alertModal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity opacity-0">
+    <div id="alertModal" role="dialog" aria-modal="true" aria-labelledby="alertModalTitle" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity opacity-0">
         <div class="bg-white rounded-2xl shadow-2xl w-[90%] max-w-sm p-6 transform scale-95 transition-transform" id="alertModalContent">
             <div class="flex items-center gap-3 mb-4">
                 <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center" id="alertModalIconBg">
-                    <i class="fa-solid fa-triangle-exclamation text-red-500 text-lg" id="alertModalIcon"></i>
+                    <i class="fa-solid fa-triangle-exclamation text-red-500 text-lg" id="alertModalIcon" aria-hidden="true"></i>
                 </div>
                 <h3 class="text-lg font-bold text-gray-900" id="alertModalTitle">แจ้งเตือน</h3>
             </div>
             <p class="text-sm text-gray-600 mb-6" id="alertModalMsg"></p>
             <div class="flex justify-end gap-2">
-                <button id="alertModalBtnCancel" class="hidden px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition">ยกเลิก</button>
-                <button id="alertModalBtnOk" class="px-4 py-2 text-sm font-bold text-white bg-apple-blue hover:bg-blue-600 rounded-xl shadow-sm transition">ตกลง</button>
+                <button id="alertModalBtnCancel" class="hidden px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition min-h-[44px]">ยกเลิก</button>
+                <button id="alertModalBtnOk" class="px-4 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition min-h-[44px]">ตกลง</button>
             </div>
         </div>
     </div>
@@ -87,9 +98,15 @@
         <div id="view-login" class="h-full flex items-center justify-center bg-[#F5F5F7] relative">
             <div class="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1555854877-bab0e564b8d5?ixlib=rb-4.0.3&auto=format&fit=crop&w=2069&q=80')] bg-cover bg-center opacity-[0.03]"></div>
             <div class="bg-white/80 backdrop-blur-2xl p-10 rounded-[24px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] w-96 relative z-10 border border-white/40 fade-in-up">
+                <button type="button" onclick="toggleTheme()"
+                    class="theme-toggle-btn absolute top-4 right-4 text-gray-600 hover:text-emerald-600 transition min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-xl hover:bg-emerald-50 bg-gray-100/70"
+                    title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง" aria-pressed="false">
+                    <i class="fa-solid fa-moon text-base theme-icon-moon" aria-hidden="true"></i>
+                    <i class="fa-solid fa-sun text-base text-amber-400 hidden theme-icon-sun" aria-hidden="true"></i>
+                </button>
                 <div class="text-center mb-8">
-                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-apple-blue to-blue-400 mb-4 shadow-lg shadow-apple-blue/20">
-                        <i class="fa-solid fa-building-user text-2xl text-white"></i>
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-500 mb-4 shadow-lg shadow-emerald-600/20">
+                        <i class="fa-solid fa-building-user text-2xl text-white" aria-hidden="true"></i>
                     </div>
                     <h1 class="text-2xl font-bold tracking-tight text-[#1D1D1F]">ผังห้องว่าง</h1>
                     <p class="text-sm text-gray-500 mt-1">ระบบจัดการหอพัก</p>
@@ -97,42 +114,42 @@
 
                 <form id="loginForm" onsubmit="handleLogin(event)">
                     <div class="mb-4">
-                        <label class="label">Username</label>
-                        <input type="text" id="username" class="input-field" required placeholder="ระบุชื่อผู้ใช้งาน">
+                        <label for="username" class="label">Username</label>
+                        <input type="text" id="username" class="input-field" required placeholder="ระบุชื่อผู้ใช้งาน" autocomplete="username">
                     </div>
                     <div class="mb-6">
-                        <label class="label">Password</label>
-                        <input type="password" id="password" class="input-field" required placeholder="ระบุรหัสผ่าน">
+                        <label for="password" class="label">Password</label>
+                        <input type="password" id="password" class="input-field" required placeholder="ระบุรหัสผ่าน" autocomplete="current-password">
                     </div>
-                    <button type="submit" class="w-full bg-apple-blue text-white font-semibold py-3 px-4 rounded-[14px] hover:bg-blue-600 active:scale-[0.98] transition-all shadow-sm">
+                    <button type="submit" class="w-full bg-emerald-600 text-white font-semibold py-3 px-4 rounded-[14px] hover:bg-emerald-700 active:scale-[0.98] transition-all shadow-sm min-h-[44px]">
                         เข้าสู่ระบบ
                     </button>
                     <div class="mt-6 text-center pt-5 border-t border-gray-100 flex justify-between items-center px-1">
-                        <a href="javascript:void(0)" onclick="switchAuthMode('register')" class="text-sm text-apple-blue hover:text-blue-700 font-medium transition">ลงทะเบียนผู้ใช้ใหม่</a>
-                        <a href="javascript:void(0)" onclick="switchAuthMode('forgot')" class="text-sm text-gray-500 hover:text-gray-800 transition">ลืมรหัสผ่าน?</a>
+                        <a href="javascript:void(0)" onclick="switchAuthMode('register')" class="text-sm text-emerald-600 hover:text-emerald-700 font-medium transition">ลงทะเบียนผู้ใช้ใหม่</a>
+                        <a href="javascript:void(0)" onclick="switchAuthMode('forgot')" class="text-sm text-gray-600 hover:text-gray-800 transition">ลืมรหัสผ่าน?</a>
                     </div>
                 </form>
 
                 <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
                     <div class="mb-4">
-                        <label class="label">Username (ใหม่)</label>
-                        <input type="text" id="reg_username" class="input-field" required>
+                        <label for="reg_username" class="label">Username (ใหม่)</label>
+                        <input type="text" id="reg_username" class="input-field" required autocomplete="username">
                     </div>
                     <div class="mb-4">
-                        <label class="label">Email</label>
-                        <input type="email" id="reg_email" class="input-field" required>
+                        <label for="reg_email" class="label">Email</label>
+                        <input type="email" id="reg_email" class="input-field" required autocomplete="email">
                     </div>
                     <div class="mb-6">
-                        <label class="label">Password</label>
-                        <input type="password" id="reg_password" class="input-field" required>
+                        <label for="reg_password" class="label">Password</label>
+                        <input type="password" id="reg_password" class="input-field" required autocomplete="new-password">
                     </div>
                     <button type="submit"
-                        class="w-full bg-gray-800 text-white font-bold py-2.5 px-4 rounded-lg hover:bg-gray-700 transition">
+                        class="w-full bg-emerald-600 text-white font-bold py-2.5 px-4 rounded-lg hover:bg-emerald-700 transition min-h-[44px]">
                         ยืนยันการลงทะเบียน
                     </button>
                     <div class="mt-5 text-center border-t pt-4">
                         <a href="javascript:void(0)" onclick="switchAuthMode('login')"
-                            class="text-sm text-gray-500 hover:text-gray-800">กลับไปหน้าเข้าสู่ระบบ</a>
+                            class="text-sm text-gray-600 hover:text-gray-800">กลับไปหน้าเข้าสู่ระบบ</a>
                     </div>
                 </form>
 
@@ -142,22 +159,22 @@
                         กรอกอีเมลที่คุณใช้สมัครสมาชิก ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปให้
                     </p>
                     <div class="mb-6">
-                        <label class="label">Email</label>
-                        <input type="email" id="forgot_email" class="input-field" required placeholder="ระบุอีเมล">
+                        <label for="forgot_email" class="label">Email</label>
+                        <input type="email" id="forgot_email" class="input-field" required placeholder="ระบุอีเมล" autocomplete="email">
                     </div>
                     <button type="submit"
-                        class="w-full bg-blue-600 text-white font-bold py-2.5 px-4 rounded-lg hover:bg-blue-700 transition shadow-lg mb-4">
+                        class="w-full bg-emerald-600 text-white font-bold py-2.5 px-4 rounded-lg hover:bg-emerald-700 transition shadow-lg mb-4 min-h-[44px]">
                         ส่งลิงก์รีเซ็ตรหัสผ่าน
                     </button>
                     
                     <div class="bg-gray-50 p-3 rounded-lg text-xs text-gray-600 text-center mb-4 border border-gray-100">
                         หากจำอีเมลไม่ได้ หรือเข้าใช้อีเมลไม่ได้<br>
-                        กรุณาติดต่อผู้พัฒนา: <a href="mailto:nattapoltonthong36@gmail.com" class="text-blue-600 font-bold">nattapoltonthong36@gmail.com</a>
+                        กรุณาติดต่อผู้พัฒนา: <a href="mailto:nattapoltonthong36@gmail.com" class="text-emerald-600 font-bold">nattapoltonthong36@gmail.com</a>
                     </div>
 
                     <div class="text-center border-t pt-4">
                         <a href="javascript:void(0)" onclick="switchAuthMode('login')"
-                            class="text-sm text-gray-500 hover:text-gray-800">กลับไปหน้าเข้าสู่ระบบ</a>
+                            class="text-sm text-gray-600 hover:text-gray-800">กลับไปหน้าเข้าสู่ระบบ</a>
                     </div>
                 </form>
             </div>
@@ -170,45 +187,52 @@
                 <div class="px-3 md:px-5 h-full flex justify-between items-center w-full gap-2">
                     <div onclick="if(window.innerWidth < 1024) showProjectSelector()" class="flex items-center min-w-0 cursor-pointer lg:cursor-default group">
                         <div class="bg-gradient-to-br from-emerald-600 to-teal-500 w-9 h-9 md:w-10 md:h-10 rounded-xl mr-2.5 shadow-sm flex items-center justify-center text-white shrink-0">
-                            <i class="fa-solid fa-city text-sm md:text-base"></i>
+                            <i class="fa-solid fa-city text-sm md:text-base" aria-hidden="true"></i>
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5">
                                 <span class="font-extrabold text-base md:text-lg text-[#1D1D1F] truncate leading-tight tracking-tight"
                                     id="navProjectName">เลือกโครงการ</span>
-                                <i class="fa-solid fa-chevron-down text-[10px] text-emerald-600 lg:hidden shrink-0 bg-emerald-50 px-1.5 py-0.5 rounded-full"></i>
+                                <i class="fa-solid fa-chevron-down text-[11px] text-emerald-600 lg:hidden shrink-0 bg-emerald-50 px-1.5 py-0.5 rounded-full" aria-hidden="true"></i>
                             </div>
                             <div class="flex items-center gap-1.5 md:hidden mt-0.5">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                <span id="userDisplayMobile" class="text-[11px] text-gray-500 font-semibold truncate">ผู้ใช้งาน</span>
-                                <span class="text-[10px] text-emerald-600 font-medium">• แตะเปลี่ยนโครงการ</span>
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
+                                <span id="userDisplayMobile" class="text-[11px] text-gray-600 font-semibold truncate">ผู้ใช้งาน</span>
+                                <span class="text-[11px] text-emerald-600 font-medium">• แตะเปลี่ยนโครงการ</span>
                             </div>
-                            <span class="text-[10px] text-gray-500 hidden md:block uppercase tracking-widest font-medium">Management System</span>
+                            <span class="text-[11px] text-gray-500 hidden md:block uppercase tracking-widest font-medium">Management System</span>
                         </div>
                     </div>
                     <div class="flex items-center space-x-1.5 md:space-x-3 shrink-0">
                         <div class="text-right hidden md:block border-r border-gray-200 pr-4 mr-1">
                             <div id="userDisplay" class="text-sm font-bold text-[#1D1D1F]"></div>
-                            <div class="text-[10px] text-emerald-600 font-semibold uppercase tracking-wide flex justify-end items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Active</div>
+                            <div class="text-[11px] text-emerald-600 font-semibold uppercase tracking-wide flex justify-end items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span> Active</div>
                         </div>
+                        <!-- Dark Mode Toggle -->
+                        <button type="button" id="themeToggleBtn" onclick="toggleTheme()"
+                            class="theme-toggle-btn text-gray-600 hover:text-emerald-600 transition w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-xl hover:bg-emerald-50 bg-gray-100/70 md:bg-transparent"
+                            title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง" aria-pressed="false">
+                            <i class="fa-solid fa-moon text-base theme-icon-moon" aria-hidden="true"></i>
+                            <i class="fa-solid fa-sun text-base text-amber-400 hidden theme-icon-sun" aria-hidden="true"></i>
+                        </button>
                         <!-- Messaging Button -->
                         <div class="relative hidden md:block" id="msgNavWrapper">
-                            <button onclick="renderMessaging()"
-                                class="text-gray-500 hover:text-apple-blue transition w-9 h-9 flex items-center justify-center rounded-xl hover:bg-blue-50 relative"
-                                title="ข้อความภายใน">
-                                <i class="fa-solid fa-comments text-base"></i>
+                            <button type="button" onclick="renderMessaging()"
+                                class="text-gray-600 hover:text-emerald-600 transition w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-xl hover:bg-emerald-50 relative"
+                                title="ข้อความภายใน" aria-label="ข้อความภายใน">
+                                <i class="fa-solid fa-comments text-base" aria-hidden="true"></i>
                                 <span id="msgUnreadBadge"
-                                    class="hidden absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm animate-pulse">0</span>
+                                    class="hidden absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm animate-pulse">0</span>
                             </button>
                         </div>
                         <!-- Notification Bell -->
                         <div class="relative" id="notifBellWrapper">
-                            <button onclick="toggleNotificationPanel()"
-                                class="text-gray-500 hover:text-amber-500 transition w-9 h-9 flex items-center justify-center rounded-xl hover:bg-amber-50 bg-gray-100/70 md:bg-transparent relative"
-                                title="แจ้งเตือน">
-                                <i class="fa-solid fa-bell text-base"></i>
+                            <button type="button" onclick="toggleNotificationPanel()"
+                                class="text-gray-600 hover:text-amber-500 transition w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-xl hover:bg-amber-50 bg-gray-100/70 md:bg-transparent relative"
+                                title="แจ้งเตือน" aria-label="แจ้งเตือน">
+                                <i class="fa-solid fa-bell text-base" aria-hidden="true"></i>
                                 <span id="notifBadge"
-                                    class="hidden absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm animate-pulse">0</span>
+                                    class="hidden absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm animate-pulse">0</span>
                             </button>
                             <!-- Notification Dropdown -->
                             <div id="notifPanel"
@@ -216,27 +240,27 @@
                                 <div
                                     class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex justify-between items-center">
                                     <span class="font-bold text-sm text-gray-700"><i
-                                            class="fa-solid fa-bell mr-2 text-yellow-500"></i>แจ้งเตือน</span>
-                                    <button onclick="clearNotificationLog()"
-                                        class="text-[11px] font-semibold text-gray-400 hover:text-red-500 transition">ล้างทั้งหมด</button>
+                                            class="fa-solid fa-bell mr-2 text-yellow-500" aria-hidden="true"></i>แจ้งเตือน</span>
+                                    <button type="button" onclick="clearNotificationLog()"
+                                        class="text-xs font-semibold text-gray-600 hover:text-red-500 transition">ล้างทั้งหมด</button>
                                 </div>
                                 <div id="notifList" class="overflow-y-auto max-h-72 divide-y divide-gray-100">
-                                    <div class="p-6 text-center text-gray-400 text-sm">
-                                        <i class="fa-regular fa-bell-slash text-3xl mb-2 opacity-30"></i>
+                                    <div class="p-6 text-center text-gray-500 text-sm">
+                                        <i class="fa-regular fa-bell-slash text-3xl mb-2 opacity-40" aria-hidden="true"></i>
                                         <p>ไม่มีการแจ้งเตือน</p>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <button onclick="showProjectSelector()"
-                            class="hidden md:flex lg:hidden text-emerald-600 hover:text-emerald-700 transition w-9 h-9 items-center justify-center rounded-xl hover:bg-emerald-50 bg-emerald-50/70"
-                            title="เปลี่ยนโครงการ">
-                            <i class="fa-solid fa-building text-base"></i>
+                        <button type="button" onclick="showProjectSelector()"
+                            class="hidden md:flex lg:hidden text-emerald-600 hover:text-emerald-700 transition w-11 h-11 md:w-9 md:h-9 items-center justify-center rounded-xl hover:bg-emerald-50 bg-emerald-50/70"
+                            title="เปลี่ยนโครงการ" aria-label="เปลี่ยนโครงการ">
+                            <i class="fa-solid fa-building text-base" aria-hidden="true"></i>
                         </button>
-                        <button onclick="logout()"
-                            class="text-gray-500 hover:text-red-500 transition w-9 h-9 flex items-center justify-center rounded-xl hover:bg-red-50 bg-gray-100/70 md:bg-transparent"
-                            title="ออกจากระบบ">
-                            <i class="fa-solid fa-power-off text-base"></i>
+                        <button type="button" onclick="logout()"
+                            class="text-gray-600 hover:text-red-500 transition w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-xl hover:bg-red-50 bg-gray-100/70 md:bg-transparent"
+                            title="ออกจากระบบ" aria-label="ออกจากระบบ">
+                            <i class="fa-solid fa-power-off text-base" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
@@ -245,10 +269,10 @@
             <div class="flex flex-1 overflow-hidden relative">
                 <!-- Sidebar (Collapsible) -->
                 <aside id="mainSidebar"
-                    class="w-16 bg-gray-900 text-gray-300 hidden lg:flex flex-col flex-shrink-0 transition-all duration-300 overflow-hidden relative z-40 border-r border-gray-800">
+                    class="w-16 bg-gray-900 text-gray-300 hidden lg:flex flex-col flex-shrink-0 transition-all duration-300 overflow-hidden relative z-40 border-r border-gray-800" aria-label="เมนูหลัก">
                     <div class="py-4 px-2 flex-1 overflow-y-auto scrollbar-hide">
                         <div
-                            class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-4 px-2 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap">
+                            class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-4 px-2 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap">
                             Main Menu
                         </div>
                         <ul class="space-y-2">
@@ -256,8 +280,8 @@
                                 <a href="javascript:void(0)" onclick="renderDashboard()"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item active-nav relative border-l-4 border-transparent"
                                     data-view="dashboard"
-                                    title="ภาพรวม">
-                                    <i class="fa-solid fa-chart-pie w-7 text-center text-lg z-10 flex-shrink-0"></i>
+                                    title="ภาพรวม" aria-label="ภาพรวม">
+                                    <i class="fa-solid fa-chart-pie w-7 text-center text-lg z-10 flex-shrink-0" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ภาพรวม</span>
                                 </a>
@@ -266,8 +290,8 @@
                                 <a href="javascript:void(0)" onclick="renderVisualMap()"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item relative border-l-4 border-transparent"
                                     data-view="map"
-                                    title="ผังตึก / โซน">
-                                    <i class="fa-solid fa-building w-7 text-center text-lg z-10 flex-shrink-0"></i>
+                                    title="ผังตึก / โซน" aria-label="ผังตึก / โซน">
+                                    <i class="fa-solid fa-building w-7 text-center text-lg z-10 flex-shrink-0" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ผังตึก
                                         / โซน</span>
@@ -277,8 +301,8 @@
                                 <a href="javascript:void(0)" onclick="renderFurnitureMap()"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item relative border-l-4 border-transparent"
                                     data-view="furniture"
-                                    title="ผังเฟอร์นิเจอร์">
-                                    <i class="fa-solid fa-couch w-7 text-center text-lg z-10 flex-shrink-0 text-amber-500"></i>
+                                    title="ผังเฟอร์นิเจอร์" aria-label="ผังเฟอร์นิเจอร์">
+                                    <i class="fa-solid fa-couch w-7 text-center text-lg z-10 flex-shrink-0 text-amber-500" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ผังเฟอร์นิเจอร์</span>
                                 </a>
@@ -288,9 +312,9 @@
                                     target="_blank"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item text-emerald-400 relative border-l-4 border-transparent"
                                     data-view="golf_booking"
-                                    title="ใบจองกอล์ฟวิว">
+                                    title="ใบจองกอล์ฟวิว" aria-label="ใบจองกอล์ฟวิว">
                                     <i
-                                        class="fa-solid fa-calendar-check w-7 text-center text-lg z-10 flex-shrink-0"></i>
+                                        class="fa-solid fa-calendar-check w-7 text-center text-lg z-10 flex-shrink-0" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ใบจองกอล์ฟวิว</span>
                                 </a>
@@ -299,20 +323,20 @@
                                 <a href="javascript:void(0)" onclick="renderMessaging()"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item relative border-l-4 border-transparent"
                                     data-view="messaging"
-                                    title="ข้อความ">
-                                    <i class="fa-solid fa-comments w-7 text-center text-lg z-10 flex-shrink-0 text-blue-400"></i>
+                                    title="ข้อความ" aria-label="ข้อความ">
+                                    <i class="fa-solid fa-comments w-7 text-center text-lg z-10 flex-shrink-0 text-blue-400" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ข้อความ</span>
                                     <span id="sidebarMsgBadge"
-                                        class="hidden absolute right-2 top-2 bg-red-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center animate-pulse z-20">0</span>
+                                        class="hidden absolute right-2 top-2 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center animate-pulse z-20">0</span>
                                 </a>
                             </li>
                             <li>
                                 <a href="javascript:void(0)" onclick="renderSettings()"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item relative border-l-4 border-transparent"
                                     data-view="settings"
-                                    title="ตั้งค่า">
-                                    <i class="fa-solid fa-cog w-7 text-center text-lg z-10 flex-shrink-0"></i>
+                                    title="ตั้งค่า" aria-label="ตั้งค่า">
+                                    <i class="fa-solid fa-cog w-7 text-center text-lg z-10 flex-shrink-0" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ตั้งค่า</span>
                                 </a>
@@ -321,9 +345,9 @@
                                 <a href="javascript:void(0)" onclick="renderLogs()"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item relative border-l-4 border-transparent"
                                     data-view="logs"
-                                    title="ประวัติการทำงาน (Logs)">
+                                    title="ประวัติการทำงาน (Logs)" aria-label="ประวัติการทำงาน (Logs)">
                                     <i
-                                        class="fa-solid fa-clock-rotate-left w-7 text-center text-lg z-10 flex-shrink-0"></i>
+                                        class="fa-solid fa-clock-rotate-left w-7 text-center text-lg z-10 flex-shrink-0" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ประวัติการทำงาน</span>
                                 </a>
@@ -333,8 +357,8 @@
                                     target="_blank"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item text-orange-400 relative border-l-4 border-transparent"
                                     data-view="store"
-                                    title="ร้านค้า">
-                                    <i class="fa-solid fa-store w-7 text-center text-lg z-10 flex-shrink-0"></i>
+                                    title="ร้านค้า" aria-label="ร้านค้า">
+                                    <i class="fa-solid fa-store w-7 text-center text-lg z-10 flex-shrink-0" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ร้านค้า</span>
                                 </a>
@@ -342,10 +366,10 @@
                         </ul>
                     </div>
                     <div class="p-3 border-t border-gray-800">
-                        <button onclick="showProjectSelector()"
+                        <button type="button" onclick="showProjectSelector()"
                             class="w-full bg-gray-800 hover:bg-gray-700 text-emerald-400 border border-gray-700 py-3 px-2 rounded-lg flex items-center transition relative overflow-hidden"
-                            title="เปลี่ยนโครงการ">
-                            <i class="fa-solid fa-exchange-alt w-7 text-center text-lg z-10 flex-shrink-0"></i>
+                            title="เปลี่ยนโครงการ" aria-label="เปลี่ยนโครงการ">
+                            <i class="fa-solid fa-exchange-alt w-7 text-center text-lg z-10 flex-shrink-0" aria-hidden="true"></i>
                             <span
                                 class="absolute left-11 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap text-sm font-medium z-0">เปลี่ยนโครงการ</span>
                         </button>
@@ -359,28 +383,28 @@
             </div>
 
             <!-- Mobile & Tablet Bottom Nav -->
-            <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 left-0 right-0 z-30 flex justify-around items-center px-1">
+            <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 left-0 right-0 z-30 flex justify-around items-center px-1" aria-label="เมนูนำทางมือถือ">
                 <a href="javascript:void(0)" onclick="renderDashboard()"
-                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile active-mobile group transition"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile active-mobile group transition"
                     data-view="dashboard">
                     <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-chart-pie text-lg"></i>
+                        <i class="fa-solid fa-chart-pie text-lg" aria-hidden="true"></i>
                     </div>
                     <span class="text-[11px] leading-tight font-medium">ภาพรวม</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderVisualMap()"
-                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition"
                     data-view="map">
                     <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-building text-lg"></i>
+                        <i class="fa-solid fa-building text-lg" aria-hidden="true"></i>
                     </div>
                     <span class="text-[11px] leading-tight font-medium">ผังตึก</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderFurnitureMap()"
-                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition"
                     data-view="furniture">
                     <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-couch text-lg text-amber-500"></i>
+                        <i class="fa-solid fa-couch text-lg text-amber-500" aria-hidden="true"></i>
                     </div>
                     <span class="text-[11px] leading-tight font-medium">เฟอร์ฯ</span>
                 </a>
@@ -390,25 +414,25 @@
                     class="hidden md:flex flex-col items-center justify-center flex-1 h-full py-1 text-emerald-600 nav-item-mobile transition"
                     data-view="golf_booking">
                     <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-calendar-check text-lg"></i>
+                        <i class="fa-solid fa-calendar-check text-lg" aria-hidden="true"></i>
                     </div>
                     <span class="text-[11px] leading-tight font-medium">ใบจอง</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderMessaging()" id="nav_messaging_mobile"
-                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition relative"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition relative"
                     data-view="messaging">
                     <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors relative">
-                        <i class="fa-solid fa-comments text-lg text-blue-500"></i>
+                        <i class="fa-solid fa-comments text-lg text-blue-500" aria-hidden="true"></i>
                         <span id="mobileMsgBadge"
-                            class="hidden absolute -top-0.5 right-1 bg-red-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center animate-pulse">0</span>
+                            class="hidden absolute -top-0.5 right-1 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center animate-pulse">0</span>
                     </div>
                     <span class="text-[11px] leading-tight font-medium">ข้อความ</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderLogs()" id="nav_admin_logs_mobile"
-                    class="hidden md:flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition"
+                    class="hidden md:flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition"
                     data-view="logs">
                     <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+                        <i class="fa-solid fa-clock-rotate-left text-lg" aria-hidden="true"></i>
                     </div>
                     <span class="text-[11px] leading-tight font-medium">ประวัติ</span>
                 </a>
@@ -417,16 +441,16 @@
                     class="hidden md:flex flex-col items-center justify-center flex-1 h-full py-1 text-orange-500 nav-item-mobile transition"
                     data-view="store">
                     <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-store text-lg"></i>
+                        <i class="fa-solid fa-store text-lg" aria-hidden="true"></i>
                     </div>
                     <span class="text-[11px] leading-tight font-medium">ร้านค้า</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderSettings()"
-                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-500 nav-item-mobile group transition"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition"
                     data-view="settings">
                     <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-bars text-lg md:hidden"></i>
-                        <i class="fa-solid fa-cog text-lg hidden md:inline"></i>
+                        <i class="fa-solid fa-bars text-lg md:hidden" aria-hidden="true"></i>
+                        <i class="fa-solid fa-cog text-lg hidden md:inline" aria-hidden="true"></i>
                     </div>
                     <span class="text-[11px] leading-tight font-medium md:hidden">เมนู</span>
                     <span class="text-[11px] leading-tight font-medium hidden md:inline">ตั้งค่า</span>
@@ -436,7 +460,7 @@
     </div>
 
     <!-- Room Modal -->
-    <div id="roomModal"
+    <div id="roomModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"
         class="fixed inset-0 bg-gray-900/60 z-40 hidden flex items-center justify-center p-4 backdrop-blur-sm transition-opacity">
         <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col fade-in-up relative">
             <!-- Header -->
@@ -445,9 +469,9 @@
                     <h3 class="text-lg font-bold text-gray-800" id="modalTitle">จัดการข้อมูลห้อง</h3>
                     <p class="text-xs text-gray-500">แก้ไขสถานะและวันที่เข้าอยู่</p>
                 </div>
-                <button onclick="closeModal()"
-                    class="text-gray-400 hover:text-red-500 transition bg-white rounded-full w-8 h-8 flex items-center justify-center shadow-sm"><i
-                        class="fa-solid fa-times"></i></button>
+                <button type="button" onclick="closeModal()" aria-label="ปิดหน้าต่างจัดการข้อมูลห้อง"
+                    class="modal-close-btn text-gray-500 hover:text-red-500 transition bg-white rounded-full w-11 h-11 md:w-9 md:h-9 flex items-center justify-center shadow-sm"><i
+                        class="fa-solid fa-times" aria-hidden="true"></i></button>
             </div>
 
             <!-- Body -->
@@ -474,13 +498,13 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="col-span-1">
-                            <label class="label">เลขห้อง</label>
+                            <label for="inp_roomNo" class="label">เลขห้อง</label>
                             <input type="text" id="inp_roomNo"
                                 class="input-field font-bold text-lg text-center bg-gray-100 text-gray-600" disabled>
                         </div>
 
                         <div class="col-span-1">
-                            <label class="label">ประเภทห้อง</label>
+                            <label for="inp_roomType" class="label">ประเภทห้อง</label>
                             <!-- Room Type is Fixed now -->
                             <select id="inp_roomType" class="input-field bg-gray-50">
                                 <!-- Dynamic Options -->
@@ -488,7 +512,7 @@
                         </div>
 
                         <div class="col-span-1">
-                            <label class="label">สถานะ <span class="text-red-500">*</span></label>
+                            <label for="inp_status" class="label">สถานะ <span class="text-red-500">*</span></label>
                             <select id="inp_status" class="input-field font-medium" onchange="if(typeof toggleBookingDuration === 'function') toggleBookingDuration(); if(typeof toggleRoomPriceField === 'function') toggleRoomPriceField();">
                                 <option value="ห้องว่าง">ห้องว่าง</option>
                                 <option value="ห้องจอง">ห้องจอง</option>
@@ -500,18 +524,18 @@
                         </div>
 
                         <div class="col-span-1">
-                            <label class="label">วันที่เข้าอยู่ / วันที่ตัดหนี</label>
+                            <label for="inp_moveInDate" class="label">วันที่เข้าอยู่ / วันที่ตัดหนี</label>
                             <input type="date" id="inp_moveInDate" class="input-field"
                                 onchange="if(this.value && document.getElementById('inp_status').value === 'ห้องว่าง') { document.getElementById('inp_status').value = 'ห้องจอง'; if(typeof toggleBookingDuration === 'function') toggleBookingDuration(); if(typeof toggleRoomPriceField === 'function') toggleRoomPriceField(); }">
-                            <p class="text-xs text-gray-400 mt-1">*กรณีสถานะ "ห้องจอง" หรือ "ไม่ว่าง"</p>
+                            <p class="text-xs text-gray-500 mt-1">*กรณีสถานะ "ห้องจอง" หรือ "ไม่ว่าง"</p>
                         </div>
 
                         <!-- Room Price & Tenant Type (Only visible when status is 'ไม่ว่าง') -->
                         <div class="col-span-1 sm:col-span-2 hidden space-y-3" id="roomPriceContainer">
                             <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3.5">
-                                <label class="label mb-1.5 flex items-center justify-between">
+                                <label for="inp_roomPrice" class="label mb-1.5 flex items-center justify-between">
                                     <span class="text-emerald-950 font-bold flex items-center text-sm">
-                                        <i class="fa-solid fa-baht-sign text-emerald-600 mr-2 text-base"></i>ราคาห้อง (บาท) <span class="text-red-500 ml-1">*</span>
+                                        <i class="fa-solid fa-baht-sign text-emerald-600 mr-2 text-base" aria-hidden="true"></i>ราคาห้อง (บาท) <span class="text-red-500 ml-1">*</span>
                                     </span>
                                     <span class="text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">คิดค่าห้องเฉพาะสถานะไม่ว่าง</span>
                                 </label>
@@ -525,7 +549,7 @@
                             <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-3.5">
                                 <label class="label mb-1.5 flex items-center justify-between" for="inp_tenantType">
                                     <span class="text-indigo-950 font-bold flex items-center text-sm">
-                                        <i class="fa-solid fa-user-graduate text-indigo-600 mr-2 text-base"></i>ประเภทผู้พัก
+                                        <i class="fa-solid fa-user-graduate text-indigo-600 mr-2 text-base" aria-hidden="true"></i>ประเภทผู้พัก
                                     </span>
                                     <span class="text-[11px] font-medium text-indigo-700 bg-indigo-100/80 px-2 py-0.5 rounded-full">นักศึกษา / บุคคลทั่วไป</span>
                                 </label>
@@ -538,7 +562,7 @@
                         </div>
 
                         <div class="col-span-1 sm:col-span-2 hidden" id="bookingDurationContainer">
-                            <label class="label">ระยะการจอง (วัน)</label>
+                            <label for="inp_bookingDuration" class="label">ระยะการจอง (วัน)</label>
                             <select id="inp_bookingDuration" class="input-field">
                                 <option value="30">30 วัน</option>
                                 <option value="45">45 วัน</option>
@@ -546,19 +570,19 @@
                                 <option value="180">180 วัน</option>
                             </select>
                             <div class="mt-2 flex items-center space-x-2">
-                                <input type="checkbox" id="inp_noBookingExpiry" onchange="if(typeof toggleBookingDuration === 'function') toggleBookingDuration();" class="w-4 h-4 text-blue-600 rounded focus:ring-apple-blue border-gray-300">
+                                <input type="checkbox" id="inp_noBookingExpiry" onchange="if(typeof toggleBookingDuration === 'function') toggleBookingDuration();" class="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 border-gray-300">
                                 <label for="inp_noBookingExpiry" class="text-sm font-medium text-gray-700 cursor-pointer">ไม่กำหนดวันครบกำหนดจอง</label>
                             </div>
                         </div>
 
                         <div class="col-span-1 sm:col-span-2">
-                            <label class="label">หมายเหตุ</label>
+                            <label for="inp_remark" class="label">หมายเหตุ</label>
                             <textarea id="inp_remark" rows="4" class="input-field min-h-[110px] resize-y leading-relaxed" placeholder="ระบุหมายเหตุรายละเอียด (ถ้ามี)..."></textarea>
                         </div>
 
                         <div class="col-span-1 sm:col-span-2 flex items-center space-x-2">
                             <input type="checkbox" id="inp_isSampleRoom" onchange="toggleSampleRoomStatus(this.checked)"
-                                class="w-4 h-4 text-blue-600 rounded focus:ring-apple-blue border-gray-300">
+                                class="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 border-gray-300">
                             <label for="inp_isSampleRoom"
                                 class="text-sm font-medium text-gray-700 cursor-pointer">ตั้งเป็นห้องตัวอย่าง (Sample
                                 Room)</label>
@@ -567,18 +591,18 @@
                         <!-- Furniture Section -->
                         <div class="col-span-1 sm:col-span-2 mt-2 pt-4 border-t border-gray-100">
                             <div class="flex items-center justify-between mb-3">
-                                <label class="label mb-0 flex items-center">
-                                    <i class="fa-solid fa-couch text-amber-500 mr-2"></i>เฟอร์นิเจอร์ในห้อง
-                                </label>
+                                <span class="label mb-0 flex items-center">
+                                    <i class="fa-solid fa-couch text-amber-500 mr-2" aria-hidden="true"></i>เฟอร์นิเจอร์ในห้อง
+                                </span>
                                 <div class="flex space-x-2">
-                                    <button type="button" onclick="openRoomFurnitureHistoryModal(document.getElementById('inp_roomNo').value)" class="text-xs bg-indigo-50 text-indigo-600 px-2 py-1 rounded hover:bg-indigo-100 transition">
-                                        <i class="fa-solid fa-clock-rotate-left mr-1"></i>ดูประวัติ
+                                    <button type="button" onclick="openRoomFurnitureHistoryModal(document.getElementById('inp_roomNo').value)" class="text-xs bg-indigo-50 text-indigo-600 px-2.5 py-1.5 rounded hover:bg-indigo-100 transition">
+                                        <i class="fa-solid fa-clock-rotate-left mr-1" aria-hidden="true"></i>ดูประวัติ
                                     </button>
-                                    <button type="button" onclick="openReturnFurnitureModal(document.getElementById('inp_roomNo').value)" class="text-xs bg-red-50 text-red-600 px-2 py-1 rounded hover:bg-red-100 transition">
-                                        <i class="fa-solid fa-arrow-up-from-bracket mr-1"></i>คืน
+                                    <button type="button" onclick="openReturnFurnitureModal(document.getElementById('inp_roomNo').value)" class="text-xs bg-red-50 text-red-600 px-2.5 py-1.5 rounded hover:bg-red-100 transition">
+                                        <i class="fa-solid fa-arrow-up-from-bracket mr-1" aria-hidden="true"></i>คืน
                                     </button>
-                                    <button type="button" onclick="openAddFurnitureModal(document.getElementById('inp_roomNo').value)" class="text-xs bg-emerald-50 text-emerald-600 px-2 py-1 rounded hover:bg-emerald-100 transition">
-                                        <i class="fa-solid fa-plus mr-1"></i>เพิ่ม
+                                    <button type="button" onclick="openAddFurnitureModal(document.getElementById('inp_roomNo').value)" class="text-xs bg-emerald-50 text-emerald-600 px-2.5 py-1.5 rounded hover:bg-emerald-100 transition">
+                                        <i class="fa-solid fa-plus mr-1" aria-hidden="true"></i>เพิ่ม
                                     </button>
                                 </div>
                             </div>
@@ -592,15 +616,15 @@
                 <!-- Footer -->
                 <div class="px-6 py-4 border-t bg-gray-50 rounded-b-xl flex justify-between items-center shrink-0 z-50">
                     <button type="button" id="btn_delete_room_modal" onclick="deleteCurrentRoomFromModal()"
-                        class="hidden px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-sm font-semibold transition flex items-center shadow-2xs">
-                        <i class="fa-solid fa-trash-can mr-1.5 text-xs"></i> ลบห้องนี้
+                        class="hidden px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-sm font-semibold transition flex items-center shadow-2xs min-h-[44px]">
+                        <i class="fa-solid fa-trash-can mr-1.5 text-xs" aria-hidden="true"></i> ลบห้องนี้
                     </button>
                     <div class="flex items-center space-x-3 ml-auto">
                         <button type="button" onclick="closeModal()"
-                            class="px-5 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition shadow-sm">ยกเลิก</button>
+                            class="px-5 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition shadow-sm min-h-[44px]">ยกเลิก</button>
                         <button type="button" onclick="saveRoomData()"
-                            class="px-5 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium shadow-lg shadow-emerald-200 transition flex items-center cursor-pointer">
-                            <i class="fa-solid fa-save mr-2"></i> บันทึก
+                            class="px-5 py-2.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium shadow-lg shadow-emerald-200 transition flex items-center cursor-pointer min-h-[44px]">
+                            <i class="fa-solid fa-save mr-2" aria-hidden="true"></i> บันทึก
                         </button>
                     </div>
                 </div>
@@ -609,16 +633,16 @@
     </div>
 
     <!-- Report Modal -->
-    <div id="reportModal"
+    <div id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle"
         class="fixed inset-0 bg-gray-900/60 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
         <div
             class="bg-white rounded-xl shadow-2xl w-full max-w-3xl overflow-hidden fade-in-up max-h-[90vh] flex flex-col">
             <div
-                class="bg-gray-800 p-4 flex justify-between items-center text-white border-b-4 border-apple-blue flex-shrink-0">
-                <h3 class="font-bold text-lg flex items-center"><i
-                        class="fa-solid fa-print mr-2 text-emerald-400"></i>สร้างรายงาน</h3>
-                <button onclick="closeReportModal()" class="hover:text-gray-300 transition"><i
-                        class="fa-solid fa-times"></i></button>
+                class="bg-gray-800 p-4 flex justify-between items-center text-white border-b-4 border-emerald-500 flex-shrink-0">
+                <h3 id="reportModalTitle" class="font-bold text-lg flex items-center"><i
+                        class="fa-solid fa-print mr-2 text-emerald-400" aria-hidden="true"></i>สร้างรายงาน</h3>
+                <button type="button" onclick="closeReportModal()" aria-label="ปิดหน้าต่างสร้างรายงาน" class="modal-close-btn w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-full hover:bg-gray-700 text-gray-200 hover:text-white transition"><i
+                        class="fa-solid fa-times" aria-hidden="true"></i></button>
             </div>
             <div class="p-6 overflow-y-auto flex-1">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -627,16 +651,16 @@
                         <!-- Status Filter -->
                         <div>
                             <div class="flex justify-between items-center mb-2">
-                                <label class="text-sm font-bold text-gray-700"><i
-                                        class="fa-solid fa-tag mr-1 text-apple-blue"></i>สถานะห้อง</label>
+                                <span class="text-sm font-bold text-gray-700"><i
+                                        class="fa-solid fa-tag mr-1 text-emerald-600" aria-hidden="true"></i>สถานะห้อง</span>
                                 <button type="button" onclick="toggleAllCheckboxes('rpt_status')"
-                                    class="text-xs text-blue-600 hover:underline">เลือก/ยกเลิกทั้งหมด</button>
+                                    class="text-xs text-emerald-600 hover:underline font-medium">เลือก/ยกเลิกทั้งหมด</button>
                             </div>
                             <div class="grid grid-cols-2 gap-2">
                                 <label
-                                    class="flex items-center space-x-2 border p-2 rounded-lg hover:bg-blue-50 cursor-pointer transition text-sm">
+                                    class="flex items-center space-x-2 border p-2 rounded-lg hover:bg-emerald-50 cursor-pointer transition text-sm">
                                     <input type="checkbox" name="rpt_status" value="ห้องว่าง" checked
-                                        class="rounded text-blue-600 focus:ring-apple-blue">
+                                        class="rounded text-emerald-600 focus:ring-emerald-500">
                                     <span>ห้องว่าง</span>
                                 </label>
                                 <label
@@ -675,10 +699,10 @@
                         <!-- Type Filter -->
                         <div>
                             <div class="flex justify-between items-center mb-2">
-                                <label class="text-sm font-bold text-gray-700"><i
-                                        class="fa-solid fa-door-open mr-1 text-indigo-500"></i>ประเภทห้อง</label>
+                                <span class="text-sm font-bold text-gray-700"><i
+                                        class="fa-solid fa-door-open mr-1 text-indigo-500" aria-hidden="true"></i>ประเภทห้อง</span>
                                 <button type="button" onclick="toggleAllCheckboxes('rpt_type')"
-                                    class="text-xs text-blue-600 hover:underline">เลือก/ยกเลิกทั้งหมด</button>
+                                    class="text-xs text-emerald-600 hover:underline font-medium">เลือก/ยกเลิกทั้งหมด</button>
                             </div>
                             <div id="rpt_type_container" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
                                 <!-- Dynamic Checkboxes -->
@@ -690,31 +714,31 @@
                     <div class="space-y-5">
                         <!-- Building Filter -->
                         <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2"><i
-                                    class="fa-solid fa-building mr-1 text-blue-500"></i>เลือกตึก (Building)</label>
+                            <label for="rpt_building" class="block text-sm font-bold text-gray-700 mb-2"><i
+                                    class="fa-solid fa-building mr-1 text-emerald-600" aria-hidden="true"></i>เลือกตึก (Building)</label>
                             <select id="rpt_building" onchange="onReportBuildingChange()"
-                                class="w-full border rounded-lg p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-apple-blue text-sm">
+                                class="w-full border rounded-lg p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                                 <option value="All">ทุกตึก</option>
                             </select>
                         </div>
 
                         <!-- Floor Filter -->
                         <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2"><i
-                                    class="fa-solid fa-layer-group mr-1 text-amber-500"></i>เลือกชั้น (Floor)</label>
+                            <label for="rpt_floor" class="block text-sm font-bold text-gray-700 mb-2"><i
+                                    class="fa-solid fa-layer-group mr-1 text-amber-500" aria-hidden="true"></i>เลือกชั้น (Floor)</label>
                             <select id="rpt_floor"
-                                class="w-full border rounded-lg p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-apple-blue text-sm">
+                                class="w-full border rounded-lg p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                                 <option value="All">ทุกชั้น</option>
                             </select>
                         </div>
 
                         <!-- Date Filter -->
                         <div class="border-t pt-4 space-y-3">
-                            <label class="block text-sm font-bold text-gray-700"><i
-                                    class="fa-solid fa-calendar-days mr-1 text-rose-500"></i>กรองตามวันที่</label>
-                            <p class="text-xs text-gray-400 -mt-2">เข้าอยู่ / ตัดหนี / จอง / คืนประกัน</p>
+                            <label for="rpt_date_mode" class="block text-sm font-bold text-gray-700"><i
+                                    class="fa-solid fa-calendar-days mr-1 text-rose-500" aria-hidden="true"></i>กรองตามวันที่</label>
+                            <p class="text-xs text-gray-500 -mt-2">เข้าอยู่ / ตัดหนี / จอง / คืนประกัน</p>
                             <select id="rpt_date_mode" onchange="toggleReportDateInputs()"
-                                class="w-full border rounded-lg p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-apple-blue text-sm">
+                                class="w-full border rounded-lg p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                                 <option value="all">แสดงทั้งหมด (ไม่กรองวันที่)</option>
                                 <option value="range">เลือกช่วงวันที่ (Date Range)</option>
                                 <option value="month">เลือกเป็นรายเดือน (Monthly)</option>
@@ -723,22 +747,22 @@
                             <!-- Date Range Fields -->
                             <div id="rpt_date_range_fields" class="hidden grid grid-cols-2 gap-3">
                                 <div>
-                                    <label class="block text-xs text-gray-500 mb-1">ตั้งแต่วันที่</label>
+                                    <label for="rpt_start_date" class="block text-xs text-gray-600 mb-1">ตั้งแต่วันที่</label>
                                     <input type="date" id="rpt_start_date"
-                                        class="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-apple-blue">
+                                        class="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500">
                                 </div>
                                 <div>
-                                    <label class="block text-xs text-gray-500 mb-1">ถึงวันที่</label>
+                                    <label for="rpt_end_date" class="block text-xs text-gray-600 mb-1">ถึงวันที่</label>
                                     <input type="date" id="rpt_end_date"
-                                        class="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-apple-blue">
+                                        class="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500">
                                 </div>
                             </div>
 
                             <!-- Monthly Dropdown -->
                             <div id="rpt_date_month_field" class="hidden">
-                                <label class="block text-xs text-gray-500 mb-1 font-medium">เลือกเดือน</label>
+                                <label for="rpt_month_select" class="block text-xs text-gray-600 mb-1 font-medium">เลือกเดือน</label>
                                 <select id="rpt_month_select"
-                                    class="w-full border rounded-lg p-2.5 bg-white focus:ring-2 focus:ring-apple-blue text-sm">
+                                    class="w-full border rounded-lg p-2.5 bg-white focus:ring-2 focus:ring-emerald-500 text-sm">
                                     <!-- Dynamic Months -->
                                 </select>
                             </div>
@@ -748,13 +772,13 @@
 
                 <!-- Export Buttons (full width bottom) -->
                 <div class="pt-5 mt-5 border-t grid grid-cols-2 gap-4">
-                    <button onclick="confirmExport('excel')"
-                        class="flex items-center justify-center px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition shadow-md hover:shadow-lg">
-                        <i class="fa-solid fa-file-excel mr-2"></i> ส่งออก Excel
+                    <button type="button" onclick="confirmExport('excel')"
+                        class="flex items-center justify-center px-4 py-2.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition shadow-md hover:shadow-lg min-h-[44px]">
+                        <i class="fa-solid fa-file-excel mr-2" aria-hidden="true"></i> ส่งออก Excel
                     </button>
-                    <button onclick="confirmExport('pdf')"
-                        class="flex items-center justify-center px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition shadow-md hover:shadow-lg">
-                        <i class="fa-solid fa-file-pdf mr-2"></i> ส่งออก PDF
+                    <button type="button" onclick="confirmExport('pdf')"
+                        class="flex items-center justify-center px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition shadow-md hover:shadow-lg min-h-[44px]">
+                        <i class="fa-solid fa-file-pdf mr-2" aria-hidden="true"></i> ส่งออก PDF
                     </button>
                 </div>
             </div>
@@ -766,18 +790,18 @@
     <datalist id="list_addr"></datalist>
 
     <!-- Firebase Data Layer (must load before inline scripts) -->
-    <script src="js/firebase-config.js?v=62"></script>
-    <script src="js/db.js?v=62"></script>
+    <script src="js/firebase-config.js?v=63"></script>
+    <script src="js/db.js?v=63"></script>
 
     <!-- Modular Views -->
-    <script src="js/utils.js?v=62"></script>
-    <script src="js/app.js?v=62"></script>
-    <script src="js/views/dashboard.js?v=62"></script>
-    <script src="js/views/map.js?v=62"></script>
-    <script src="js/views/furniture.js?v=62"></script>
-    <script src="js/views/rooms.js?v=62"></script>
-    <script src="js/views/settings.js?v=62"></script>
-    <script src="js/views/messaging.js?v=62"></script>
+    <script src="js/utils.js?v=63"></script>
+    <script src="js/app.js?v=63"></script>
+    <script src="js/views/dashboard.js?v=63"></script>
+    <script src="js/views/map.js?v=63"></script>
+    <script src="js/views/furniture.js?v=63"></script>
+    <script src="js/views/rooms.js?v=63"></script>
+    <script src="js/views/settings.js?v=63"></script>
+    <script src="js/views/messaging.js?v=63"></script>
 
     <!-- Floating Bottom-Right Chat Notification Container -->
     <div id="bottomRightChatNotifContainer" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-3 max-w-sm w-full pointer-events-none sm:max-w-md"></div>

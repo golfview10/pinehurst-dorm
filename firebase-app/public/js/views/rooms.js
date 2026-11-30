@@ -255,7 +255,7 @@
                                     <span class="bg-gray-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">ชั้น ${f}</span>
                                     <span class="text-xs text-gray-500 font-semibold">${rawFloorRooms.length} ห้อง</span>
                                 </div>
-                                <span class="text-[11px] font-bold text-gray-400"><i class="fa-solid fa-arrows-left-right mr-1"></i>เลื่อนซ้าย-ขวาเพื่อดูผัง</span>
+                                <span class="text-[11px] font-bold text-gray-500"><i class="fa-solid fa-arrows-left-right mr-1"></i>เลื่อนซ้าย-ขวาเพื่อดูผัง</span>
                             </div>
                             ${topEmoji ? `<div class="text-center text-xs font-bold text-gray-600 bg-gray-50 py-1 rounded-lg mb-1.5 border border-gray-100">${escapeHtml(topEmoji)}</div>` : ''}
                             <div class="overflow-x-auto pb-1">
@@ -278,7 +278,7 @@
                                     <span class="bg-gray-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">ชั้น ${f}</span>
                                     <span class="text-xs text-gray-500 font-medium">แสดง ${filteredFloorRooms.length} ห้อง</span>
                                 </div>
-                                <span class="text-xs font-bold ${vacantOnFloor > 0 ? 'text-emerald-600 bg-emerald-50 border border-emerald-200' : 'text-gray-400 bg-gray-50'} px-2 py-0.5 rounded-full">ว่าง ${vacantOnFloor} ห้อง</span>
+                                <span class="text-xs font-bold ${vacantOnFloor > 0 ? 'text-emerald-600 bg-emerald-50 border border-emerald-200' : 'text-gray-500 bg-gray-50'} px-2 py-0.5 rounded-full">ว่าง ${vacantOnFloor} ห้อง</span>
                             </div>
                             <div class="grid grid-cols-4 gap-2">
                                 ${filteredFloorRooms.map(r => generateMobileRoomCardHtml(r)).join('')}
@@ -290,7 +290,7 @@
 
             if (!mobileRenderedAny) {
                 html += `
-                    <div class="bg-white rounded-2xl p-8 text-center text-gray-400 border border-gray-100">
+                    <div class="bg-white rounded-2xl p-8 text-center text-gray-500 border border-gray-100">
                         <i class="fa-regular fa-folder-open text-3xl mb-2 opacity-40"></i>
                         <p class="text-sm font-medium">ไม่พบห้องพักตามตัวกรองที่เลือก</p>
                     </div>
@@ -695,7 +695,7 @@
                 
                 // Furniture
                 const furList = document.getElementById('roomModalFurnitureList');
-                if (furList) furList.innerHTML = '<p class="text-xs text-gray-400 text-center py-2">โปรดบันทึกห้องก่อนเพื่อจัดการเฟอร์นิเจอร์</p>';
+                if (furList) furList.innerHTML = '<p class="text-xs text-gray-500 text-center py-2">โปรดบันทึกห้องก่อนเพื่อจัดการเฟอร์นิเจอร์</p>';
 
                 if (typeSelect.options.length > 0) typeSelect.selectedIndex = 0;
                 document.getElementById('inp_roomNo').disabled = false;
@@ -879,7 +879,7 @@
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">เลขห้อง (Room No)</label>
                                 <input type="text" id="add_roomNo" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-purple-500 focus:border-purple-500" placeholder="เช่น A101, B205">
-                                <p class="text-xs text-gray-400 mt-1">ระบบจะแยกตึกและชั้นจากเลขห้องโดยอัตโนมัติ</p>
+                                <p class="text-xs text-gray-500 mt-1">ระบบจะแยกตึกและชั้นจากเลขห้องโดยอัตโนมัติ</p>
                             </div>
 
                             <div class="grid grid-cols-2 gap-4">
@@ -967,7 +967,7 @@
                                 </div>
                                 ${isEdit ? 'แก้ไขประเภทห้องพัก' : 'เพิ่มประเภทห้องใหม่'}
                             </h3>
-                            <button onclick="closeRoomTypeModal()" class="text-gray-400 hover:text-gray-600 hover:bg-gray-100 w-8 h-8 rounded-full flex items-center justify-center transition-colors">
+                            <button onclick="closeRoomTypeModal()" class="text-gray-500 hover:text-gray-600 hover:bg-gray-100 w-8 h-8 rounded-full flex items-center justify-center transition-colors">
                                 <i class="fa-solid fa-xmark text-lg"></i>
                             </button>
                         </div>
@@ -991,7 +991,7 @@
                                     <div>
                                         <label class="block text-sm font-bold text-gray-700 mb-1.5">ราคาเริ่มต้น <span class="text-red-500">*</span></label>
                                         <div class="relative">
-                                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-semibold">฿</span>
+                                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-semibold">฿</span>
                                             <input type="number" id="rtPrice" value="${price}" class="w-full pl-8 pr-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all font-bold text-gray-800" placeholder="0">
                                         </div>
                                     </div>
@@ -1128,7 +1128,7 @@
             const roomFur = buildingFurniture[roomNo] || {};
 
             if (Object.keys(roomFur).length === 0) {
-                container.innerHTML = '<p class="text-xs text-gray-400 text-center py-2">ไม่มีเฟอร์นิเจอร์ในห้องนี้</p>';
+                container.innerHTML = '<p class="text-xs text-gray-500 text-center py-2">ไม่มีเฟอร์นิเจอร์ในห้องนี้</p>';
                 return;
             }
 
@@ -1185,7 +1185,7 @@
                 
                 let contentHtml = '';
                 if (history.length === 0) {
-                    contentHtml = `<div class="text-center py-10 text-gray-400"><i class="fa-solid fa-clock-rotate-left text-3xl mb-2 text-gray-300"></i><br>ไม่มีประวัติการเพิ่ม/คืนเฟอร์นิเจอร์</div>`;
+                    contentHtml = `<div class="text-center py-10 text-gray-500"><i class="fa-solid fa-clock-rotate-left text-3xl mb-2 text-gray-300"></i><br>ไม่มีประวัติการเพิ่ม/คืนเฟอร์นิเจอร์</div>`;
                 } else {
                     contentHtml = `<div class="space-y-3 p-4">`;
                     history.forEach(item => {
@@ -1206,7 +1206,7 @@
                                         <span class="text-[10px] text-gray-500 whitespace-nowrap ml-2">${dateStr}</span>
                                     </div>
                                     <div class="text-xs text-gray-600 flex items-center justify-between mb-1.5">
-                                        <span><i class="fa-regular fa-user mr-1 text-gray-400"></i> ${escapeHtml(item.userName || '-')}</span>
+                                        <span><i class="fa-regular fa-user mr-1 text-gray-500"></i> ${escapeHtml(item.userName || '-')}</span>
                                         <button type="button" onclick="openEditFurnitureRemarkModal('${item.id}', '${escapeHtml(item.furnitureName)}', 'ห้อง ${escapeHtml(roomNo)}', '${escapeHtml(item.userName || '')}', '${escapeHtml(item.remark || '')}', 'room', '${roomNo}')" class="text-[11px] text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded transition font-medium cursor-pointer">
                                             <i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไขหมายเหตุ
                                         </button>
@@ -1215,13 +1215,13 @@
                                         <div class="text-xs text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-100 break-words font-medium">
                                             ${escapeHtml(item.remark)}
                                         </div>
-                                    ` : '<div class="text-xs text-gray-400 italic">ไม่มีหมายเหตุ</div>'}
+                                    ` : '<div class="text-xs text-gray-500 italic">ไม่มีหมายเหตุ</div>'}
                                     ${remarkHistoryCount > 0 ? `
                                         <div class="mt-1.5 flex items-center gap-1.5">
                                             <button type="button" onclick="openRemarkHistoryDetailsModal('${item.id}')" class="inline-flex items-center text-[10px] text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded transition font-medium cursor-pointer">
                                                 <i class="fa-solid fa-clock-rotate-left mr-1"></i>ประวัติการแก้ไข (${remarkHistoryCount} ครั้ง)
                                             </button>
-                                            ${item.lastEditedBy ? `<span class="text-[10px] text-gray-400">ล่าสุดโดย ${escapeHtml(item.lastEditedBy)}</span>` : ''}
+                                            ${item.lastEditedBy ? `<span class="text-[10px] text-gray-500">ล่าสุดโดย ${escapeHtml(item.lastEditedBy)}</span>` : ''}
                                         </div>
                                     ` : ''}
                                 </div>
@@ -1238,7 +1238,7 @@
                                 <div>
                                     <h3 class="font-bold text-lg text-indigo-800"><i class="fa-solid fa-clock-rotate-left mr-2 text-indigo-600"></i>ประวัติเฟอร์นิเจอร์ ห้อง ${roomNo}</h3>
                                 </div>
-                                <button onclick="document.getElementById('roomFurnitureHistoryModal').remove()" class="text-gray-400 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
+                                <button onclick="document.getElementById('roomFurnitureHistoryModal').remove()" class="text-gray-500 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
                             </div>
                             <div class="p-0 overflow-y-auto flex-1 bg-gray-50/50">
                                 ${contentHtml}

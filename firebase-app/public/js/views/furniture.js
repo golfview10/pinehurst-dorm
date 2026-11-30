@@ -64,7 +64,7 @@
                                 <h2 class="font-extrabold text-base md:text-xl text-gray-900 flex items-center truncate">
                                     <i class="fa-solid fa-couch mr-2 text-amber-500"></i>
                                     <span>ผังเฟอร์นิเจอร์</span>
-                                    <span class="hidden sm:inline text-xs font-normal text-gray-400 ml-1.5">(ไม่รวมห้องรายวัน)</span>
+                                    <span class="hidden sm:inline text-xs font-normal text-gray-500 ml-1.5">(ไม่รวมห้องรายวัน)</span>
                                 </h2>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
@@ -221,7 +221,7 @@
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl xl:max-w-7xl max-h-[92vh] overflow-hidden flex flex-col" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50 shrink-0">
                             <h3 class="font-bold text-lg text-emerald-800"><i class="fa-solid fa-file-excel mr-2 text-emerald-500"></i>รายงานยอดคืนเครื่องใช้ไฟฟ้าที่มีในสต๊อก</h3>
-                            <button onclick="document.getElementById('returnedInStockReportModal').remove()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('returnedInStockReportModal').remove()" class="text-gray-500 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         
                         <div class="p-4 border-b border-gray-100 bg-gray-50 shrink-0">
@@ -259,7 +259,7 @@
                         </div>
 
                         <div class="p-0 flex-1 overflow-y-auto bg-white" id="ret_stock_report_container">
-                            <div class="flex flex-col items-center justify-center h-full text-gray-400 py-10">
+                            <div class="flex flex-col items-center justify-center h-full text-gray-500 py-10">
                                 <i class="fa-solid fa-calendar-days text-4xl mb-3"></i>
                                 <p>เลือกช่วงวันที่และเงื่อนไข จากนั้นกดค้นหา</p>
                             </div>
@@ -343,7 +343,7 @@
             window.retStockReportData = filteredLogs;
 
             if (filteredLogs.length === 0) {
-                container.innerHTML = `<div class="flex flex-col items-center justify-center h-full text-gray-400 py-10">
+                container.innerHTML = `<div class="flex flex-col items-center justify-center h-full text-gray-500 py-10">
                     <i class="fa-solid fa-folder-open text-4xl mb-3"></i>
                     <p>ไม่พบข้อมูลในช่วงวันที่เลือก</p>
                 </div>`;
@@ -370,14 +370,14 @@
                                 <div class="flex-1">
                                     ${hasRemark 
                                         ? `<div class="text-xs text-gray-800 break-words leading-relaxed">${escapeHtml(l.remark)}</div>`
-                                        : `<div class="text-xs text-gray-400 italic">ไม่มีหมายเหตุ</div>`
+                                        : `<div class="text-xs text-gray-500 italic">ไม่มีหมายเหตุ</div>`
                                     }
                                     ${remarkHistoryCount > 0 ? `
                                         <div class="mt-1 flex items-center gap-1.5">
-                                            <button type="button" onclick="openRemarkHistoryDetailsModal('${l.id}')" class="inline-flex items-center text-[10px] text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded transition font-medium cursor-pointer" title="คลิกดูประวัติการแก้ไข">
-                                                <i class="fa-solid fa-clock-rotate-left mr-1 text-[9px]"></i>แก้แล้ว (${remarkHistoryCount})
+                                            <button type="button" onclick="openRemarkHistoryDetailsModal('${l.id}')" class="inline-flex items-center text-[11px] text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded transition font-medium cursor-pointer" title="คลิกดูประวัติการแก้ไข">
+                                                <i class="fa-solid fa-clock-rotate-left mr-1 text-[11px]"></i>แก้แล้ว (${remarkHistoryCount})
                                             </button>
-                                            ${l.lastEditedBy ? `<span class="text-[10px] text-gray-400">โดย ${escapeHtml(l.lastEditedBy)}</span>` : ''}
+                                            ${l.lastEditedBy ? `<span class="text-[11px] text-gray-500">โดย ${escapeHtml(l.lastEditedBy)}</span>` : ''}
                                         </div>
                                     ` : ''}
                                 </div>
@@ -576,14 +576,14 @@
                     <tr class="border-b border-gray-100 hover:bg-emerald-50/20 transition text-xs">
                         <td class="p-3 text-center whitespace-nowrap text-gray-600">
                             <div class="font-medium text-gray-800">${datePart}</div>
-                            <div class="text-[11px] text-gray-400 font-mono">${timePart} น.</div>
+                            <div class="text-[11px] text-gray-500 font-mono">${timePart} น.</div>
                         </td>
                         <td class="p-3 text-center whitespace-nowrap">
                             ${locationHtml}
                         </td>
                         <td class="p-3 text-center whitespace-nowrap">
                             <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                <i class="fa-solid fa-arrow-right-from-bracket mr-1 text-[10px]"></i>ถอดคืนสต๊อก
+                                <i class="fa-solid fa-arrow-right-from-bracket mr-1 text-[11px]"></i>ถอดคืนสต๊อก
                             </span>
                         </td>
                         <td class="p-3 text-center whitespace-nowrap">
@@ -593,7 +593,7 @@
                         </td>
                         <td class="p-3 whitespace-nowrap">
                             <div class="font-medium text-gray-800 flex items-center">
-                                <i class="fa-regular fa-circle-user text-gray-400 mr-1.5 text-sm"></i>
+                                <i class="fa-regular fa-circle-user text-gray-500 mr-1.5 text-sm"></i>
                                 <span>${escapeHtml(l.userName || '-')}</span>
                             </div>
                         </td>
@@ -602,14 +602,14 @@
                                 <div class="flex-1 min-w-[200px]">
                                     ${hasRemark 
                                         ? `<div class="text-xs text-gray-800 break-words leading-relaxed font-normal">${escapeHtml(l.remark)}</div>`
-                                        : `<div class="text-xs text-gray-400 italic">ไม่มีหมายเหตุ</div>`
+                                        : `<div class="text-xs text-gray-500 italic">ไม่มีหมายเหตุ</div>`
                                     }
                                     ${remarkHistoryCount > 0 ? `
                                         <div class="mt-1 flex items-center gap-1.5">
-                                            <button type="button" onclick="openRemarkHistoryDetailsModal('${l.id}')" class="inline-flex items-center text-[10px] text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded transition font-medium cursor-pointer" title="คลิกดูประวัติการแก้ไข">
-                                                <i class="fa-solid fa-clock-rotate-left mr-1 text-[9px]"></i>ประวัติแก้ (${remarkHistoryCount})
+                                            <button type="button" onclick="openRemarkHistoryDetailsModal('${l.id}')" class="inline-flex items-center text-[11px] text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded transition font-medium cursor-pointer" title="คลิกดูประวัติการแก้ไข">
+                                                <i class="fa-solid fa-clock-rotate-left mr-1 text-[11px]"></i>ประวัติแก้ (${remarkHistoryCount})
                                             </button>
-                                            ${l.lastEditedBy ? `<span class="text-[10px] text-gray-400">ล่าสุดโดย ${escapeHtml(l.lastEditedBy)}</span>` : ''}
+                                            ${l.lastEditedBy ? `<span class="text-[11px] text-gray-500">ล่าสุดโดย ${escapeHtml(l.lastEditedBy)}</span>` : ''}
                                         </div>
                                     ` : ''}
                                 </div>
@@ -636,7 +636,7 @@
                                     แสดง ${logs.length} รายการ | รวมค้างสต๊อก ${totalStockCount} ชิ้น
                                 </p>
                             </div>
-                            <button onclick="document.getElementById('stockItemHistoryModal').remove()" class="text-gray-400 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('stockItemHistoryModal').remove()" class="text-gray-500 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         <div class="p-4 flex-1 overflow-y-auto">
                             <div class="border border-gray-200 rounded-xl overflow-hidden shadow-2xs">
@@ -689,7 +689,7 @@
                                 </h3>
                                 <p class="text-xs text-blue-600/80 mt-0.5">รายการ: <b>${escapeHtml(itemName)}</b> ${location ? `(${escapeHtml(location)})` : ''}</p>
                             </div>
-                            <button onclick="document.getElementById('editFurnitureRemarkModal').remove()" class="text-gray-400 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('editFurnitureRemarkModal').remove()" class="text-gray-500 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         
                         <div class="p-6 space-y-4 overflow-y-auto max-h-[75vh]">
@@ -702,7 +702,7 @@
                                 <div>
                                     <span class="text-gray-500 block mb-0.5">หมายเหตุเดิม:</span>
                                     <div class="p-2 bg-white rounded border border-gray-200 text-gray-700 italic break-words">
-                                        ${safeCurrentRemark ? escapeHtml(safeCurrentRemark) : '<span class="text-gray-400">ไม่มีหมายเหตุเดิม</span>'}
+                                        ${safeCurrentRemark ? escapeHtml(safeCurrentRemark) : '<span class="text-gray-500">ไม่มีหมายเหตุเดิม</span>'}
                                     </div>
                                 </div>
                             </div>
@@ -825,10 +825,10 @@
                             <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 shadow-2xs space-y-2">
                                 <div class="flex items-center justify-between border-b border-gray-200 pb-1.5">
                                     <span class="text-xs font-bold text-indigo-700">การแก้ไขครั้งที่ ${revisionNum}</span>
-                                    <span class="text-[10px] text-gray-500 font-mono">${dateStr}</span>
+                                    <span class="text-[11px] text-gray-500 font-mono">${dateStr}</span>
                                 </div>
                                 <div class="text-xs text-gray-600 flex items-center">
-                                    <i class="fa-regular fa-user mr-1 text-gray-400"></i>ผู้แก้ไข: <b class="ml-1 text-gray-800">${escapeHtml(h.editedBy || '-')}</b>
+                                    <i class="fa-regular fa-user mr-1 text-gray-500"></i>ผู้แก้ไข: <b class="ml-1 text-gray-800">${escapeHtml(h.editedBy || '-')}</b>
                                 </div>
                                 ${h.editReason ? `
                                     <div class="text-xs text-amber-800 bg-amber-50 p-1.5 rounded border border-amber-200">
@@ -837,12 +837,12 @@
                                 ` : ''}
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs pt-1">
                                     <div class="p-2 bg-red-50 border border-red-100 rounded-lg">
-                                        <div class="text-[10px] font-bold text-red-600 mb-0.5">ข้อความก่อนแก้:</div>
-                                        <div class="text-gray-700 break-words">${h.previousRemark ? escapeHtml(h.previousRemark) : '<span class="text-gray-400 italic">ว่างเปล่า</span>'}</div>
+                                        <div class="text-[11px] font-bold text-red-600 mb-0.5">ข้อความก่อนแก้:</div>
+                                        <div class="text-gray-700 break-words">${h.previousRemark ? escapeHtml(h.previousRemark) : '<span class="text-gray-500 italic">ว่างเปล่า</span>'}</div>
                                     </div>
                                     <div class="p-2 bg-emerald-50 border border-emerald-100 rounded-lg">
-                                        <div class="text-[10px] font-bold text-emerald-600 mb-0.5">ข้อความหลังแก้:</div>
-                                        <div class="text-gray-700 break-words">${h.newRemark ? escapeHtml(h.newRemark) : '<span class="text-gray-400 italic">ว่างเปล่า</span>'}</div>
+                                        <div class="text-[11px] font-bold text-emerald-600 mb-0.5">ข้อความหลังแก้:</div>
+                                        <div class="text-gray-700 break-words">${h.newRemark ? escapeHtml(h.newRemark) : '<span class="text-gray-500 italic">ว่างเปล่า</span>'}</div>
                                     </div>
                                 </div>
                             </div>
@@ -860,7 +860,7 @@
                                     </h3>
                                     <p class="text-xs text-indigo-700/80 mt-0.5">${escapeHtml(log.furnitureName || '')} ${log.roomNo ? `(ห้อง ${escapeHtml(log.roomNo)})` : ''}</p>
                                 </div>
-                                <button onclick="document.getElementById('remarkHistoryDetailsModal').remove()" class="text-gray-400 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
+                                <button onclick="document.getElementById('remarkHistoryDetailsModal').remove()" class="text-gray-500 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
                             </div>
                             <div class="p-6 overflow-y-auto flex-1">
                                 <div class="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
@@ -868,7 +868,7 @@
                                         <i class="fa-solid fa-check-circle mr-1 text-emerald-600"></i>หมายเหตุปัจจุบัน:
                                     </div>
                                     <div class="text-sm text-gray-800 font-medium break-words">
-                                        ${log.remark ? escapeHtml(log.remark) : '<span class="text-gray-400 italic">ไม่มีหมายเหตุ</span>'}
+                                        ${log.remark ? escapeHtml(log.remark) : '<span class="text-gray-500 italic">ไม่มีหมายเหตุ</span>'}
                                     </div>
                                 </div>
                                 <div class="text-xs font-bold text-gray-700 mb-3 flex items-center">
@@ -929,7 +929,7 @@
             // Build cells
             let cellsHtml = '';
             if (furnitureNames.length === 0) {
-                cellsHtml = `<div class="text-center text-gray-400 text-xs py-3">ยังไม่มีเฟอร์</div>`;
+                cellsHtml = `<div class="text-center text-gray-500 text-xs py-3">ยังไม่มีเฟอร์</div>`;
             } else {
                 // Grid layout for furniture counts
                 const cols = Math.min(furnitureNames.length, 3);
@@ -945,8 +945,8 @@
                     cellsHtml += `
                         <div onclick="event.stopPropagation(); renderFurnitureRoomDetail('${bldg}', '${name}')" class="text-center p-2 rounded-xl ${bgColor} hover:brightness-95 active:scale-95 cursor-pointer transition flex flex-col justify-between">
                             <div class="text-base font-black leading-none">${count}</div>
-                            <div class="text-[10px] leading-tight break-words font-bold mt-1" title="${name}">
-                                <i class="fa-solid ${icon} mr-0.5 text-[9px]"></i><span>${name}</span>
+                            <div class="text-[11px] leading-tight break-words font-bold mt-1" title="${name}">
+                                <i class="fa-solid ${icon} mr-0.5 text-[11px]"></i><span>${name}</span>
                             </div>
                         </div>
                     `;
@@ -1086,7 +1086,7 @@
                 return `
                 <label class="inline-flex items-center space-x-1.5 py-1 px-2.5 rounded-full border ${isSelected ? 'bg-amber-500 border-amber-500 text-white font-bold shadow-2xs' : 'bg-gray-50 border-gray-200 text-gray-600'} cursor-pointer transition text-xs shrink-0">
                     <input type="checkbox" value="${f}" class="hidden fur-item-filter" ${isSelected ? 'checked' : ''} onchange="applyFurnitureDetailFilter()">
-                    <i class="fa-solid ${icon} ${isSelected ? 'text-white' : 'text-gray-400'}"></i>
+                    <i class="fa-solid ${icon} ${isSelected ? 'text-white' : 'text-gray-500'}"></i>
                     <span>${f}</span>
                 </label>
                 `;
@@ -1138,10 +1138,10 @@
                                     ...selectedBldgs.map(b => `<span class="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-full border border-blue-200 shrink-0">ตึก ${b}</span>`),
                                     ...selectedItems.map(i => `<span class="bg-amber-50 text-amber-700 font-bold px-2 py-0.5 rounded-full border border-amber-200 shrink-0">${i}</span>`),
                                     ...selectedStatuses.map(s => `<span class="bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200 shrink-0">${s}</span>`)
-                                ].join('') || '<span class="text-gray-400 font-medium">แสดงทั้งหมด</span>'}
+                                ].join('') || '<span class="text-gray-500 font-medium">แสดงทั้งหมด</span>'}
                             </div>
                             <button onclick="toggleFurnitureDetailFilters()" class="text-xs text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-xl font-bold flex items-center shrink-0 transition">
-                                <i class="fa-solid ${isCollapsed ? 'fa-chevron-down' : 'fa-chevron-up'} mr-1 text-[10px]"></i> 
+                                <i class="fa-solid ${isCollapsed ? 'fa-chevron-down' : 'fa-chevron-up'} mr-1 text-[11px]"></i> 
                                 ${isCollapsed ? 'ตั้งค่าตัวกรอง' : 'ซ่อนตัวกรอง'}
                             </button>
                         </div>
@@ -1174,12 +1174,12 @@
 
                         <!-- Horizontal Totals Strip -->
                         <div class="mobile-pill-scroll items-center gap-1.5 pt-1.5 border-t border-gray-100">
-                            <span class="text-[11px] font-bold text-gray-400 shrink-0 mr-1">รวมยอด:</span>
+                            <span class="text-[11px] font-bold text-gray-500 shrink-0 mr-1">รวมยอด:</span>
                             ${itemsToShowTotals.map(item => {
                                 const icon = itemMap[item] ? itemMap[item].icon : 'fa-couch';
-                                return `<span class="text-xs font-bold text-gray-700 flex items-center bg-amber-50/80 px-2.5 py-0.5 rounded-full border border-amber-200/60 shrink-0"><i class="fa-solid ${icon} text-amber-500 mr-1 text-[10px]"></i>${item} <span class="ml-1.5 text-amber-700 font-black">${totals[item]}</span></span>`;
+                                return `<span class="text-xs font-bold text-gray-700 flex items-center bg-amber-50/80 px-2.5 py-0.5 rounded-full border border-amber-200/60 shrink-0"><i class="fa-solid ${icon} text-amber-500 mr-1 text-[11px]"></i>${item} <span class="ml-1.5 text-amber-700 font-black">${totals[item]}</span></span>`;
                             }).join('')}
-                            ${itemsToShowTotals.length === 0 ? `<span class="text-xs text-gray-400">ไม่มียอดเฟอร์นิเจอร์</span>` : ''}
+                            ${itemsToShowTotals.length === 0 ? `<span class="text-xs text-gray-500">ไม่มียอดเฟอร์นิเจอร์</span>` : ''}
                         </div>
                     </div>
 
@@ -1187,9 +1187,9 @@
             `;
 
             if (allFurNames.length === 0) {
-                html += `<div class="text-center text-gray-400 py-10"><i class="fa-solid fa-couch text-4xl mb-3"></i><p>ยังไม่มีรายการเฟอร์นิเจอร์</p></div>`;
+                html += `<div class="text-center text-gray-500 py-10"><i class="fa-solid fa-couch text-4xl mb-3"></i><p>ยังไม่มีรายการเฟอร์นิเจอร์</p></div>`;
             } else if (rooms.length === 0) {
-                html += `<div class="text-center text-gray-400 py-10"><i class="fa-regular fa-folder-open text-4xl mb-3"></i><p>ไม่พบห้องตามเงื่อนไข</p></div>`;
+                html += `<div class="text-center text-gray-500 py-10"><i class="fa-regular fa-folder-open text-4xl mb-3"></i><p>ไม่พบห้องตามเงื่อนไข</p></div>`;
             } else {
                 html += `<div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5 md:gap-4">`;
 
@@ -1204,7 +1204,7 @@
                                 <div class="font-black text-base md:text-lg text-gray-900 group-hover:text-amber-600 transition flex items-center gap-1">
                                     <span>${r.roomNo}</span>
                                 </div>
-                                <div class="text-[11px] text-gray-400 font-semibold">ตึก ${info.building} • ชั้น ${info.floor}</div>
+                                <div class="text-[11px] text-gray-500 font-semibold">ตึก ${info.building} • ชั้น ${info.floor}</div>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
                                 <button onclick="openAddFurnitureModal('${r.roomNo}')" class="text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 rounded-lg w-7 h-7 flex justify-center items-center transition active:scale-95" title="เพิ่มเฟอร์">
@@ -1227,16 +1227,16 @@
                             const icon = itemMap[name] ? itemMap[name].icon : 'fa-couch';
                             const isFiltered = selectedItems.length > 0 && selectedItems.includes(name);
                             const highlightClass = isFiltered ? 'bg-amber-100 text-amber-800 border-amber-300 font-bold' : 'bg-gray-50 border-gray-200 text-gray-700 font-medium';
-                            const iconClass = isFiltered ? 'text-amber-600' : 'text-gray-400';
+                            const iconClass = isFiltered ? 'text-amber-600' : 'text-gray-500';
                             
-                            html += `<div class="${highlightClass} border px-2 py-0.5 rounded-lg text-[10px] flex items-center transition">
-                                        <i class="fa-solid ${icon} mr-1 text-[9px] ${iconClass}"></i><span>${name}</span><span class="ml-1 font-extrabold text-amber-700">x${qty}</span>
+                            html += `<div class="${highlightClass} border px-2 py-0.5 rounded-lg text-[11px] flex items-center transition">
+                                        <i class="fa-solid ${icon} mr-1 text-[11px] ${iconClass}"></i><span>${name}</span><span class="ml-1 font-extrabold text-amber-700">x${qty}</span>
                                     </div>`;
                         }
                     });
 
                     if (!hasAnyFurniture) {
-                        html += `<div class="text-[11px] text-gray-400 italic w-full text-center py-1">ไม่มีเฟอร์นิเจอร์</div>`;
+                        html += `<div class="text-[11px] text-gray-500 italic w-full text-center py-1">ไม่มีเฟอร์นิเจอร์</div>`;
                     }
 
                     html += `
@@ -1282,11 +1282,11 @@
                         <i class="fa-solid ${icon} text-gray-500"></i>
                         <span class="flex-1 font-medium text-gray-700">${name}</span>
                         <div class="flex items-center space-x-1">
-                            <span class="text-xs text-gray-400">จำนวน:</span>
+                            <span class="text-xs text-gray-500">จำนวน:</span>
                             <input type="number" min="1" max="${qty}" value="1" 
                                    class="w-14 text-center border border-gray-300 rounded px-1 py-0.5 text-sm" 
                                    id="fur_ret_qty_${name.replace(/\s/g, '_')}">
-                            <span class="text-xs text-gray-400">/ ${qty}</span>
+                            <span class="text-xs text-gray-500">/ ${qty}</span>
                         </div>
                     </label>
                 `;
@@ -1297,7 +1297,7 @@
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-hidden" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-red-50">
                             <h3 class="font-bold text-lg text-red-700"><i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>คืนเฟอร์ — ห้อง ${roomNo}</h3>
-                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-500 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         <div class="p-6 space-y-3 overflow-y-auto max-h-[50vh]">
                             ${optionsHtml}
@@ -1399,11 +1399,11 @@
                         <i class="fa-solid ${icon} text-gray-500"></i>
                         <span class="flex-1 font-medium text-gray-700">${name}</span>
                         <div class="flex items-center space-x-1">
-                            <span class="text-xs text-gray-400">จำนวน:</span>
+                            <span class="text-xs text-gray-500">จำนวน:</span>
                             <input type="number" min="1" max="${stockQty}" value="1" 
                                    class="w-14 text-center border border-gray-300 rounded px-1 py-0.5 text-sm" 
                                    id="fur_add_qty_${name.replace(/\s/g, '_')}">
-                            <span class="text-xs text-gray-400">/ ${stockQty}</span>
+                            <span class="text-xs text-gray-500">/ ${stockQty}</span>
                         </div>
                     </label>
                 `;
@@ -1414,7 +1414,7 @@
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-hidden" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50">
                             <h3 class="font-bold text-lg text-emerald-700"><i class="fa-solid fa-plus mr-2"></i>เพิ่มเฟอร์ — ห้อง ${roomNo}</h3>
-                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-500 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         <div class="p-6 space-y-3 overflow-y-auto max-h-[50vh]">
                             <p class="text-xs text-gray-500 mb-2"><i class="fa-solid fa-info-circle mr-1"></i>เฟอร์จะถูกเบิกจากสต๊อกตึก ${info.building}</p>
@@ -1515,11 +1515,11 @@
                         <i class="fa-solid ${icon} text-gray-500"></i>
                         <span class="flex-1 font-medium text-gray-700">${name}</span>
                         <div class="flex items-center space-x-1">
-                            <span class="text-xs text-gray-400">จำนวน:</span>
+                            <span class="text-xs text-gray-500">จำนวน:</span>
                             <input type="number" min="1" max="${stockQty}" value="${stockQty}" 
                                    class="w-14 text-center border border-gray-300 rounded px-1 py-0.5 text-sm" 
                                    id="fur_xfer_qty_${name.replace(/\s/g, '_')}">
-                            <span class="text-xs text-gray-400">/ ${stockQty}</span>
+                            <span class="text-xs text-gray-500">/ ${stockQty}</span>
                         </div>
                     </label>
                 `;
@@ -1530,7 +1530,7 @@
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-hidden" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-indigo-50">
                             <h3 class="font-bold text-lg text-indigo-700"><i class="fa-solid fa-truck mr-2"></i>เบิกไปส่วนกลาง — ตึก ${building}</h3>
-                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-500 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         <div class="p-6 space-y-3 overflow-y-auto max-h-[50vh]">
                             ${optionsHtml}
@@ -1634,11 +1634,11 @@
                         <i class="fa-solid ${icon} text-gray-500"></i>
                         <span class="flex-1 font-medium text-gray-700">${name}</span>
                         <div class="flex items-center space-x-1">
-                            <span class="text-xs text-gray-400">จำนวน:</span>
+                            <span class="text-xs text-gray-500">จำนวน:</span>
                             <input type="number" min="1" max="${stockQty}" value="${stockQty}" 
                                    class="w-14 text-center border border-gray-300 rounded px-1 py-0.5 text-sm" 
                                    id="fur_xfer_from_qty_${name.replace(/\s/g, '_')}">
-                            <span class="text-xs text-gray-400">/ ${stockQty}</span>
+                            <span class="text-xs text-gray-500">/ ${stockQty}</span>
                         </div>
                     </label>
                 `;
@@ -1649,7 +1649,7 @@
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-hidden flex flex-col" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-indigo-50 shrink-0">
                             <h3 class="font-bold text-lg text-indigo-700"><i class="fa-solid fa-truck mr-2"></i>เบิกกลับไปตึก</h3>
-                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-500 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         <div class="p-6 space-y-4 overflow-y-auto flex-1">
                             <div>
@@ -1797,7 +1797,7 @@
 
             const centralNames = Object.keys(centralStock);
             if (centralNames.length === 0) {
-                html += `<p class="text-gray-400 text-sm text-center py-4">ว่างเปล่า</p>`;
+                html += `<p class="text-gray-500 text-sm text-center py-4">ว่างเปล่า</p>`;
             } else {
                 html += `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">`;
                 centralNames.forEach(name => {
@@ -1911,7 +1911,7 @@
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-amber-50 shrink-0">
                             <h3 class="font-bold text-lg text-amber-700"><i class="fa-solid fa-file-excel mr-2"></i>รายงานเฟอร์นิเจอร์</h3>
-                            <button onclick="document.getElementById('furnitureReportModal').remove()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('furnitureReportModal').remove()" class="text-gray-500 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         <div class="p-6 space-y-6 overflow-y-auto flex-1">
                             <div>
@@ -2070,7 +2070,7 @@
                                     <div class="report-row bg-white p-3 rounded-xl border border-gray-200 shadow-sm" data-has-fur="${r._hasAny}">
                                         <div class="flex justify-between items-center mb-2 border-b border-gray-50 pb-2">
                                             <div class="font-bold text-gray-800 text-lg">${r.roomNo} <span class="text-xs font-normal text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded ml-1">${r.building}</span></div>
-                                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">${r.status}</span>
+                                            <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">${r.status}</span>
                                         </div>
                                         <div class="grid grid-cols-2 gap-2 text-xs">
                                             ${selectedFur.map(n => {
@@ -2178,7 +2178,7 @@
                         <span class="flex-1 font-medium text-gray-700">${name}</span>
                         <div class="flex items-center space-x-1">
                             <input type="number" id="add_central_qty_${safeName}" min="1" max="999" value="1" disabled
-                                class="w-16 px-2 py-1 text-center border border-gray-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none disabled:bg-gray-100 disabled:text-gray-400">
+                                class="w-16 px-2 py-1 text-center border border-gray-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none disabled:bg-gray-100 disabled:text-gray-500">
                             <span class="text-xs text-gray-500">ชิ้น</span>
                         </div>
                     </label>
@@ -2193,7 +2193,7 @@
                                 <h3 class="font-bold text-lg text-emerald-800"><i class="fa-solid fa-plus mr-2 text-emerald-600"></i>เพิ่มเข้าสต๊อกส่วนกลาง</h3>
                                 <p class="text-xs text-emerald-600/80">เฉพาะ Admin</p>
                             </div>
-                            <button onclick="document.getElementById('addCentralStockModal').remove()" class="text-gray-400 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('addCentralStockModal').remove()" class="text-gray-500 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
 
                         <div class="p-6 overflow-y-auto flex-1 space-y-4">
@@ -2316,11 +2316,11 @@
                         <i class="fa-solid ${icon} text-gray-500"></i>
                         <span class="flex-1 font-medium text-gray-700">${name}</span>
                         <div class="flex items-center space-x-1">
-                            <span class="text-xs text-gray-400">จำนวน:</span>
+                            <span class="text-xs text-gray-500">จำนวน:</span>
                             <input type="number" min="1" max="${stockQty}" value="${stockQty}" 
                                    class="w-14 text-center border border-gray-300 rounded px-1 py-0.5 text-sm" 
                                    id="fur_dispose_qty_${name.replace(/\s/g, '_')}">
-                            <span class="text-xs text-gray-400">/ ${stockQty}</span>
+                            <span class="text-xs text-gray-500">/ ${stockQty}</span>
                         </div>
                     </label>
                 `;
@@ -2331,7 +2331,7 @@
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-hidden flex flex-col" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-red-50 shrink-0">
                             <h3 class="font-bold text-lg text-red-700"><i class="fa-solid fa-trash-can mr-2"></i>ตัดสต๊อกส่วนกลาง</h3>
-                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+                            <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-500 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         <div class="p-6 space-y-4 overflow-y-auto flex-1">
                             <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">

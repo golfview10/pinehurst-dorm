@@ -483,7 +483,7 @@ window.SafeStorage = {
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center gap-2">
                                 <h3 class="text-base md:text-xl font-extrabold text-gray-800 truncate">${p}</h3>
-                                ${isCurrent ? '<span class="bg-emerald-100 text-emerald-700 text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0">กำลังเปิด</span>' : ''}
+                                ${isCurrent ? '<span class="bg-emerald-100 text-emerald-700 text-[11px] px-2 py-0.5 rounded-full font-bold shrink-0">กำลังเปิด</span>' : ''}
                             </div>
                             <p class="text-gray-500 text-xs md:text-sm mt-0.5 md:mt-1">จัดการข้อมูลห้องพักและเฟอร์นิเจอร์</p>
                         </div>
@@ -688,7 +688,7 @@ window.SafeStorage = {
 
             if (log.length === 0) {
                 container.innerHTML = `
-                    <div class="p-6 text-center text-gray-400 text-sm">
+                    <div class="p-6 text-center text-gray-500 text-sm">
                         <i class="fa-regular fa-bell-slash text-3xl mb-2 opacity-30"></i>
                         <p>ไม่มีการแจ้งเตือน</p>
                     </div>`;
@@ -707,7 +707,7 @@ window.SafeStorage = {
                             <div class="flex-1 min-w-0">
                                 <p class="text-sm font-bold text-gray-800">${n.roomNo} <span class="text-orange-500 font-normal text-xs">หลุดจอง</span></p>
                                 <p class="text-[11px] text-gray-500 mt-0.5 truncate">${n.message}</p>
-                                <p class="text-[10px] text-gray-400 mt-1"><i class="fa-regular fa-clock mr-1"></i>${timeStr}</p>
+                                <p class="text-[11px] text-gray-500 mt-1"><i class="fa-regular fa-clock mr-1"></i>${timeStr}</p>
                             </div>
                             ${!n.read ? '<div class="w-2 h-2 bg-orange-500 rounded-full flex-shrink-0 mt-2"></div>' : ''}
                         </div>
@@ -910,7 +910,7 @@ window.SafeStorage = {
                                     <span class="${u.role === 'Admin' ? 'bg-purple-50 text-purple-600 border-purple-200' : 'bg-blue-50 text-blue-600 border-blue-200'} border text-xs px-2.5 py-1 rounded-lg font-semibold tracking-wide flex items-center">
                                         <i class="fa-solid ${u.role === 'Admin' ? 'fa-user-shield' : 'fa-user'} mr-1.5"></i> ${u.role}
                                     </span>
-                                    <span class="${u.status === 'Active' ? 'bg-green-50 text-green-600 border-green-200' : 'bg-red-50 text-red-600 border-red-200'} border text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold">
+                                    <span class="${u.status === 'Active' ? 'bg-green-50 text-green-600 border-green-200' : 'bg-red-50 text-red-600 border-red-200'} border text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold">
                                         ${u.status}
                                     </span>
                                 </div>
@@ -930,7 +930,7 @@ window.SafeStorage = {
                                 <div class="mt-auto bg-gray-50 rounded-xl p-3 mb-4">
                                     <p class="text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">การเข้าถึง</p>
                                     <p class="text-sm text-gray-700 font-medium line-clamp-2" title="${u.role === 'Admin' ? 'All' : u.access}">
-                                        ${u.role === 'Admin' ? '<span class="text-gray-400 italic"><i class="fa-solid fa-infinity text-xs mr-1"></i> เข้าถึงได้ทั้งหมด</span>' : (u.access || '-')}
+                                        ${u.role === 'Admin' ? '<span class="text-gray-500 italic"><i class="fa-solid fa-infinity text-xs mr-1"></i> เข้าถึงได้ทั้งหมด</span>' : (u.access || '-')}
                                     </p>
                                 </div>
 
@@ -974,7 +974,7 @@ window.SafeStorage = {
                             <div class="relative bg-white rounded-xl shadow-2xl p-8 max-w-md w-full mx-4">
                                 <div class="flex justify-between items-center mb-6">
                                     <h3 class="text-xl font-bold text-gray-800">${title}</h3>
-                                    <button onclick="closeUserModal()" class="text-gray-400 hover:text-gray-600 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+                                    <button onclick="closeUserModal()" class="text-gray-500 hover:text-gray-600 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
                                 </div>
                                 <div class="space-y-4">
                                     <input type="hidden" id="u_id" value="${user ? user.id : ''}">
@@ -983,7 +983,7 @@ window.SafeStorage = {
                                             <input type="text" id="u_username" value="${user ? user.username : ''}" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" ${user ? 'readonly bg-gray-100' : ''}>
                                         </div>
                                         <div>
-                                            <label class="block text-sm font-medium text-gray-700 mb-1">รหัสผ่าน ${user ? '<span class="text-xs text-gray-400 font-normal">(เว้นว่างหากไม่ต้องการเปลี่ยน)</span>' : ''}</label>
+                                            <label class="block text-sm font-medium text-gray-700 mb-1">รหัสผ่าน ${user ? '<span class="text-xs text-gray-500 font-normal">(เว้นว่างหากไม่ต้องการเปลี่ยน)</span>' : ''}</label>
                                             <input type="password" id="u_password" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="******">
                                         </div>
                                         <div>
@@ -1193,7 +1193,7 @@ window.SafeStorage = {
                                 ${PROJECTS.map(p => `<option value="${p}" ${STATE.logsFilter.project === p ? 'selected' : ''}>${p}</option>`).join('')}
                             </select>
                             <div class="relative max-w-[200px]">
-                                <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                                <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm"></i>
                                 <input type="text" id="logsSearchFilter" placeholder="ค้นหา พนักงาน, ห้อง..." value="${STATE.logsFilter.search}" oninput="applyLogsFilter()" class="border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500 w-full">
                             </div>
                             <button onclick="toggleLogsSort()" class="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition flex items-center gap-2">
@@ -1310,7 +1310,7 @@ window.SafeStorage = {
             });
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-400"><i class="fa-solid fa-folder-open text-2xl mb-2"></i><br>ไม่พบประวัติการทำงานตามเงื่อนไขที่เลือก</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500"><i class="fa-solid fa-folder-open text-2xl mb-2"></i><br>ไม่พบประวัติการทำงานตามเงื่อนไขที่เลือก</td></tr>`;
                 return;
             }
             
@@ -1419,6 +1419,116 @@ window.SafeStorage = {
                 showToast('Error', 'เกิดข้อผิดพลาด: ' + error.message, 'error');
             }
         }
+
+        // --- Dark Mode Theme Management ---
+        window.applyTheme = function(theme) {
+            const isDark = theme === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
+            window.SafeStorage.setItem('dms_theme', isDark ? 'dark' : 'light');
+
+            const themeMeta = document.querySelector('meta[name="theme-color"]');
+            if (themeMeta) {
+                themeMeta.setAttribute('content', isDark ? '#0f172a' : '#059669');
+            }
+
+            document.querySelectorAll('.theme-toggle-btn').forEach((btn) => {
+                btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+                btn.setAttribute('title', isDark ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด');
+                const moon = btn.querySelector('.theme-icon-moon');
+                const sun = btn.querySelector('.theme-icon-sun');
+                if (moon) moon.classList.toggle('hidden', isDark);
+                if (sun) sun.classList.toggle('hidden', !isDark);
+            });
+        };
+
+        window.toggleTheme = function() {
+            const isCurrentlyDark = document.documentElement.classList.contains('dark');
+            window.applyTheme(isCurrentlyDark ? 'light' : 'dark');
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = window.SafeStorage.getItem('dms_theme') || 'light';
+            window.applyTheme(savedTheme);
+        });
+
+        // --- Global Escape Key Modal / Overlay Handler ---
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+
+            const alertModal = document.getElementById('alertModal');
+            if (alertModal && !alertModal.classList.contains('hidden')) {
+                if (typeof closeAlertModal === 'function') closeAlertModal();
+                return;
+            }
+
+            const notifPanel = document.getElementById('notifPanel');
+            if (notifPanel && !notifPanel.classList.contains('hidden')) {
+                notifPanel.classList.add('hidden');
+                return;
+            }
+
+            const removableIds = [
+                'remarkHistoryDetailsModal',
+                'editFurnitureRemarkModal',
+                'roomFurnitureHistoryModal',
+                'stockItemHistoryModal',
+                'returnedInStockReportModal',
+                'furnitureReportModal',
+                'furnitureActionModal',
+                'addCentralStockModal',
+                'furnitureEditorModal',
+                'buildingAliasModal',
+                'deleteConfirmModal'
+            ];
+            for (const id of removableIds) {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains('hidden')) {
+                    el.remove();
+                    return;
+                }
+            }
+
+            const closeHandlers = [
+                { id: 'customLabelModal', fn: typeof _closeCustomLabelModal === 'function' ? _closeCustomLabelModal : null },
+                { id: 'stripeEditorModal', fn: typeof closeStripeEditor === 'function' ? closeStripeEditor : null },
+                { id: 'newMsgModal', fn: typeof closeNewMessageModal === 'function' ? closeNewMessageModal : null },
+                { id: 'roomTypeModal', fn: typeof closeRoomTypeModal === 'function' ? closeRoomTypeModal : null },
+                { id: 'roomStatusModal', fn: typeof closeRoomStatusModal === 'function' ? closeRoomStatusModal : null },
+                { id: 'summaryCardModal', fn: typeof closeSummaryCardModal === 'function' ? closeSummaryCardModal : null },
+                { id: 'userModal', fn: typeof closeUserModal === 'function' ? closeUserModal : null }
+            ];
+            for (const item of closeHandlers) {
+                const el = document.getElementById(item.id);
+                if (el && !el.classList.contains('hidden') && item.fn) {
+                    item.fn();
+                    return;
+                }
+            }
+
+            const reportModal = document.getElementById('reportModal');
+            if (reportModal && !reportModal.classList.contains('hidden')) {
+                if (typeof closeReportModal === 'function') closeReportModal();
+                return;
+            }
+
+            const roomModal = document.getElementById('roomModal');
+            if (roomModal && !roomModal.classList.contains('hidden')) {
+                if (typeof closeModal === 'function') closeModal();
+                return;
+            }
+
+            // Fallback: close any other topmost dynamic modal overlay in body
+            const fixedOverlays = Array.from(document.body.children).filter((el) =>
+                el.classList &&
+                el.classList.contains('fixed') &&
+                el.classList.contains('inset-0') &&
+                !el.classList.contains('hidden') &&
+                !['loadingOverlay', 'alertModal', 'roomModal', 'reportModal', 'toast', 'toastContainer', 'bottomRightChatNotifContainer'].includes(el.id)
+            );
+            if (fixedOverlays.length > 0) {
+                fixedOverlays[fixedOverlays.length - 1].remove();
+            }
+        });
     
 
 

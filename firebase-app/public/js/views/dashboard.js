@@ -231,8 +231,8 @@
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-1.5 flex-wrap">
                                             <span class="text-gray-700 text-xs md:text-sm font-extrabold tracking-wide leading-snug">${label}</span>
-                                            ${isSummary ? `<span class="text-[9px] font-extrabold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded-full">สรุปยอด</span>` : ''}
-                                            ${isRevenue ? `<span class="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">รายเดือน</span>` : ''}
+                                            ${isSummary ? `<span class="text-[11px] font-extrabold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded-full">สรุปยอด</span>` : ''}
+                                            ${isRevenue ? `<span class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">รายเดือน</span>` : ''}
                                         </div>
                                     </div>
                                 </div>
@@ -241,7 +241,7 @@
                                         <span class="md:hidden text-xs font-extrabold px-2 py-0.5 rounded-full bg-gray-100 text-gray-800">รวม ${info ? info.total : 0}</span>
                                     ` : ''}
                                     <div class="w-5 h-5 flex items-center justify-center text-gray-300 group-hover:text-gray-500 transition">
-                                        <i class="fa-solid fa-chevron-right text-[10px] ${s.textClass}" ${s.textStyle}></i>
+                                        <i class="fa-solid fa-chevron-right text-[11px] ${s.textClass}" ${s.textStyle}></i>
                                     </div>
                                 </div>
                             </div>
@@ -252,13 +252,13 @@
                                         <span class="text-2xl sm:text-3xl font-black text-emerald-600 tracking-tight leading-tight">${customValue}</span>
                                         ${subLabel ? `<span class="text-[11px] font-medium text-gray-500 mt-0.5">${subLabel}</span>` : ''}
                                     </div>
-                                    <span class="md:hidden text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2.5 py-1 rounded-xl">ดูรายละเอียด <i class="fa-solid fa-arrow-right ml-0.5 text-[9px]"></i></span>
+                                    <span class="md:hidden text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2.5 py-1 rounded-xl">ดูรายละเอียด <i class="fa-solid fa-arrow-right ml-0.5 text-[11px]"></i></span>
                                 </div>
                             ` : (info && info.mode === 'single' ? `
                                 <div class="flex flex-col justify-end flex-1 z-10 relative pt-1">
                                     <div class="flex items-baseline justify-between gap-2">
                                         <span class="text-3xl md:text-4xl lg:text-[40px] font-black text-gray-800 tracking-tight leading-none">${info.total}</span>
-                                        ${expiredCount > 0 ? `<span class="text-[10px] md:text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full shadow-2xs" title="หลุดจอง (เกินกำหนด)">${expiredCount} หลุด</span>` : `<span class="text-[11px] text-gray-400 font-medium">ห้อง</span>`}
+                                        ${expiredCount > 0 ? `<span class="text-[11px] md:text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full shadow-2xs" title="หลุดจอง (เกินกำหนด)">${expiredCount} หลุด</span>` : `<span class="text-[11px] text-gray-500 font-medium">ห้อง</span>`}
                                     </div>
                                 </div>
                             ` : `
@@ -277,10 +277,10 @@
                                     }).join('') : ''}
                                 </div>
                                 <div class="shrink-0 pt-2 border-t border-gray-100 flex items-center justify-between z-10 relative">
-                                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">รวมทั้งหมด</span>
+                                    <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">รวมทั้งหมด</span>
                                     <div class="flex items-baseline gap-1.5">
                                         <span class="text-xl md:text-2xl font-black text-gray-800 leading-none">${info ? info.total : 0}</span>
-                                        ${expiredCount > 0 ? `<span class="text-[10px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded-full">${expiredCount} หลุด</span>` : ''}
+                                        ${expiredCount > 0 ? `<span class="text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded-full">${expiredCount} หลุด</span>` : ''}
                                     </div>
                                 </div>
                             `)}
@@ -322,7 +322,7 @@
                             <div class="absolute -right-12 -top-12 w-40 h-40 bg-emerald-500 opacity-[0.03] group-hover:opacity-[0.08] rounded-full blur-2xl transition-opacity duration-500 pointer-events-none"></div>
                             
                             <div class="flex items-start md:items-center gap-3 flex-1 min-w-0 z-10 relative">
-                                <div class="w-10 h-10 rounded-xl ${t.count > 0 ? 'bg-emerald-500 text-white shadow-emerald-500/25' : 'bg-gray-100 text-gray-400'} shadow-sm flex items-center justify-center shrink-0">
+                                <div class="w-10 h-10 rounded-xl ${t.count > 0 ? 'bg-emerald-500 text-white shadow-emerald-500/25' : 'bg-gray-100 text-gray-500'} shadow-sm flex items-center justify-center shrink-0">
                                     <i class="fa-solid fa-door-open text-base"></i>
                                 </div>
                                 <div class="flex-1 min-w-0">
@@ -337,7 +337,7 @@
                             <!-- Mobile Right Badge / Desktop Center Count -->
                             <div class="flex md:flex-col items-center justify-center md:flex-1 md:my-2 z-10 relative shrink-0 bg-emerald-50/70 md:bg-transparent px-3.5 py-2 md:p-0 rounded-xl border border-emerald-100 md:border-0 min-w-[74px]">
                                 <span class="text-2xl md:text-5xl font-black ${t.count > 0 ? 'text-emerald-600 md:text-gray-800' : 'text-gray-300'} tracking-tight leading-none">${t.count}</span>
-                                <span class="text-[10px] font-bold text-emerald-700/70 md:text-gray-400 ml-1.5 md:ml-0 md:mt-1 uppercase">ว่าง</span>
+                                <span class="text-[11px] font-bold text-emerald-700/70 md:text-gray-500 ml-1.5 md:ml-0 md:mt-1 uppercase">ว่าง</span>
                             </div>
                             
                             <div class="hidden md:block w-full mt-auto z-10 relative">
@@ -359,12 +359,12 @@
                                     </div>
                                     <div>
                                         <h3 class="text-sm font-extrabold text-gray-800 tracking-wide">${cat}</h3>
-                                        <span class="inline-block text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100 mt-0.5">${types.length} รูปแบบราคา</span>
+                                        <span class="inline-block text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100 mt-0.5">${types.length} รูปแบบราคา</span>
                                     </div>
                                 </div>
                                 <div class="flex items-baseline gap-1 bg-indigo-50 px-3 py-1.5 rounded-xl border border-indigo-100">
                                     <span class="text-xl md:text-2xl font-black text-indigo-600 leading-none">${totalCount}</span>
-                                    <span class="text-[10px] font-bold text-indigo-500">ว่างรวม</span>
+                                    <span class="text-[11px] font-bold text-indigo-500">ว่างรวม</span>
                                 </div>
                             </div>
                             
@@ -374,13 +374,13 @@
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center gap-2">
                                             <span class="text-xs font-extrabold text-gray-800 group-hover/sub:text-indigo-600 transition truncate">${t.name}</span>
-                                            <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md border border-indigo-100 shrink-0">${t.price} ฿</span>
+                                            <span class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md border border-indigo-100 shrink-0">${t.price} ฿</span>
                                         </div>
                                         ${t.detail ? `<div class="text-[11px] text-gray-500 truncate mt-0.5">${t.detail}</div>` : ''}
                                     </div>
                                     <div class="flex items-center gap-1.5 shrink-0 bg-white px-2.5 py-1 rounded-lg border border-gray-200/80">
                                         <span class="text-base font-black ${t.count > 0 ? 'text-emerald-600' : 'text-gray-300'}">${t.count}</span>
-                                        <span class="text-[10px] text-gray-400 font-semibold">ว่าง</span>
+                                        <span class="text-[11px] text-gray-500 font-semibold">ว่าง</span>
                                     </div>
                                 </div>`).join('')}
                             </div>
@@ -388,7 +388,7 @@
                     }
                 });
             } else {
-                typeHtml = '<div class="col-span-full text-center text-gray-400 py-4 text-sm">ไม่พบข้อมูลประเภทห้อง</div>';
+                typeHtml = '<div class="col-span-full text-center text-gray-500 py-4 text-sm">ไม่พบข้อมูลประเภทห้อง</div>';
             }
 
             document.getElementById('mainContent').innerHTML = `
@@ -417,7 +417,7 @@
                                 <span class="text-xs md:text-sm font-extrabold text-gray-700">อัตราการเข้าพัก</span>
                                 <span class="text-xs md:text-sm font-black text-emerald-700 bg-emerald-50 px-2 md:px-2.5 py-0.5 rounded-full border border-emerald-200">${occupancyPct}%</span>
                             </div>
-                            <span class="text-[11px] md:text-xs font-semibold text-gray-400">ทั้งหมด ${total.toLocaleString()} ห้อง</span>
+                            <span class="text-[11px] md:text-xs font-semibold text-gray-500">ทั้งหมด ${total.toLocaleString()} ห้อง</span>
                         </div>
                         <!-- Multi-segment Progress Bar -->
                         <div class="w-full h-2.5 md:h-3.5 bg-gray-100 rounded-full overflow-hidden flex mb-2.5 md:mb-3">
@@ -465,11 +465,11 @@
                                     <i class="fa-solid fa-layer-group mr-2 text-emerald-500"></i> 
                                     ห้องว่างแยกตามประเภท
                                 </h3>
-                                <p class="text-[11px] text-gray-400 md:hidden mt-0.5">แตะที่รายการเพื่อดูเลขห้องว่างในประเภทนั้น</p>
+                                <p class="text-[11px] text-gray-500 md:hidden mt-0.5">แตะที่รายการเพื่อดูเลขห้องว่างในประเภทนั้น</p>
                             </div>
                             <div class="hidden lg:flex items-center gap-2">
                                 <div class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-lg px-2 py-1 shadow-sm">
-                                    <i class="fa-solid fa-grip text-gray-400 text-xs"></i>
+                                    <i class="fa-solid fa-grip text-gray-500 text-xs"></i>
                                     <button onclick="changeDashCols(-1)" class="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-100 text-gray-500 text-sm font-bold transition">−</button>
                                     <span id="dashColLabel" class="text-xs font-bold text-gray-600 w-4 text-center">${STATE._dashCols || 4}</span>
                                     <button onclick="changeDashCols(1)" class="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-100 text-gray-500 text-sm font-bold transition">+</button>
@@ -522,14 +522,14 @@
                         <div class="grid grid-cols-2 md:flex items-center gap-2">
                             <input type="hidden" id="current_view_type" value="${type}">
                             <div class="relative flex-1 md:w-56">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">
                                     <i class="fa-solid fa-search text-xs"></i>
                                 </div>
                                 <input type="text" id="av_search_filter" onkeyup="filterAvailableRooms('${type}')" placeholder="ค้นหาเลขห้อง / หมายเหตุ..." 
                                     class="w-full bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm transition">
                             </div>
                             <div class="relative flex-1 md:w-48">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">
                                     <i class="fa-solid fa-building text-xs"></i>
                                 </div>
                                 <select id="av_building_filter" onchange="filterAvailableRooms('${type}')" class="w-full appearance-none bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-7 rounded-xl leading-tight focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm font-semibold cursor-pointer transition">
@@ -537,7 +537,7 @@
                                     ${buildings.map(b => `<option value="${b}">${typeof formatBuildingOptionLabel === 'function' ? formatBuildingOptionLabel(b) : 'ตึก ' + b}</option>`).join('')}
                                 </select>
                                 <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-gray-500">
-                                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                                    <i class="fa-solid fa-chevron-down text-[11px]"></i>
                                 </div>
                             </div>
                         </div>
@@ -577,7 +577,7 @@
 
         function generateAvailableGrid(data) {
             if (data.length === 0) return `
-                <div class="flex flex-col items-center justify-center py-20 text-gray-400">
+                <div class="flex flex-col items-center justify-center py-20 text-gray-500">
                     <i class="fa-regular fa-folder-open text-6xl mb-4 opacity-30"></i>
                     <p>ไม่พบห้องว่างในเงื่อนไขนี้</p>
                 </div>`;
@@ -588,12 +588,12 @@
                 <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-fade-in-up">
                     ${data.map(r => `
                         <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 hover:shadow-lg hover:border-emerald-300 transition cursor-pointer group relative overflow-hidden" onclick="openModal('${r.rowIndex}')">
-                            ${r.isSampleRoom ? `<div class="absolute top-0 right-0 bg-gradient-to-l from-yellow-400 to-yellow-500 text-white text-[9px] font-bold px-3 py-1 rounded-bl-lg shadow-sm z-20">ห้องตัวอย่าง</div>` : ''}
+                            ${r.isSampleRoom ? `<div class="absolute top-0 right-0 bg-gradient-to-l from-yellow-400 to-yellow-500 text-white text-[11px] font-bold px-3 py-1 rounded-bl-lg shadow-sm z-20">ห้องตัวอย่าง</div>` : ''}
                             <div class="absolute -right-4 -top-4 w-16 h-16 bg-emerald-50 rounded-full group-hover:bg-emerald-100 transition"></div>
                             <div class="relative z-10">
                                 <div class="font-bold text-2xl text-gray-800 mb-1 group-hover:text-emerald-700 transition">${r.roomNo}</div>
                                 <div class="text-xs text-gray-500 mb-3 flex items-center"><i class="fa-regular fa-building mr-1"></i> ${parseRoomInfo(r.roomNo).building} <span class="mx-1">•</span> FL.${parseRoomInfo(r.roomNo).floor}</div>
-                                <div class="inline-flex items-center bg-emerald-100 text-emerald-700 text-[10px] px-2 py-1 rounded-full font-bold">
+                                <div class="inline-flex items-center bg-emerald-100 text-emerald-700 text-[11px] px-2 py-1 rounded-full font-bold">
                                     <div class="w-1.5 h-1.5 bg-emerald-500 rounded-full mr-1.5 animate-pulse"></div> พร้อมอยู่
                                 </div>
                             </div>
@@ -658,7 +658,7 @@
                             <div class="flex items-center space-x-3">
                                  <input type="hidden" id="current_status_key" value="${statusKey}">
                                  <div class="relative group">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">
                                         <i class="fa-solid fa-building"></i>
                                     </div>
                                     <select id="st_building_filter" onchange="filterRoomListByStatus('${statusKey}')" class="appearance-none bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-8 rounded-lg leading-tight focus:outline-none focus:ring-2 focus:ring-${themeColor}-500 focus:border-transparent text-sm font-medium shadow-sm cursor-pointer hover:border-${themeColor}-300 transition">
@@ -724,7 +724,7 @@
 
         function generateGenericGrid_OLD(data, statusKey) {
             if (data.length === 0) return `
-                <div class="flex flex-col items-center justify-center py-20 text-gray-400">
+                <div class="flex flex-col items-center justify-center py-20 text-gray-500">
                     <i class="fa-regular fa-folder-open text-6xl mb-4 opacity-30"></i>
                     <p>ไม่พบข้อมูลในเงื่อนไขนี้</p>
                 </div>`;
@@ -754,17 +754,17 @@
                 const expiredLabel = expired ? 'หลุดจอง' : '';
                 return `
                         <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 hover:shadow-lg ${cardBorderColor} transition cursor-pointer group relative overflow-hidden" onclick="openModal('${r.rowIndex}')">
-                            ${r.isSampleRoom ? `<div class="absolute top-0 right-0 bg-gradient-to-l from-yellow-400 to-yellow-500 text-white text-[9px] font-bold px-3 py-1 rounded-bl-lg shadow-sm z-20">ห้องตัวอย่าง</div>` : ''}
-                            ${expired ? `<div class="absolute top-0 left-0 bg-orange-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-br-lg shadow-sm z-20"><i class="fa-solid fa-clock mr-1"></i>หลุดจอง</div>` : ''}
+                            ${r.isSampleRoom ? `<div class="absolute top-0 right-0 bg-gradient-to-l from-yellow-400 to-yellow-500 text-white text-[11px] font-bold px-3 py-1 rounded-bl-lg shadow-sm z-20">ห้องตัวอย่าง</div>` : ''}
+                            ${expired ? `<div class="absolute top-0 left-0 bg-orange-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-br-lg shadow-sm z-20"><i class="fa-solid fa-clock mr-1"></i>หลุดจอง</div>` : ''}
                             <div class="absolute -right-4 -top-4 w-16 h-16 bg-${cardBadgeColor}-50 rounded-full group-hover:bg-${cardBadgeColor}-100 transition"></div>
                             <div class="relative z-10">
                                 <div class="font-bold text-2xl text-gray-800 mb-1 group-hover:text-${cardBadgeColor}-600 transition">${r.roomNo}</div>
                                 <div class="text-xs text-gray-500 mb-1 flex items-center"><i class="fa-regular fa-building mr-1"></i> ${parseRoomInfo(r.roomNo).building} <span class="mx-1">•</span> FL.${parseRoomInfo(r.roomNo).floor}</div>
-                                <div class="text-xs text-gray-400 mb-2 flex items-center"><i class="fa-regular fa-calendar mr-1"></i> ${(r.status === 'ห้องจอง' && r.bookingDate) ? formatDateThai(r.bookingDate) : (r.moveInDate ? formatDateThai(r.moveInDate) : '-')}</div>
-                                <div class="inline-flex items-center bg-${cardBadgeColor}-100 text-${cardBadgeColor}-700 text-[10px] px-2 py-1 rounded-full font-bold">
+                                <div class="text-xs text-gray-500 mb-2 flex items-center"><i class="fa-regular fa-calendar mr-1"></i> ${(r.status === 'ห้องจอง' && r.bookingDate) ? formatDateThai(r.bookingDate) : (r.moveInDate ? formatDateThai(r.moveInDate) : '-')}</div>
+                                <div class="inline-flex items-center bg-${cardBadgeColor}-100 text-${cardBadgeColor}-700 text-[11px] px-2 py-1 rounded-full font-bold">
                                     <div class="w-1.5 h-1.5 bg-${cardBadgeColor}-500 rounded-full mr-1.5"></div> ${expired ? 'หลุดจอง' : r.status}
                                 </div>
-                                <div class="mt-2 text-[10px] text-gray-400 truncate"><i class="fa-solid fa-tag mr-1"></i> ${r.roomType || '-'}</div>
+                                <div class="mt-2 text-[11px] text-gray-500 truncate"><i class="fa-solid fa-tag mr-1"></i> ${r.roomType || '-'}</div>
                             </div>
                         </div>
                     `}).join('')}
@@ -863,7 +863,7 @@
                             <option value="unspecified" ${selectedTenantType === 'unspecified' ? 'selected' : ''}>ยังไม่ระบุ</option>
                         </select>
                         <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-indigo-500">
-                            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                            <i class="fa-solid fa-chevron-down text-[11px]"></i>
                         </div>
                     </div>
                 `;
@@ -901,7 +901,7 @@
 
                 groupFilterHtml = `
                     <div class="relative group">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">
                             <i class="fa-solid fa-layer-group"></i>
                         </div>
                         <select id="st_group_filter" onchange="filterRoomListByStatus('${statusKey}')" class="appearance-none bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-8 rounded-lg leading-tight focus:outline-none focus:ring-2 focus:ring-${themeColor}-500 focus:border-transparent text-sm font-medium shadow-sm cursor-pointer hover:border-${themeColor}-300 transition">
@@ -960,7 +960,7 @@
                 const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
                 monthFilterHtml = `
                     <div class="relative group">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">
                             <i class="fa-regular fa-calendar"></i>
                         </div>
                         <select id="st_month_filter" onchange="filterRoomListByStatus('${statusKey}')" class="appearance-none bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-8 rounded-lg leading-tight focus:outline-none focus:ring-2 focus:ring-${themeColor}-500 focus:border-transparent text-sm font-medium shadow-sm cursor-pointer hover:border-${themeColor}-300 transition">
@@ -996,7 +996,7 @@
                                         <p class="text-xs text-gray-500">พบ <span class="font-extrabold ${stl.textClass}" ${stl.textStyle}>${allData.length}</span> ห้อง</p>
                                         <button onclick="toggleTypePills()" class="text-[11px] font-bold flex items-center gap-1 px-2.5 py-0.5 rounded-full border transition ${stl.textClass} bg-gray-50 hover:bg-gray-100" ${stl.textStyle} style="border-color: currentColor;">
                                             <span id="typePillsToggleText">กรองประเภทห้อง</span>
-                                            <i id="typePillsToggleIcon" class="fa-solid fa-chevron-down text-[9px]"></i>
+                                            <i id="typePillsToggleIcon" class="fa-solid fa-chevron-down text-[11px]"></i>
                                         </button>
                                     </div>
                                     <div id="typePillsContainer" class="mt-1.5 flex flex-wrap overflow-hidden transition-all duration-300" style="max-height:0; opacity:0;">
@@ -1016,7 +1016,7 @@
                             
                             <!-- Search Input -->
                             <div class="relative flex-1 md:w-52">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">
                                     <i class="fa-solid fa-search text-xs"></i>
                                 </div>
                                 <input type="text" id="st_search_filter" onkeyup="filterRoomListByStatus('${statusKey}')" placeholder="ค้นหาเลขห้อง / หมายเหตุ..." 
@@ -1024,7 +1024,7 @@
                             </div>
 
                             <div class="relative flex-1 md:w-44">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">
                                     <i class="fa-solid fa-building text-xs"></i>
                                 </div>
                                 <select id="st_building_filter" onchange="filterRoomListByStatus('${statusKey}')" class="w-full appearance-none bg-gray-50/80 border border-gray-200 text-gray-700 py-2 pl-8 pr-7 rounded-xl leading-tight focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs md:text-sm font-semibold cursor-pointer transition">
@@ -1032,7 +1032,7 @@
                                     ${buildings.map(b => `<option value="${b}">${typeof formatBuildingOptionLabel === 'function' ? formatBuildingOptionLabel(b) : 'ตึก ' + b}</option>`).join('')}
                                 </select>
                                 <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-gray-500">
-                                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                                    <i class="fa-solid fa-chevron-down text-[11px]"></i>
                                 </div>
                             </div>
                             ${tenantTypeFilterHtml}
@@ -1316,7 +1316,7 @@
 
         function generateGenericGrid(data, statusKey) {
             if (data.length === 0) return `
-                <div class="flex flex-col items-center justify-center py-20 text-gray-400">
+                <div class="flex flex-col items-center justify-center py-20 text-gray-500">
                     <i class="fa-regular fa-folder-open text-6xl mb-4 opacity-30"></i>
                     <p>ไม่พบข้อมูลในเงื่อนไขนี้</p>
                 </div>`;
@@ -1383,20 +1383,20 @@
                         <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
                             <h3 class="text-base font-bold text-gray-700 mb-3 border-l-4 border-emerald-500 pl-3 flex items-center">
                                 <i class="fa-regular fa-building mr-2 text-emerald-500"></i>ตึก ${bldg}
-                                <span class="text-xs text-gray-400 font-normal ml-2">(${rooms.length} ห้อง)</span>
+                                <span class="text-xs text-gray-500 font-normal ml-2">(${rooms.length} ห้อง)</span>
                             </h3>
                             <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
                                 ${rooms.map(r => `
                                     <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-200 hover:shadow-lg hover:border-emerald-400 transition cursor-pointer group relative overflow-hidden" onclick="openModal('${r.rowIndex}')">
-                                        ${r.isSampleRoom ? '<div class="absolute top-0 right-0 bg-gradient-to-l from-yellow-400 to-yellow-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-bl-lg shadow-sm z-20">ตัวอย่าง</div>' : ''}
+                                        ${r.isSampleRoom ? '<div class="absolute top-0 right-0 bg-gradient-to-l from-yellow-400 to-yellow-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-bl-lg shadow-sm z-20">ตัวอย่าง</div>' : ''}
                                         <div class="absolute -right-4 -top-4 w-14 h-14 bg-emerald-50 rounded-full group-hover:bg-emerald-100 transition"></div>
                                         <div class="relative z-10">
                                             <div class="font-bold text-xl text-gray-800 mb-1 group-hover:text-emerald-600 transition">${r.roomNo}</div>
                                             <div class="text-xs text-gray-500 mb-2 flex items-center"><i class="fa-regular fa-building mr-1"></i> FL.${parseRoomInfo(r.roomNo).floor}</div>
-                                            <div class="inline-flex items-center bg-emerald-100 text-emerald-700 text-[10px] px-2 py-0.5 rounded-full font-bold">
+                                            <div class="inline-flex items-center bg-emerald-100 text-emerald-700 text-[11px] px-2 py-0.5 rounded-full font-bold">
                                                 <div class="w-1.5 h-1.5 bg-emerald-500 rounded-full mr-1.5"></div> ว่าง
                                             </div>
-                                            <div class="mt-1 text-[10px] text-gray-400 truncate"><i class="fa-solid fa-tag mr-1"></i> ${r.roomType || '-'}</div>
+                                            <div class="mt-1 text-[11px] text-gray-500 truncate"><i class="fa-solid fa-tag mr-1"></i> ${r.roomType || '-'}</div>
                                         </div>
                                     </div>
                                 `).join('')}
@@ -1424,18 +1424,18 @@
 
                 return `
                         <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 hover:shadow-lg ${cardBorderColor} transition cursor-pointer group relative overflow-hidden" onclick="openModal('${r.rowIndex}')">
-                            ${expired ? `<div class="absolute top-0 left-0 bg-orange-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-br-lg shadow-sm z-20"><i class="fa-solid fa-clock mr-1"></i>หลุดจอง</div>` : ''}
+                            ${expired ? `<div class="absolute top-0 left-0 bg-orange-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-br-lg shadow-sm z-20"><i class="fa-solid fa-clock mr-1"></i>หลุดจอง</div>` : ''}
                             <div class="absolute -right-4 -top-4 w-16 h-16 bg-${cardBadgeColor}-50 rounded-full group-hover:bg-${cardBadgeColor}-100 transition"></div>
                             <div class="relative z-10">
                                 <div class="font-bold text-2xl text-gray-800 mb-1 group-hover:text-${cardBadgeColor}-600 transition">${r.roomNo}</div>
                                 ${infoLine}
-                                <div class="inline-flex items-center bg-${cardBadgeColor}-100 text-${cardBadgeColor}-700 text-[10px] px-2 py-1 rounded-full font-bold">
+                                <div class="inline-flex items-center bg-${cardBadgeColor}-100 text-${cardBadgeColor}-700 text-[11px] px-2 py-1 rounded-full font-bold">
                                     <div class="w-1.5 h-1.5 bg-${cardBadgeColor}-500 rounded-full mr-1.5"></div> ${expired ? 'หลุดจอง' : (statusKey === 'repair' ? 'ชำรุด' : r.status)}
                                 </div>
                                 ${r.roomPrice ? `<div class="mt-1 text-xs font-bold text-emerald-600 flex items-center"><i class="fa-solid fa-baht-sign mr-1"></i>฿${(parseFloat(r.roomPrice) || 0).toLocaleString()} / ด.</div>` : ''}
-                                ${r.status === 'ไม่ว่าง' && r.tenantType ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${r.tenantType === 'นักศึกษา' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}"><i class="fa-solid ${r.tenantType === 'นักศึกษา' ? 'fa-user-graduate' : 'fa-user-tie'} mr-1 text-[9px]"></i>${r.tenantType}</div>` : (statusKey === 'tenant_type' ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-500">ยังไม่ระบุผู้พัก</div>` : '')}
-                                ${r.remark ? `<div class="mt-1.5 text-[10px] text-gray-500 truncate bg-amber-50/70 px-1.5 py-0.5 rounded border border-amber-100/80" title="${escapeHtml(r.remark)}"><i class="fa-regular fa-note-sticky mr-1 text-amber-500"></i>${escapeHtml(r.remark)}</div>` : ''}
-                                <div class="mt-2 text-[10px] text-gray-400 truncate"><i class="fa-solid fa-tag mr-1"></i> ${r.roomType || '-'}</div>
+                                ${r.status === 'ไม่ว่าง' && r.tenantType ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${r.tenantType === 'นักศึกษา' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}"><i class="fa-solid ${r.tenantType === 'นักศึกษา' ? 'fa-user-graduate' : 'fa-user-tie'} mr-1 text-[11px]"></i>${r.tenantType}</div>` : (statusKey === 'tenant_type' ? `<div class="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-500">ยังไม่ระบุผู้พัก</div>` : '')}
+                                ${r.remark ? `<div class="mt-1.5 text-[11px] text-gray-500 truncate bg-amber-50/70 px-1.5 py-0.5 rounded border border-amber-100/80" title="${escapeHtml(r.remark)}"><i class="fa-regular fa-note-sticky mr-1 text-amber-500"></i>${escapeHtml(r.remark)}</div>` : ''}
+                                <div class="mt-2 text-[11px] text-gray-500 truncate"><i class="fa-solid fa-tag mr-1"></i> ${r.roomType || '-'}</div>
                             </div>
                         </div>
                         `;

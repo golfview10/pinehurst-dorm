@@ -27,7 +27,7 @@
                                 </div>
                                 <div class="min-w-0">
                                     <div class="font-bold text-sm text-gray-900 truncate">ประวัติทำงาน</div>
-                                    <div class="text-[11px] text-gray-400 truncate">Audit Logs</div>
+                                    <div class="text-[11px] text-gray-500 truncate">Audit Logs</div>
                                 </div>
                             </button>
                             ` : ''}
@@ -38,7 +38,7 @@
                                 </div>
                                 <div class="min-w-0">
                                     <div class="font-bold text-sm text-gray-900 truncate">ใบจองกอล์ฟวิว</div>
-                                    <div class="text-[11px] text-gray-400 truncate">เปิดระบบจอง</div>
+                                    <div class="text-[11px] text-gray-500 truncate">เปิดระบบจอง</div>
                                 </div>
                             </a>
                             ` : ''}
@@ -48,7 +48,7 @@
                                 </div>
                                 <div class="min-w-0">
                                     <div class="font-bold text-sm text-gray-900 truncate">ร้านค้า</div>
-                                    <div class="text-[11px] text-gray-400 truncate">ระบบร้านค้า</div>
+                                    <div class="text-[11px] text-gray-500 truncate">ระบบร้านค้า</div>
                                 </div>
                             </a>
                         </div>
@@ -86,7 +86,7 @@
                                     จัดเรียงผังห้อง & ใส่อีโมจิ
                                     <span class="text-xs bg-purple-100 text-purple-700 font-bold px-2 py-0.5 rounded-full">ผังห้อง & อีโมจิ</span>
                                 </h3>
-                                <p class="text-xs text-gray-400 mt-0.5">จัดรูปแบบผังห้อง, ลำดับห้อง, ห้องสูท และใส่อีโมจิบอกทิศ/ข้างตึก</p>
+                                <p class="text-xs text-gray-500 mt-0.5">จัดรูปแบบผังห้อง, ลำดับห้อง, ห้องสูท และใส่อีโมจิบอกทิศ/ข้างตึก</p>
                             </div>
                             <i class="fa-solid fa-chevron-right text-gray-300 text-sm group-hover:text-purple-500 transition-colors"></i>
                         </div>
@@ -145,9 +145,9 @@
                             <div class="flex-grow flex items-center justify-between">
                                 <div>
                                     <h3 class="font-medium text-[16px] text-gray-900">สร้างตึกใหม่ / เพิ่มห้องชุด</h3>
-                                    <p class="text-xs text-gray-400 mt-0.5">สร้างตึกและห้องพักเป็นชุด กำหนดจำนวนชั้นและจำนวนห้องแต่ละชั้น</p>
+                                    <p class="text-xs text-gray-500 mt-0.5">สร้างตึกและห้องพักเป็นชุด กำหนดจำนวนชั้นและจำนวนห้องแต่ละชั้น</p>
                                 </div>
-                                ${!STATE.user || STATE.user.role !== 'Admin' ? '<span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider bg-gray-200 px-1.5 py-0.5 rounded ml-2">Admin Only</span>' : ''}
+                                ${!STATE.user || STATE.user.role !== 'Admin' ? '<span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider bg-gray-200 px-1.5 py-0.5 rounded ml-2">Admin Only</span>' : ''}
                             </div>
                             ${!STATE.user || STATE.user.role !== 'Admin' ? '<i class="fa-solid fa-lock text-gray-300 text-sm ml-2"></i>' : '<i class="fa-solid fa-chevron-right text-gray-300 text-sm group-hover:text-indigo-600 transition-colors ml-2"></i>'}
                         </div>
@@ -160,9 +160,9 @@
                             <div class="flex-grow flex items-center justify-between">
                                 <div>
                                     <h3 class="font-medium text-[16px] text-gray-900">ถังขยะห้องพัก & กู้คืนข้อมูล</h3>
-                                    <p class="text-xs text-gray-400 mt-0.5">ประวัติห้องที่ถูกลบ สามารถกู้คืนได้ภายใน 30 วันก่อนถูกลบถาวร</p>
+                                    <p class="text-xs text-gray-500 mt-0.5">ประวัติห้องที่ถูกลบ สามารถกู้คืนได้ภายใน 30 วันก่อนถูกลบถาวร</p>
                                 </div>
-                                ${!STATE.user || STATE.user.role !== 'Admin' ? '<span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider bg-gray-200 px-1.5 py-0.5 rounded ml-2">Admin Only</span>' : ''}
+                                ${!STATE.user || STATE.user.role !== 'Admin' ? '<span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider bg-gray-200 px-1.5 py-0.5 rounded ml-2">Admin Only</span>' : ''}
                             </div>
                             ${!STATE.user || STATE.user.role !== 'Admin' ? '<i class="fa-solid fa-lock text-gray-300 text-sm ml-2"></i>' : '<i class="fa-solid fa-chevron-right text-gray-300 text-sm group-hover:text-rose-500 transition-colors ml-2"></i>'}
                         </div>
@@ -174,7 +174,7 @@
                             </div>
                             <div class="flex-grow flex items-center gap-2">
                                 <h3 class="font-medium text-[16px] text-gray-900">จัดการผู้ใช้</h3>
-                                ${STATE.user.role !== 'Admin' ? '<span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider bg-gray-200 px-1.5 py-0.5 rounded">Admin Only</span>' : ''}
+                                ${STATE.user.role !== 'Admin' ? '<span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider bg-gray-200 px-1.5 py-0.5 rounded">Admin Only</span>' : ''}
                             </div>
                             ${STATE.user.role !== 'Admin' ? '<i class="fa-solid fa-lock text-gray-300 text-sm"></i>' : '<i class="fa-solid fa-chevron-right text-gray-300 text-sm group-hover:text-blue-600 transition-colors"></i>'}
                         </div>
@@ -291,8 +291,8 @@
                         </div>
 
                         <div class="pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 border-t border-gray-100 mt-6">
-                            <div class="text-xs text-gray-400 font-medium flex items-center bg-gray-50 px-3 py-1.5 rounded-lg">
-                                <i class="fa-solid fa-circle-info mr-2 text-gray-400"></i> ตึกเดียวกันไม่ควรอยู่มากกว่า 1 กลุ่ม
+                            <div class="text-xs text-gray-500 font-medium flex items-center bg-gray-50 px-3 py-1.5 rounded-lg">
+                                <i class="fa-solid fa-circle-info mr-2 text-gray-500"></i> ตึกเดียวกันไม่ควรอยู่มากกว่า 1 กลุ่ม
                             </div>
                             <div class="flex items-center gap-3 w-full sm:w-auto">
                                 <button onclick="addCardGroupRow()" class="flex-1 sm:flex-none px-5 py-2.5 bg-gray-100 text-gray-700 hover:bg-gray-200 font-semibold rounded-xl transition-colors text-sm"><i class="fa-solid fa-plus mr-1"></i> เพิ่มกลุ่ม</button>
@@ -443,13 +443,13 @@
                                         <div class="flex-grow">
                                             <div class="flex items-center gap-2 mb-1">
                                                 <h3 class="text-base sm:text-lg font-bold text-gray-900 truncate" title="${rt.name}">${rt.name}</h3>
-                                                <span class="text-[10px] text-gray-500 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-md shrink-0">${rt.category || rt.name}</span>
+                                                <span class="text-[11px] text-gray-500 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-md shrink-0">${rt.category || rt.name}</span>
                                             </div>
                                             <div class="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-gray-600 mb-1">
                                                 <div class="font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">฿${rt.price ? rt.price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") : '-'}</div>
                                             </div>
                                             <div class="text-[12px] text-gray-500 line-clamp-2 mt-1">
-                                                ${rt.detail || '<span class="italic text-gray-400">ไม่มีรายละเอียด</span>'}
+                                                ${rt.detail || '<span class="italic text-gray-500">ไม่มีรายละเอียด</span>'}
                                             </div>
                                         </div>
                                         <div class="flex sm:flex-col gap-2 shrink-0 self-end sm:self-center w-full sm:w-auto">
@@ -462,7 +462,7 @@
                                 ${displayTypes.length === 0 ? `
                                     <div class="col-span-full py-16 text-center flex flex-col items-center bg-gray-50 rounded-2xl border border-dashed border-gray-300">
                                         <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mb-4 shadow-sm border border-gray-100">
-                                            <i class="fa-solid fa-tags text-2xl text-gray-400"></i>
+                                            <i class="fa-solid fa-tags text-2xl text-gray-500"></i>
                                         </div>
                                         <h3 class="text-lg font-bold text-gray-700 mb-1">ยังไม่มีประเภทห้องพัก</h3>
                                         <p class="text-sm text-gray-500 mb-4 max-w-sm">เริ่มจัดการห้องพักของคุณโดยการกดปุ่ม "เพิ่มประเภทห้องใหม่" ด้านบนได้เลย</p>
@@ -497,7 +497,7 @@
                 return `
                                 <div onclick="renderBuildingFloors('${b}')" class="bg-white p-4 rounded-xl shadow-sm border ${configuredCount > 0 ? 'border-purple-300 bg-purple-50' : 'border-gray-200'} hover:shadow-md hover:border-purple-400 cursor-pointer transition group text-center">
                                     <div class="text-3xl font-bold ${configuredCount > 0 ? 'text-purple-600' : 'text-gray-700'} group-hover:text-purple-600 transition mb-2">${b}</div>
-                                    <div class="text-xs ${configuredCount > 0 ? 'text-purple-500 font-bold' : 'text-gray-400'}">
+                                    <div class="text-xs ${configuredCount > 0 ? 'text-purple-500 font-bold' : 'text-gray-500'}">
                                         ${configuredCount > 0 ? `<i class="fa-solid fa-check-circle mr-1"></i>${configuredCount} ชั้นตั้งค่าแล้ว` : '<i class="fa-solid fa-plus-circle mr-1"></i>ยังไม่ได้ตั้งค่า'}
                                     </div>
                                 </div>`;
@@ -535,7 +535,7 @@
                             <div onclick="openLayoutDesigner('${building}', '${f}')" class="bg-white p-4 rounded-xl shadow-sm border ${hasLayout ? 'border-purple-300 bg-purple-50' : 'border-gray-200'} hover:shadow-md hover:border-purple-400 cursor-pointer transition group text-center">
                                 <div class="text-2xl font-bold ${hasLayout ? 'text-purple-600' : 'text-gray-700'} group-hover:text-purple-600 transition mb-1">FL.${f}</div>
                                 <div class="text-xs text-gray-500 mb-1">${roomCount} ห้อง</div>
-                                <div class="text-[10px] ${hasLayout ? 'text-purple-500 font-bold' : 'text-gray-400'}">
+                                <div class="text-[11px] ${hasLayout ? 'text-purple-500 font-bold' : 'text-gray-500'}">
                                     ${hasLayout ? '<i class="fa-solid fa-check-circle mr-1"></i>ตั้งค่าแล้ว' : '<i class="fa-solid fa-plus-circle mr-1"></i>ยังไม่ตั้ง'}
                                 </div>
                             </div>`;
@@ -616,10 +616,10 @@
                         draggable="true" 
                         ondragstart="event.dataTransfer.setData('text/plain', JSON.stringify({suffix:'${suffix}',fromRow:'${rowName}',fromIdx:${idx}}))">
                         <i class="fa-solid ${special.icon} text-lg"></i>
-                        <span class="text-[10px] mt-1 font-bold">${special.label}</span>
+                        <span class="text-[11px] mt-1 font-bold">${special.label}</span>
                         <div class="absolute -top-2 -right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                            <button onclick="_layoutMoveToOtherRow('${suffix}', '${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-blue-500 text-white rounded-full w-5 h-5 text-[9px] flex items-center justify-center" title="ย้ายแถว"><i class="fa-solid fa-arrows-up-down"></i></button>
-                            <button onclick="_layoutRemoveItem('${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-red-500 text-white rounded-full w-5 h-5 text-[10px] flex items-center justify-center" title="นำออก"><i class="fa-solid fa-xmark"></i></button>
+                            <button onclick="_layoutMoveToOtherRow('${suffix}', '${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-blue-500 text-white rounded-full w-5 h-5 text-[11px] flex items-center justify-center" title="ย้ายแถว"><i class="fa-solid fa-arrows-up-down"></i></button>
+                            <button onclick="_layoutRemoveItem('${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-red-500 text-white rounded-full w-5 h-5 text-[11px] flex items-center justify-center" title="นำออก"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     </div>`;
                 }
@@ -630,11 +630,11 @@
                     ondragstart="event.dataTransfer.setData('text/plain', JSON.stringify({suffix:'${suffix}',fromRow:'${rowName}',fromIdx:${idx}}))"
                     data-suffix="${suffix}" data-row="${rowName}" data-idx="${idx}">
                     <span class="font-bold text-lg ${isSuite ? 'text-amber-700' : 'text-purple-700'}">${roomLabel}</span>
-                    ${isSuite ? '<span class="text-[9px] text-amber-600 font-bold">สูท (2x)</span>' : ''}
+                    ${isSuite ? '<span class="text-[11px] text-amber-600 font-bold">สูท (2x)</span>' : ''}
                     <div class="absolute -top-2 -right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                        <button onclick="_layoutToggleSuite('${suffix}', '${building}', '${sampleFloor}')" class="${isSuite ? 'bg-gray-600 hover:bg-gray-700' : 'bg-amber-500 hover:bg-amber-600'} text-white rounded-full w-5 h-5 text-[9px] flex items-center justify-center transition shadow-xs" style="background-color: ${isSuite ? '#4b5563' : '#f59e0b'}; color: #ffffff;" title="${isSuite ? 'ยกเลิกสูท' : 'กำหนดเป็นสูท'}"><i class="fa-solid ${isSuite ? 'fa-compress' : 'fa-expand'}" style="color: #ffffff;"></i></button>
-                        <button onclick="_layoutMoveToOtherRow('${suffix}', '${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-blue-500 text-white rounded-full w-5 h-5 text-[9px] flex items-center justify-center" title="ย้ายแถว"><i class="fa-solid fa-arrows-up-down"></i></button>
-                        <button onclick="_layoutRemoveItem('${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-red-500 text-white rounded-full w-5 h-5 text-[10px] flex items-center justify-center" title="นำออก"><i class="fa-solid fa-xmark"></i></button>
+                        <button onclick="_layoutToggleSuite('${suffix}', '${building}', '${sampleFloor}')" class="${isSuite ? 'bg-gray-600 hover:bg-gray-700' : 'bg-amber-500 hover:bg-amber-600'} text-white rounded-full w-5 h-5 text-[11px] flex items-center justify-center transition shadow-xs" style="background-color: ${isSuite ? '#4b5563' : '#f59e0b'}; color: #ffffff;" title="${isSuite ? 'ยกเลิกสูท' : 'กำหนดเป็นสูท'}"><i class="fa-solid ${isSuite ? 'fa-compress' : 'fa-expand'}" style="color: #ffffff;"></i></button>
+                        <button onclick="_layoutMoveToOtherRow('${suffix}', '${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-blue-500 text-white rounded-full w-5 h-5 text-[11px] flex items-center justify-center" title="ย้ายแถว"><i class="fa-solid fa-arrows-up-down"></i></button>
+                        <button onclick="_layoutRemoveItem('${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-red-500 text-white rounded-full w-5 h-5 text-[11px] flex items-center justify-center" title="นำออก"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 </div>`;
             };
@@ -647,7 +647,7 @@
                         ondragleave="this.classList.remove('border-purple-400','bg-purple-50')" 
                         ondrop="_layoutHandleDrop(event, '${rowName}', '${building}', '${sampleFloor}')">
                         ${items.map((s, i) => renderCell(s, rowName, i)).join('')}
-                        ${items.length === 0 ? '<div class="col-span-full text-center text-gray-400 text-sm py-4">ลากห้องมาวางที่นี่</div>' : ''}
+                        ${items.length === 0 ? '<div class="col-span-full text-center text-gray-500 text-sm py-4">ลากห้องมาวางที่นี่</div>' : ''}
                     </div>
                 </div>`;
             };
@@ -1168,7 +1168,7 @@
                             <h3 class="text-xl font-bold text-gray-800 flex items-center">
                                 ${isEdit ? '<i class="fa-solid fa-pen-to-square text-emerald-500 mr-3"></i> แก้ไขสถานะ' : '<i class="fa-solid fa-plus text-emerald-500 mr-3"></i> เพิ่มสถานะใหม่'}
                             </h3>
-                            <button onclick="closeRoomStatusModal()" class="text-gray-400 hover:text-gray-600 hover:bg-gray-100 w-8 h-8 rounded-full flex items-center justify-center transition-colors">
+                            <button onclick="closeRoomStatusModal()" class="text-gray-500 hover:text-gray-600 hover:bg-gray-100 w-8 h-8 rounded-full flex items-center justify-center transition-colors">
                                 <i class="fa-solid fa-xmark text-lg"></i>
                             </button>
                         </div>
@@ -1400,7 +1400,7 @@
                         <div class="flex items-center gap-3 w-full md:w-auto">
                             <!-- Project Select -->
                             <div class="flex items-center bg-white border border-gray-200 rounded-xl px-3 py-1.5 shadow-sm">
-                                <span class="text-xs font-bold text-gray-400 mr-2 uppercase">โครงการ:</span>
+                                <span class="text-xs font-bold text-gray-500 mr-2 uppercase">โครงการ:</span>
                                 <select id="sc_project_select" onchange="renderSettingsSummaryCards(this.value)" class="text-sm font-bold text-gray-700 bg-transparent border-0 outline-none cursor-pointer">
                                     ${projects.map(p => `<option value="${p}" ${p === project ? 'selected' : ''}>${p}</option>`).join('')}
                                 </select>
@@ -1442,9 +1442,9 @@
                                                     <div>
                                                         <div class="flex items-center gap-2">
                                                             <h3 class="font-bold text-gray-800 text-lg">${c.title}</h3>
-                                                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isEnabled ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-gray-100 text-gray-500'}">${isEnabled ? 'แสดงบน Dashboard' : 'ซ่อนอยู่'}</span>
+                                                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isEnabled ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-gray-100 text-gray-500'}">${isEnabled ? 'แสดงบน Dashboard' : 'ซ่อนอยู่'}</span>
                                                         </div>
-                                                        <span class="text-xs text-gray-400">รวมทั้งหมด ${c.statuses.length} สถานะ</span>
+                                                        <span class="text-xs text-gray-500">รวมทั้งหมด ${c.statuses.length} สถานะ</span>
                                                     </div>
                                                 </div>
 
@@ -1461,7 +1461,7 @@
                                                 <div class="flex flex-wrap gap-1.5">
                                                     ${c.statuses.map(st => `
                                                         <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200/60">
-                                                            <i class="fa-solid fa-check text-[10px] text-teal-600 mr-1.5"></i> ${st}
+                                                            <i class="fa-solid fa-check text-[11px] text-teal-600 mr-1.5"></i> ${st}
                                                         </span>
                                                     `).join('')}
                                                 </div>
@@ -1520,7 +1520,7 @@
                             <h3 class="text-xl font-bold text-gray-800 flex items-center">
                                 ${isEdit ? '<i class="fa-solid fa-pen-to-square text-teal-600 mr-2.5"></i> แก้ไขการ์ดสรุปยอด' : '<i class="fa-solid fa-plus text-teal-600 mr-2.5"></i> เพิ่มการ์ดสรุปยอด'}
                             </h3>
-                            <button onclick="closeSummaryCardModal()" class="text-gray-400 hover:text-gray-600 hover:bg-gray-100 w-8 h-8 rounded-full flex items-center justify-center transition-colors">
+                            <button onclick="closeSummaryCardModal()" class="text-gray-500 hover:text-gray-600 hover:bg-gray-100 w-8 h-8 rounded-full flex items-center justify-center transition-colors">
                                 <i class="fa-solid fa-xmark text-lg"></i>
                             </button>
                         </div>
@@ -1890,7 +1890,7 @@
                         <div class="flex items-center gap-3 w-full md:w-auto">
                             <!-- Project Select -->
                             <div class="flex items-center bg-white border border-gray-200 rounded-xl px-3 py-1.5 shadow-sm">
-                                <span class="text-xs font-bold text-gray-400 mr-2 uppercase">โครงการ:</span>
+                                <span class="text-xs font-bold text-gray-500 mr-2 uppercase">โครงการ:</span>
                                 <select id="co_project_select" onchange="renderSettingsCardOrder(this.value)" class="text-sm font-bold text-gray-700 bg-transparent border-0 outline-none cursor-pointer">
                                     ${projects.map(p => `<option value="${p}" ${p === project ? 'selected' : ''}>${p}</option>`).join('')}
                                 </select>
@@ -1900,8 +1900,8 @@
 
                     <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-6">
                         <div class="flex justify-between items-center mb-4 pb-3 border-b border-gray-100">
-                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">ลำดับการ์ดที่แสดงผลบน Dashboard (จากซ้ายไปขวา / บนลงล่าง)</span>
-                            <span class="text-xs text-gray-400 font-medium"><i class="fa-solid fa-hand-pointer mr-1"></i> ลากเพื่อสลับ หรือกดปุ่มลูกศร</span>
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-500">ลำดับการ์ดที่แสดงผลบน Dashboard (จากซ้ายไปขวา / บนลงล่าง)</span>
+                            <span class="text-xs text-gray-500 font-medium"><i class="fa-solid fa-hand-pointer mr-1"></i> ลากเพื่อสลับ หรือกดปุ่มลูกศร</span>
                         </div>
 
                         <div id="co_list_container" class="space-y-2.5">
@@ -1968,15 +1968,15 @@
                             <!-- Card Label & Type Badge -->
                             <div class="flex items-center gap-2">
                                 <span class="font-bold text-gray-800 text-base">${c.label}</span>
-                                ${c.badge ? `<span class="text-[9px] font-extrabold ${c.type === 'revenue' ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-teal-700 bg-teal-50 border border-teal-200'} px-1.5 py-0.5 rounded-full">${c.badge}</span>` : ''}
-                                ${c.type === 'all' ? `<span class="text-[9px] font-bold text-blue-600 bg-blue-50 border border-blue-100 px-1.5 py-0.2 rounded-full">การ์ดรวมทั้งหมด</span>` : ''}
+                                ${c.badge ? `<span class="text-[11px] font-extrabold ${c.type === 'revenue' ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-teal-700 bg-teal-50 border border-teal-200'} px-1.5 py-0.5 rounded-full">${c.badge}</span>` : ''}
+                                ${c.type === 'all' ? `<span class="text-[11px] font-bold text-blue-600 bg-blue-50 border border-blue-100 px-1.5 py-0.2 rounded-full">การ์ดรวมทั้งหมด</span>` : ''}
                             </div>
                         </div>
 
                         <!-- Visibility Toggle & Arrow Buttons -->
                         <div class="flex items-center gap-1.5">
                             <button type="button" onclick="_toggleCardVisibility(${idx})" 
-                                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 border transition ${c.hidden ? 'bg-gray-100 text-gray-400 border-gray-200 hover:bg-gray-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 border transition ${c.hidden ? 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}"
                                     title="${c.hidden ? 'ซ่อนอยู่ (คลิกเพื่อแสดงบนหน้าภาพรวม)' : 'แสดงอยู่ (คลิกเพื่อซ่อนจากหน้าภาพรวม)'}">
                                 <i class="fa-solid ${c.hidden ? 'fa-eye-slash' : 'fa-eye'}"></i>
                                 <span class="hidden sm:inline">${c.hidden ? 'ซ่อน' : 'แสดง'}</span>
@@ -2159,7 +2159,7 @@
                 html += `
                     <div class="bg-white rounded-2xl p-10 text-center border border-gray-100 shadow-sm">
                         <i class="fa-solid fa-couch text-5xl text-gray-200 mb-4"></i>
-                        <p class="text-gray-400 text-lg">ยังไม่มีรายการเฟอร์นิเจอร์</p>
+                        <p class="text-gray-500 text-lg">ยังไม่มีรายการเฟอร์นิเจอร์</p>
                         <p class="text-gray-300 text-sm mt-1">กดปุ่ม "เพิ่มเฟอร์ใหม่" เพื่อเริ่มต้น</p>
                     </div>
                 `;
@@ -2182,7 +2182,7 @@
                                         <h3 class="font-bold text-gray-800 text-lg">${item.name}</h3>
                                         <div class="flex items-center space-x-3 mt-1">
                                             <span class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">${item.category || 'ไม่มีหมวดหมู่'}</span>
-                                            <span class="text-xs text-gray-400">จำนวนเริ่มต้น: ${item.defaultQty || 1}</span>
+                                            <span class="text-xs text-gray-500">จำนวนเริ่มต้น: ${item.defaultQty || 1}</span>
                                             <span class="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full"><i class="fa-solid fa-building mr-1"></i>${assignLabel}</span>
                                         </div>
                                     </div>
@@ -2248,7 +2248,7 @@
                             <h3 class="font-bold text-lg text-amber-700">
                                 <i class="fa-solid ${isEdit ? 'fa-pen' : 'fa-plus'} mr-2"></i>${isEdit ? 'แก้ไข' : 'เพิ่ม'}เฟอร์นิเจอร์
                             </h3>
-                            <button onclick="document.getElementById('furnitureEditorModal').remove()" class="text-gray-400 hover:text-gray-600">
+                            <button onclick="document.getElementById('furnitureEditorModal').remove()" class="text-gray-500 hover:text-gray-600">
                                 <i class="fa-solid fa-xmark text-xl"></i>
                             </button>
                         </div>
@@ -2527,7 +2527,7 @@
                                     <div>
                                         <label class="block text-xs font-semibold text-gray-700 mb-1">ชื่อ / รหัสตึก <span class="text-red-500">*</span></label>
                                         <input type="text" id="batch_inp_building" value="${window.batchBuildingState.building}" oninput="onBatchBuildingInput(this.value)" placeholder="เช่น G5, B4, C2" maxlength="10" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm font-bold text-gray-800 tracking-wide uppercase focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
-                                        <p class="text-[11px] text-gray-400 mt-1">ฟอร์แมตเลขห้อง: [ตึก][ชั้น][ห้อง] เช่น G5101</p>
+                                        <p class="text-[11px] text-gray-500 mt-1">ฟอร์แมตเลขห้อง: [ตึก][ชั้น][ห้อง] เช่น G5101</p>
                                     </div>
 
                                     <!-- Number of Floors -->
@@ -2537,7 +2537,7 @@
                                             <input type="number" id="batch_inp_floors" value="${window.batchBuildingState.floors}" min="1" max="9" oninput="onBatchFloorsInput(this.value)" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm font-bold text-center focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
                                             <span class="text-xs text-gray-500 shrink-0">ชั้น</span>
                                         </div>
-                                        <p class="text-[11px] text-gray-400 mt-1">ระบบคำนวณชั้นจากเลขตัวที่ 3 จากท้าย</p>
+                                        <p class="text-[11px] text-gray-500 mt-1">ระบบคำนวณชั้นจากเลขตัวที่ 3 จากท้าย</p>
                                     </div>
                                 </div>
                             </div>
@@ -2635,15 +2635,15 @@
                                     <!-- Stats Cards -->
                                     <div class="grid grid-cols-3 gap-3 mb-4">
                                         <div class="bg-white p-3 rounded-xl border border-gray-100 shadow-2xs text-center">
-                                            <span class="text-[10px] font-bold text-gray-400 uppercase">ตึกเป้าหมาย</span>
+                                            <span class="text-[11px] font-bold text-gray-500 uppercase">ตึกเป้าหมาย</span>
                                             <p id="lbl_preview_building" class="text-lg sm:text-xl font-bold text-indigo-600 truncate">${window.batchBuildingState.building || '-'}</p>
                                         </div>
                                         <div class="bg-white p-3 rounded-xl border border-gray-100 shadow-2xs text-center">
-                                            <span class="text-[10px] font-bold text-gray-400 uppercase">จำนวนชั้น</span>
+                                            <span class="text-[11px] font-bold text-gray-500 uppercase">จำนวนชั้น</span>
                                             <p id="lbl_preview_floors" class="text-lg sm:text-xl font-bold text-gray-800">${window.batchBuildingState.floors} ชั้น</p>
                                         </div>
                                         <div class="bg-white p-3 rounded-xl border border-gray-100 shadow-2xs text-center">
-                                            <span class="text-[10px] font-bold text-gray-400 uppercase">รวมห้องทั้งหมด</span>
+                                            <span class="text-[11px] font-bold text-gray-500 uppercase">รวมห้องทั้งหมด</span>
                                             <p id="lbl_preview_total_rooms" class="text-lg sm:text-xl font-bold text-emerald-600">0 ห้อง</p>
                                         </div>
                                     </div>
@@ -2878,7 +2878,7 @@
                             <label for="chk_floor_${f}" class="text-sm font-bold text-gray-800 cursor-pointer">
                                 ชั้น ${f}
                             </label>
-                            <span class="text-xs text-gray-400 font-mono hidden sm:inline" id="lbl_floor_range_${f}">
+                            <span class="text-xs text-gray-500 font-mono hidden sm:inline" id="lbl_floor_range_${f}">
                                 (${rangeText})
                             </span>
                         </div>
@@ -2969,14 +2969,14 @@
                         <div class="bg-white p-2.5 rounded-xl border border-gray-200/80 shadow-2xs flex flex-col">
                             <div class="flex items-center justify-between text-gray-500 mb-0.5">
                                 <span class="font-bold text-gray-800">ชั้น ${f}</span>
-                                <span class="bg-indigo-50 text-indigo-700 font-bold px-1.5 py-0.5 rounded text-[10px]">${cfg.rooms} ห้อง</span>
+                                <span class="bg-indigo-50 text-indigo-700 font-bold px-1.5 py-0.5 rounded text-[11px]">${cfg.rooms} ห้อง</span>
                             </div>
                             <span class="font-mono text-gray-600 truncate">${startRoom} - ${endRoom}</span>
                         </div>
                     `;
                 }
                 if (!chipHtml) {
-                    chipHtml = `<p class="col-span-full text-center text-gray-400 py-3">ยังไม่มีห้องที่จะถูกสร้าง (กรุณาระบุชื่อตึกและจำนวนห้อง)</p>`;
+                    chipHtml = `<p class="col-span-full text-center text-gray-500 py-3">ยังไม่มีห้องที่จะถูกสร้าง (กรุณาระบุชื่อตึกและจำนวนห้อง)</p>`;
                 }
                 chipContainer.innerHTML = chipHtml;
             }
@@ -3196,7 +3196,7 @@
                                     </select>
                                 </div>
                                 <div class="relative w-full sm:w-64">
-                                    <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                                    <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
                                     <input type="text" id="recycle_search_inp" oninput="onRecycleBinSearch(this.value)" placeholder="ค้นหาเลขห้องหรือตึก..." class="w-full pl-9 pr-3 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-rose-500 shadow-2xs">
                                 </div>
                             </div>
@@ -3207,7 +3207,7 @@
 
                         <!-- Deleted Rooms Container -->
                         <div class="p-4 sm:p-6" id="recycle_rooms_container">
-                            <div class="text-center py-12 text-gray-400">
+                            <div class="text-center py-12 text-gray-500">
                                 <i class="fa-solid fa-spinner fa-spin text-2xl mb-2 text-rose-500"></i>
                                 <p class="text-xs">กำลังโหลดข้อมูลห้องในถังขยะ...</p>
                             </div>
@@ -3225,7 +3225,7 @@
             if (!container) return;
 
             container.innerHTML = `
-                <div class="text-center py-12 text-gray-400">
+                <div class="text-center py-12 text-gray-500">
                     <i class="fa-solid fa-spinner fa-spin text-2xl mb-2 text-rose-500"></i>
                     <p class="text-xs">กำลังโหลดข้อมูลห้องในถังขยะ...</p>
                 </div>
@@ -3244,7 +3244,7 @@
                         <div class="p-6 text-center text-red-500">
                             <i class="fa-solid fa-circle-exclamation text-3xl mb-2"></i>
                             <p class="font-bold">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
-                            <p class="text-xs text-gray-400 mt-1">${res.message}</p>
+                            <p class="text-xs text-gray-500 mt-1">${res.message}</p>
                         </div>
                     `;
                 }
@@ -3253,7 +3253,7 @@
                     <div class="p-6 text-center text-red-500">
                         <i class="fa-solid fa-circle-exclamation text-3xl mb-2"></i>
                         <p class="font-bold">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
-                        <p class="text-xs text-gray-400 mt-1">${err.message}</p>
+                        <p class="text-xs text-gray-500 mt-1">${err.message}</p>
                     </div>
                 `;
             }
@@ -3309,7 +3309,7 @@
                             <i class="fa-solid fa-trash-can"></i>
                         </div>
                         <h3 class="text-base font-bold text-gray-700">ไม่มีห้องในถังขยะ</h3>
-                        <p class="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
+                        <p class="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
                             ${recycleBinSearchTerm ? 'ไม่พบห้องที่ตรงกับคำค้นหา' : 'ยังไม่มีห้องที่ถูกลบในโครงการนี้ หรือห้องที่หมดอายุเกิน 30 วันถูกล้างถาวรเรียบร้อยแล้ว'}
                         </p>
                     </div>
@@ -3328,11 +3328,11 @@
 
                 let badgeHtml = '';
                 if (remainingDays > 7) {
-                    badgeHtml = `<span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-[10px]"></i> เหลือกู้คืนอีก ${remainingDays} วัน</span>`;
+                    badgeHtml = `<span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-[11px]"></i> เหลือกู้คืนอีก ${remainingDays} วัน</span>`;
                 } else if (remainingDays > 0) {
-                    badgeHtml = `<span class="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-hourglass-half text-[10px]"></i> เหลือกู้คืนอีก ${remainingDays} วัน</span>`;
+                    badgeHtml = `<span class="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-hourglass-half text-[11px]"></i> เหลือกู้คืนอีก ${remainingDays} วัน</span>`;
                 } else {
-                    badgeHtml = `<span class="px-2.5 py-1 bg-red-50 text-red-700 border border-red-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-[10px]"></i> หมดอายุวันนี้ (พร้อมลบถาวร)</span>`;
+                    badgeHtml = `<span class="px-2.5 py-1 bg-red-50 text-red-700 border border-red-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-[11px]"></i> หมดอายุวันนี้ (พร้อมลบถาวร)</span>`;
                 }
 
                 html += `
@@ -3340,7 +3340,7 @@
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex items-center gap-3">
                                 <div class="w-12 h-12 rounded-xl bg-gray-100 border border-gray-200 flex flex-col items-center justify-center font-bold text-gray-800 shrink-0">
-                                    <span class="text-xs text-gray-400 font-normal">ตึก</span>
+                                    <span class="text-xs text-gray-500 font-normal">ตึก</span>
                                     <span class="text-sm font-black text-rose-600 leading-none">${item.building || '-'}</span>
                                 </div>
                                 <div>
@@ -3357,11 +3357,11 @@
                         <!-- Date & User Info -->
                         <div class="bg-gray-50/80 rounded-xl p-2.5 text-xs text-gray-500 space-y-1 border border-gray-100">
                             <div class="flex items-center justify-between">
-                                <span class="text-gray-400">วันที่ลบ:</span>
+                                <span class="text-gray-500">วันที่ลบ:</span>
                                 <span class="font-medium text-gray-700">${formatRecycleDateTimeThai(item.deletedAt || item.deletedAtMillis)}</span>
                             </div>
                             <div class="flex items-center justify-between">
-                                <span class="text-gray-400">ผู้ทำรายการ:</span>
+                                <span class="text-gray-500">ผู้ทำรายการ:</span>
                                 <span class="font-medium text-gray-700">${item.deletedBy || 'Admin'}</span>
                             </div>
                         </div>

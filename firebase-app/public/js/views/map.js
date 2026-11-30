@@ -46,7 +46,7 @@
                                 <i class="fa-solid fa-map-location-dot mr-2 text-emerald-500"></i>ผังตึก / โซน
                             </h2>
                             <div class="relative flex-1 max-w-[220px] md:max-w-xs">
-                                <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-xs"></i>
+                                <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 text-xs"></i>
                                 <input type="text" id="mapRoomSearch" onkeyup="handleMapSearch(this.value)" placeholder="ค้นหาเลขห้อง / หมายเหตุ..." class="w-full pl-8 pr-3 py-1.5 md:py-2 text-xs md:text-sm bg-gray-50/80 border border-gray-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
                             </div>
                         </div>
@@ -64,7 +64,7 @@
                         <div id="mapDefaultContent" class="space-y-4 md:space-y-6">
                             <div class="bg-white rounded-2xl p-3 border border-gray-100 shadow-2xs flex flex-wrap items-center gap-2.5">
                                 <span class="text-xs font-bold text-gray-500 mr-1"><i class="fa-solid fa-palette mr-1 text-pink-500"></i>แถบสีตึก:</span>
-                                ${getBuildingStripeConfig().map(c => `<span class="inline-flex items-center text-[11px] font-bold bg-gray-50 px-2 py-0.5 rounded-lg border border-gray-100"><span class="w-3 h-3 rounded-full mr-1.5" style="background:${c.color};"></span><span class="text-gray-700">${c.label}</span></span>`).join('') || '<span class="text-xs text-gray-400">ยังไม่ได้กำหนด</span>'}
+                                ${getBuildingStripeConfig().map(c => `<span class="inline-flex items-center text-[11px] font-bold bg-gray-50 px-2 py-0.5 rounded-lg border border-gray-100"><span class="w-3 h-3 rounded-full mr-1.5" style="background:${c.color};"></span><span class="text-gray-700">${c.label}</span></span>`).join('') || '<span class="text-xs text-gray-500">ยังไม่ได้กำหนด</span>'}
                                 <button onclick="openBuildingStripeEditor()" class="ml-auto text-gray-500 hover:text-pink-600 bg-gray-50 hover:bg-pink-50 px-2.5 py-1 rounded-lg transition text-xs font-semibold flex items-center gap-1" title="แก้ไขแถบสีตึก"><i class="fa-solid fa-pen-to-square"></i><span class="hidden sm:inline">ตั้งค่าสี</span></button>
                             </div>
             `;
@@ -192,10 +192,10 @@
                     bgStyle = `style="background-color: ${st.color}26;"`;
                     textStyle = `style="color: ${st.color};"`;
                     bgClass = `bg-gray-50`;
-                    textClass = st.count > 0 ? '' : 'text-gray-400';
+                    textClass = st.count > 0 ? '' : 'text-gray-500';
                 } else {
                     bgClass = st.count > 0 ? `bg-${st.color}-100/90 border border-${st.color}-200/70` : `bg-gray-100/70 border border-gray-200/50`;
-                    textClass = st.count > 0 ? `text-${st.color}-700` : `text-gray-400`;
+                    textClass = st.count > 0 ? `text-${st.color}-700` : `text-gray-500`;
                 }
                 let label = st.name === 'ห้องออกคืนประกัน' ? 'คืน' : st.name === 'ห้องตัดหนี' ? 'ตัดหนี' : st.name.replace('ห้อง', '');
 
@@ -253,7 +253,7 @@
                     
                     <div class="flex-1 flex flex-col justify-between items-center bg-white md:bg-gray-50 p-2.5 md:p-2">
                         <div class="w-full">
-                            <div class="hidden md:block text-[10px] text-gray-400 mb-0.5">ทั้งหมด ${totalRooms} ห้อง</div>
+                            <div class="hidden md:block text-[11px] text-gray-500 mb-0.5">ทั้งหมด ${totalRooms} ห้อง</div>
                             <div class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50/80 border border-emerald-100 rounded-lg py-0.5 px-2 mb-1.5 flex items-center justify-center gap-1" title="ยอดรวมค่าห้อง (สถานะไม่ว่าง)">
                                 <span>฿${bldgTotalRent.toLocaleString()}</span>
                             </div>
@@ -299,7 +299,7 @@
                                     <p class="text-[11px] text-gray-300">รหัสตึกจริง: <span class="font-bold text-white">${safeBldg}</span></p>
                                 </div>
                             </div>
-                            <button type="button" onclick="document.getElementById('buildingAliasModal').remove()" class="text-gray-400 hover:text-white transition w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10">
+                            <button type="button" onclick="document.getElementById('buildingAliasModal').remove()" class="text-gray-500 hover:text-white transition w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10">
                                 <i class="fa-solid fa-xmark text-lg"></i>
                             </button>
                         </div>
@@ -309,7 +309,7 @@
                                 <input type="text" id="inp_building_alias" value="${escapeHtml(currentAlias)}" maxlength="60"
                                     class="input-field font-semibold text-gray-800"
                                     placeholder="เช่น ตึกหน้า, อาคาร A, เฟส 1 (เว้นว่างเพื่อลบชื่อกำกับ)">
-                                <p class="text-[11px] text-gray-400 mt-1.5 flex items-start gap-1.5">
+                                <p class="text-[11px] text-gray-500 mt-1.5 flex items-start gap-1.5">
                                     <i class="fa-solid fa-circle-info text-emerald-500 mt-0.5 shrink-0"></i>
                                     <span>ชื่อกำกับใช้สำหรับแสดงเสริมเพื่อให้อ่านง่ายขึ้นเท่านั้น ไม่มีผลต่อเลขห้อง ผังห้อง หรือข้อมูลเฟอร์นิเจอร์เดิม</span>
                                 </p>
@@ -558,7 +558,7 @@
 
             if (matchedRooms.length === 0) {
                 searchResults.innerHTML = `
-                    <div class="flex flex-col items-center justify-center py-12 text-gray-400 bg-white rounded-xl border border-gray-100 shadow-sm">
+                    <div class="flex flex-col items-center justify-center py-12 text-gray-500 bg-white rounded-xl border border-gray-100 shadow-sm">
                         <i class="fa-solid fa-search text-4xl mb-3 opacity-30"></i>
                         <p class="text-sm">ไม่พบห้องค้นหา "${query}" ในโครงการนี้</p>
                     </div>`;
@@ -610,8 +610,8 @@
                                 <i class="fa-solid ${statusIcon} mr-1"></i> ${st}
                             </span>
                         </div>
-                        ${item.remark ? `<div class="text-[10px] text-gray-500 truncate bg-amber-50/70 px-1.5 py-0.5 rounded border border-amber-100/80 my-1" title="${escapeHtml(item.remark)}"><i class="fa-regular fa-note-sticky mr-1 text-amber-500"></i>${escapeHtml(item.remark)}</div>` : ''}
-                        <div class="text-[10px] text-gray-400 mt-auto flex items-center justify-between">
+                        ${item.remark ? `<div class="text-[11px] text-gray-500 truncate bg-amber-50/70 px-1.5 py-0.5 rounded border border-amber-100/80 my-1" title="${escapeHtml(item.remark)}"><i class="fa-regular fa-note-sticky mr-1 text-amber-500"></i>${escapeHtml(item.remark)}</div>` : ''}
+                        <div class="text-[11px] text-gray-500 mt-auto flex items-center justify-between">
                             <span><i class="fa-solid fa-building mr-1"></i> ${info.building} <span class="mx-0.5">•</span> FL.${info.floor}</span>
                             <span class="truncate max-w-[60px] text-right" title="${item.roomType || '-'}">${item.roomType || '-'}</span>
                         </div>

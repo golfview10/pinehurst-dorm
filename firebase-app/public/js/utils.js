@@ -513,13 +513,13 @@ function showBottomRightChatNotification(data) {
                         <div class="flex items-center gap-1.5">
                             <span class="font-bold text-gray-900 text-sm truncate">${escapeHtml(senderName)}</span>
                             ${isSenderAdmin ? 
-                                '<span class="text-[9px] bg-amber-100 text-amber-700 px-1.5 py-0.2 rounded font-bold uppercase">Admin</span>' : 
-                                '<span class="text-[9px] bg-blue-100 text-blue-700 px-1.5 py-0.2 rounded font-bold uppercase">User</span>'}
+                                '<span class="text-[11px] bg-amber-100 text-amber-700 px-1.5 py-0.2 rounded font-bold uppercase">Admin</span>' : 
+                                '<span class="text-[11px] bg-blue-100 text-blue-700 px-1.5 py-0.2 rounded font-bold uppercase">User</span>'}
                         </div>
-                        <p class="text-[11px] text-gray-400">ส่งข้อความถึงคุณ • เมื่อสักครู่</p>
+                        <p class="text-[11px] text-gray-500">ส่งข้อความถึงคุณ • เมื่อสักครู่</p>
                     </div>
                 </div>
-                <button type="button" onclick="dismissChatNotif(event, '${notifId}')" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition shrink-0" title="ปิด">
+                <button type="button" onclick="dismissChatNotif(event, '${notifId}')" class="text-gray-500 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition shrink-0" title="ปิด">
                     <i class="fa-solid fa-xmark text-xs"></i>
                 </button>
             </div>
@@ -532,7 +532,7 @@ function showBottomRightChatNotification(data) {
                 <span class="text-[11px] font-semibold text-apple-blue group-hover:text-blue-700 flex items-center gap-1.5 transition">
                     <i class="fa-regular fa-comment-dots"></i> คลิกเพื่อเปิดแชท / ตอบกลับ
                 </span>
-                <span class="text-[10px] text-gray-400 font-medium">กดที่นี่</span>
+                <span class="text-[11px] text-gray-500 font-medium">กดที่นี่</span>
             </div>
 
             <!-- Progress bar timer -->

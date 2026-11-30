@@ -83,11 +83,11 @@ async function renderMessaging(preselectUser = null) {
                     <!-- Search Box -->
                     <div class="p-3 border-b border-gray-100 bg-gray-50/50">
                         <div class="relative">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
                             <input type="text" id="msgSearchInput" oninput="handleMessagingSearch(this.value)"
                                 placeholder="ค้นหาการสนทนา..." 
                                 class="w-full pl-8 pr-8 py-2 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-apple-blue/20 focus:border-apple-blue transition">
-                            <button id="msgClearSearchBtn" onclick="clearMessagingSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs">
+                            <button id="msgClearSearchBtn" onclick="clearMessagingSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600 text-xs">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
@@ -95,7 +95,7 @@ async function renderMessaging(preselectUser = null) {
 
                     <!-- Conversations List -->
                     <div id="msgConversationList" class="flex-1 overflow-y-auto divide-y divide-gray-100/80">
-                        <div class="p-8 text-center text-gray-400 text-sm">
+                        <div class="p-8 text-center text-gray-500 text-sm">
                             <i class="fa-solid fa-circle-notch fa-spin text-2xl mb-2 text-apple-blue"></i>
                             <p>กำลังโหลดการสนทนา...</p>
                         </div>
@@ -106,7 +106,7 @@ async function renderMessaging(preselectUser = null) {
                 <div id="msgChatPanel" class="flex-1 bg-[#F8FAFC] flex flex-col h-full overflow-hidden ${!MESSAGING_STATE.isMobileChatOpen ? 'hidden md:flex' : 'flex'}">
                     <div id="msgChatContent" class="h-full flex flex-col">
                         <!-- Default Empty State -->
-                        <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-gray-400">
+                        <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-gray-500">
                             <div class="w-20 h-20 rounded-3xl bg-blue-50 text-apple-blue flex items-center justify-center text-3xl mb-4 shadow-xs">
                                 <i class="fa-regular fa-comment-dots"></i>
                             </div>
@@ -200,17 +200,17 @@ function renderConversationList() {
     if (filtered.length === 0) {
         if (MESSAGING_STATE.searchQuery) {
             listEl.innerHTML = `
-                <div class="p-8 text-center text-gray-400 text-xs">
+                <div class="p-8 text-center text-gray-500 text-xs">
                     <i class="fa-solid fa-magnifying-glass text-2xl mb-2 opacity-40"></i>
                     <p>ไม่พบผลการค้นหา "${escapeHtml(MESSAGING_STATE.searchQuery)}"</p>
                 </div>
             `;
         } else {
             listEl.innerHTML = `
-                <div class="p-8 text-center text-gray-400 text-xs">
-                    <i class="fa-regular fa-comments text-3xl mb-3 opacity-30 text-gray-400"></i>
+                <div class="p-8 text-center text-gray-500 text-xs">
+                    <i class="fa-regular fa-comments text-3xl mb-3 opacity-30 text-gray-500"></i>
                     <p class="font-medium text-gray-600 mb-1">ยังไม่มีประวัติการส่งข้อความ</p>
-                    <p class="text-gray-400 mb-4">กดปุ่ม "เขียนข้อความ" เพื่อเริ่มต้นส่งหาเพื่อนร่วมงานหรือผู้ดูแล</p>
+                    <p class="text-gray-500 mb-4">กดปุ่ม "เขียนข้อความ" เพื่อเริ่มต้นส่งหาเพื่อนร่วมงานหรือผู้ดูแล</p>
                     <button onclick="openNewMessageModal(false)" class="px-3.5 py-2 bg-blue-50 text-apple-blue rounded-xl font-semibold text-xs hover:bg-blue-100 transition shadow-2xs">
                         <i class="fa-solid fa-pen mr-1.5"></i> ส่งข้อความแรก
                     </button>
@@ -230,7 +230,7 @@ function renderConversationList() {
         const unread = (c.unreadCount && (c.unreadCount[myName] || c.unreadCount[myNameLower])) || c.unread || 0;
         const timeStr = formatMessageTimestamp(c.lastMessageAt);
         const isLastSenderMe = String(c.lastSender || '').toLowerCase().trim() === myNameLower;
-        const lastMsgPrefix = isLastSenderMe ? '<span class="text-gray-400 font-normal">คุณ: </span>' : '';
+        const lastMsgPrefix = isLastSenderMe ? '<span class="text-gray-500 font-normal">คุณ: </span>' : '';
 
         // ตรวจสอบสถานะออนไลน์จาก Cache
         const partnerUser = (MESSAGING_STATE.activeUsersCache || []).find(u => u.username.toLowerCase() === partnerName.toLowerCase());
@@ -248,7 +248,7 @@ function renderConversationList() {
                     <!-- Online status dot -->
                     <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-gray-300'}" title="${isOnline ? 'ออนไลน์' : 'ออฟไลน์'}"></span>
                     ${unread > 0 ? `
-                    <span class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full h-5 min-w-[20px] px-1 flex items-center justify-center ring-2 ring-white animate-pulse shadow-sm">
+                    <span class="absolute -top-1 -right-1 bg-red-500 text-white text-[11px] font-bold rounded-full h-5 min-w-[20px] px-1 flex items-center justify-center ring-2 ring-white animate-pulse shadow-sm">
                         ${unread > 99 ? '99+' : unread}
                     </span>
                     ` : ''}
@@ -260,12 +260,12 @@ function renderConversationList() {
                         <div class="flex items-center gap-1.5 truncate">
                             <span class="font-bold text-sm text-gray-900 truncate">${escapeHtml(partnerName)}</span>
                             ${isPartnerAdmin ? `
-                            <span class="px-1.5 py-0.2 bg-amber-100 text-amber-700 text-[9px] font-bold rounded uppercase shrink-0">Admin</span>
+                            <span class="px-1.5 py-0.2 bg-amber-100 text-amber-700 text-[11px] font-bold rounded uppercase shrink-0">Admin</span>
                             ` : `
-                            <span class="px-1.5 py-0.2 bg-blue-100 text-blue-700 text-[9px] font-bold rounded uppercase shrink-0">User</span>
+                            <span class="px-1.5 py-0.2 bg-blue-100 text-blue-700 text-[11px] font-bold rounded uppercase shrink-0">User</span>
                             `}
                         </div>
-                        <span class="text-[10px] text-gray-400 shrink-0 font-medium">${timeStr}</span>
+                        <span class="text-[11px] text-gray-500 shrink-0 font-medium">${timeStr}</span>
                     </div>
 
                     <p class="text-xs ${unread > 0 ? 'text-gray-900 font-bold' : 'text-gray-500'} truncate leading-tight">
@@ -380,14 +380,14 @@ function renderChatWindow(partnerName, partnerRole) {
                     <div class="flex items-center gap-2">
                         <h2 class="font-bold text-gray-900 text-sm sm:text-base leading-tight">${escapeHtml(partnerName)}</h2>
                         ${isPartnerAdmin ? `
-                        <span class="px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[10px] font-bold rounded uppercase">Admin</span>
+                        <span class="px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[11px] font-bold rounded uppercase">Admin</span>
                         ` : `
-                        <span class="px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded uppercase">User</span>
+                        <span class="px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[11px] font-bold rounded uppercase">User</span>
                         `}
                     </div>
                     <div class="flex items-center gap-1.5 text-[11px]">
                         <span class="w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'}"></span>
-                        <span class="${isOnline ? 'text-emerald-600 font-semibold' : 'text-gray-400'}">${statusText}</span>
+                        <span class="${isOnline ? 'text-emerald-600 font-semibold' : 'text-gray-500'}">${statusText}</span>
                     </div>
                 </div>
             </div>
@@ -395,7 +395,7 @@ function renderChatWindow(partnerName, partnerRole) {
             <div class="flex items-center gap-2">
                 ${isAdmin ? `
                 <button onclick="confirmDeleteCurrentConversation()" 
-                    class="text-gray-400 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 transition" 
+                    class="text-gray-500 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 transition" 
                     title="ลบประวัติการสนทนานี้">
                     <i class="fa-solid fa-trash text-sm"></i>
                 </button>
@@ -405,7 +405,7 @@ function renderChatWindow(partnerName, partnerRole) {
 
         <!-- Chat Messages Container -->
         <div id="msgMessagesContainer" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
-            <div class="text-center py-10 text-gray-400 text-xs">
+            <div class="text-center py-10 text-gray-500 text-xs">
                 <i class="fa-solid fa-circle-notch fa-spin text-xl mb-2 text-apple-blue"></i>
                 <p>กำลังโหลดข้อความ...</p>
             </div>
@@ -413,7 +413,7 @@ function renderChatWindow(partnerName, partnerRole) {
 
         <!-- Quick Templates / Suggestions -->
         <div class="px-4 py-2 bg-white border-t border-gray-100 flex items-center gap-2 overflow-x-auto scrollbar-hide shrink-0">
-            <span class="text-[11px] text-gray-400 font-medium shrink-0"><i class="fa-regular fa-lightbulb mr-1 text-amber-500"></i>ข้อความด่วน:</span>
+            <span class="text-[11px] text-gray-500 font-medium shrink-0"><i class="fa-regular fa-lightbulb mr-1 text-amber-500"></i>ข้อความด่วน:</span>
             <button onclick="useQuickMessage('รับทราบเรียบร้อยครับ')" class="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full text-xs shrink-0 transition">
                 ✓ รับทราบครับ
             </button>
@@ -468,7 +468,7 @@ function renderChatMessages(messages) {
 
     if (!messages || messages.length === 0) {
         container.innerHTML = `
-            <div class="h-full flex flex-col items-center justify-center text-center p-8 text-gray-400">
+            <div class="h-full flex flex-col items-center justify-center text-center p-8 text-gray-500">
                 <div class="w-16 h-16 rounded-2xl bg-blue-50 text-apple-blue flex items-center justify-center text-2xl mb-3 shadow-xs">
                     <i class="fa-regular fa-comments"></i>
                 </div>
@@ -511,15 +511,15 @@ function renderChatMessages(messages) {
                         <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-2.5 rounded-2xl rounded-br-xs shadow-xs text-xs sm:text-sm leading-relaxed break-words">
                             ${formattedContent}
                         </div>
-                        <div class="flex items-center gap-1.5 mt-1 text-[10px] text-gray-400 px-1">
+                        <div class="flex items-center gap-1.5 mt-1 text-[11px] text-gray-500 px-1">
                             <span>${timeStr}</span>
                             ${m.read ? `
                             <span class="text-apple-blue font-bold flex items-center gap-0.5" title="อ่านแล้ว">
-                                <i class="fa-solid fa-check-double text-[10px]"></i> อ่านแล้ว
+                                <i class="fa-solid fa-check-double text-[11px]"></i> อ่านแล้ว
                             </span>
                             ` : `
-                            <span class="text-gray-400 flex items-center gap-0.5" title="ส่งแล้ว">
-                                <i class="fa-solid fa-check text-[10px]"></i> ส่งแล้ว
+                            <span class="text-gray-500 flex items-center gap-0.5" title="ส่งแล้ว">
+                                <i class="fa-solid fa-check text-[11px]"></i> ส่งแล้ว
                             </span>
                             `}
                         </div>
@@ -538,12 +538,12 @@ function renderChatMessages(messages) {
                     <div class="flex flex-col items-start max-w-[82%] sm:max-w-[70%]">
                         <div class="text-[11px] font-semibold text-gray-500 mb-1 px-1 flex items-center gap-1.5">
                             <span>${escapeHtml(m.senderName)}</span>
-                            ${isSenderAdmin ? '<span class="text-[9px] bg-amber-100 text-amber-700 px-1 rounded font-bold">Admin</span>' : ''}
+                            ${isSenderAdmin ? '<span class="text-[11px] bg-amber-100 text-amber-700 px-1 rounded font-bold">Admin</span>' : ''}
                         </div>
                         <div class="bg-white border border-gray-200/80 text-gray-800 px-4 py-2.5 rounded-2xl rounded-bl-xs shadow-xs text-xs sm:text-sm leading-relaxed break-words">
                             ${formattedContent}
                         </div>
-                        <div class="mt-1 text-[10px] text-gray-400 px-1">
+                        <div class="mt-1 text-[11px] text-gray-500 px-1">
                             <span>${timeStr}</span>
                         </div>
                     </div>
@@ -679,7 +679,7 @@ function openNewMessageModal(isBroadcast = false) {
                             </p>
                         </div>
                     </div>
-                    <button onclick="closeNewMessageModal()" class="text-gray-400 hover:text-gray-600 p-2 rounded-lg hover:bg-gray-100 transition">
+                    <button onclick="closeNewMessageModal()" class="text-gray-500 hover:text-gray-600 p-2 rounded-lg hover:bg-gray-100 transition">
                         <i class="fa-solid fa-xmark text-lg"></i>
                     </button>
                 </div>
@@ -690,7 +690,7 @@ function openNewMessageModal(isBroadcast = false) {
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1.5">ค้นหาผู้รับ</label>
                         <div class="relative">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
                             <input type="text" id="modalUserSearch" oninput="filterModalUsers(this.value)"
                                 placeholder="พิมพ์ชื่อผู้ใช้หรืออีเมล..."
                                 class="w-full pl-8 pr-3 py-2 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-apple-blue/20 focus:border-apple-blue">
@@ -706,7 +706,7 @@ function openNewMessageModal(isBroadcast = false) {
                                 เลือกทั้งหมด / ยกเลิก
                             </button>
                             ` : `
-                            <span class="text-[11px] text-gray-400">กดเลือกเพื่อส่งข้อความ</span>
+                            <span class="text-[11px] text-gray-500">กดเลือกเพื่อส่งข้อความ</span>
                             `}
                         </div>
 
@@ -723,7 +723,7 @@ function openNewMessageModal(isBroadcast = false) {
                             <div class="truncate">
                                 <span>กำลังส่งข้อความหา: </span>
                                 <strong id="modalSelectedUserName" class="font-bold text-sm text-blue-900"></strong>
-                                <span id="modalSelectedUserRole" class="ml-1 text-[10px] bg-blue-200 text-blue-800 px-1.5 py-0.2 rounded font-semibold"></span>
+                                <span id="modalSelectedUserRole" class="ml-1 text-[11px] bg-blue-200 text-blue-800 px-1.5 py-0.2 rounded font-semibold"></span>
                             </div>
                         </div>
                         <button type="button" onclick="clearModalSelectedUser()" class="text-blue-500 hover:text-blue-700 font-semibold text-xs shrink-0 ml-2">
@@ -741,7 +741,7 @@ function openNewMessageModal(isBroadcast = false) {
 
                         <!-- Quick suggestions inside modal -->
                         <div class="flex flex-wrap gap-1.5 pt-1">
-                            <span class="text-[10px] text-gray-400 self-center">ข้อความด่วน:</span>
+                            <span class="text-[11px] text-gray-500 self-center">ข้อความด่วน:</span>
                             <button type="button" onclick="setModalQuickText('สวัสดีครับ/ค่ะ')" class="text-[11px] px-2 py-0.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-600 transition">สวัสดีครับ</button>
                             <button type="button" onclick="setModalQuickText('รบกวนตรวจสอบห้องพักด้วยครับ')" class="text-[11px] px-2 py-0.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-600 transition">ตรวจสอบห้องพัก</button>
                             <button type="button" onclick="setModalQuickText('แจ้งข้อมูลเรียบร้อยแล้วครับ')" class="text-[11px] px-2 py-0.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-600 transition">แจ้งข้อมูลเรียบร้อย</button>
@@ -786,7 +786,7 @@ function closeNewMessageModal() {
  */
 function renderModalUsersListHtml(users, isBroadcast) {
     if (!users || users.length === 0) {
-        return `<div class="p-4 text-center text-gray-400 text-xs">ไม่พบผู้ใช้งานอื่นในระบบ</div>`;
+        return `<div class="p-4 text-center text-gray-500 text-xs">ไม่พบผู้ใช้งานอื่นในระบบ</div>`;
     }
 
     return users.map(u => {
@@ -807,10 +807,10 @@ function renderModalUsersListHtml(users, isBroadcast) {
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-bold text-gray-800 truncate">${escapeHtml(u.username)}</span>
-                            <span class="text-[9px] ${isAdmin ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'} px-1 rounded font-bold">${u.role}</span>
-                            ${isOnline ? '<span class="text-[9px] text-emerald-600 bg-emerald-50 px-1 rounded font-semibold border border-emerald-200">🟢 ออนไลน์</span>' : ''}
+                            <span class="text-[11px] ${isAdmin ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'} px-1 rounded font-bold">${u.role}</span>
+                            ${isOnline ? '<span class="text-[11px] text-emerald-600 bg-emerald-50 px-1 rounded font-semibold border border-emerald-200">🟢 ออนไลน์</span>' : ''}
                         </div>
-                        <p class="text-[10px] text-gray-400 truncate">${escapeHtml(u.email || u.access || '')}</p>
+                        <p class="text-[11px] text-gray-500 truncate">${escapeHtml(u.email || u.access || '')}</p>
                     </div>
                 </label>
             `;
@@ -828,15 +828,15 @@ function renderModalUsersListHtml(users, isBroadcast) {
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <span class="text-xs font-bold text-gray-800 truncate">${escapeHtml(u.username)}</span>
-                                <span class="text-[9px] ${isAdmin ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'} px-1 rounded font-bold">${u.role}</span>
-                                ${isOnline ? '<span class="text-[9px] text-emerald-600 bg-emerald-50 px-1 py-0.2 rounded font-semibold border border-emerald-200">🟢 ออนไลน์</span>' : `<span class="text-[9px] text-gray-400">${lastSeen}</span>`}
+                                <span class="text-[11px] ${isAdmin ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'} px-1 rounded font-bold">${u.role}</span>
+                                ${isOnline ? '<span class="text-[11px] text-emerald-600 bg-emerald-50 px-1 py-0.2 rounded font-semibold border border-emerald-200">🟢 ออนไลน์</span>' : `<span class="text-[11px] text-gray-500">${lastSeen}</span>`}
                             </div>
-                            <p class="text-[10px] text-gray-400 truncate">${escapeHtml(u.email || u.access || '')}</p>
+                            <p class="text-[11px] text-gray-500 truncate">${escapeHtml(u.email || u.access || '')}</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                         <span class="select-badge text-xs text-apple-blue font-semibold px-2 py-1 rounded-lg hover:bg-blue-100 transition">
-                            เลือก <i class="fa-solid fa-check text-[10px] ml-0.5"></i>
+                            เลือก <i class="fa-solid fa-check text-[11px] ml-0.5"></i>
                         </span>
                     </div>
                 </div>
