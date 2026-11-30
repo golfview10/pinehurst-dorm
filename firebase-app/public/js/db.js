@@ -567,6 +567,122 @@ async function handleSaveRoomDataFirebase(project, rowIndex, data, userName) {
     }
 }
 
+/**
+ * Bulk Import / Update Rooms for Admin
+ * Group updates by building, update via transactions, and preserve unmodified fields.
+ */
+async function handleBulkImportRoomsFirebase(project, updates, selectedFields, user) {
+    try {
+        const currentUser = auth.currentUser;
+        if (!currentUser || !user || user.role !== 'Admin') {
+            return { success: false, message: "สิทธิ์ไม่เพียงพอ: สำหรับ Admin เท่านั้น" };
+        }
+        if (!project || !Array.isArray(updates) || updates.length === 0) {
+            return { success: false, message: "ไม่มีข้อมูลที่ต้องการนำเข้า" };
+        }
+
+        const validFields = Array.isArray(selectedFields) && selectedFields.length > 0
+            ? new Set(selectedFields)
+            : new Set(['roomType', 'status', 'moveInDate', 'roomPrice', 'tenantType', 'bookingDuration', 'noBookingExpiry', 'remark', 'isSampleRoom']);
+
+        // Group updates by building
+        const updatesByBuilding = {};
+        updates.forEach(u => {
+            const info = parseRoomInfoForDb(u.roomNo);
+            const bldg = info.building;
+            if (!updatesByBuilding[bldg]) updatesByBuilding[bldg] = [];
+            updatesByBuilding[bldg].push(u);
+        });
+
+        const buildings = Object.keys(updatesByBuilding);
+        let updatedRoomsCount = 0;
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        for (const bldg of buildings) {
+            const bldgUpdates = updatesByBuilding[bldg];
+            const updateMap = new Map(bldgUpdates.map(item => [item.roomNo, item]));
+            const docId = getBuildingDocId(project, bldg);
+            const buildingRef = db.collection('buildingRooms').doc(docId);
+
+            await db.runTransaction(async (transaction) => {
+                const doc = await transaction.get(buildingRef);
+                if (!doc.exists) return;
+
+                const data = doc.data();
+                const rooms = Array.isArray(data.rooms) ? data.rooms : [];
+                let bldgModified = false;
+
+                for (let i = 0; i < rooms.length; i++) {
+                    const r = rooms[i];
+                    if (updateMap.has(r.roomNo)) {
+                        const up = updateMap.get(r.roomNo);
+                        const modifiedRoom = { ...r };
+
+                        if (validFields.has('roomType') && up.roomType !== undefined) {
+                            modifiedRoom.roomType = up.roomType;
+                        }
+                        if (validFields.has('status') && up.status !== undefined) {
+                            modifiedRoom.status = up.status;
+                            if (up.status === 'ห้องจอง' && !modifiedRoom.bookingDate) {
+                                modifiedRoom.bookingDate = todayStr;
+                            }
+                        }
+                        if (validFields.has('moveInDate') && up.moveInDate !== undefined) {
+                            modifiedRoom.moveInDate = up.moveInDate;
+                        }
+                        if (validFields.has('roomPrice') && up.roomPrice !== undefined) {
+                            modifiedRoom.roomPrice = parseFloat(up.roomPrice) || 0;
+                        }
+                        if (validFields.has('tenantType') && up.tenantType !== undefined) {
+                            modifiedRoom.tenantType = up.tenantType;
+                        }
+                        if (validFields.has('bookingDuration') && up.bookingDuration !== undefined) {
+                            modifiedRoom.bookingDuration = up.bookingDuration;
+                        }
+                        if (validFields.has('noBookingExpiry') && up.noBookingExpiry !== undefined) {
+                            modifiedRoom.noBookingExpiry = Boolean(up.noBookingExpiry);
+                        }
+                        if (validFields.has('remark') && up.remark !== undefined) {
+                            modifiedRoom.remark = up.remark;
+                        }
+                        if (validFields.has('isSampleRoom') && up.isSampleRoom !== undefined) {
+                            modifiedRoom.isSampleRoom = Boolean(up.isSampleRoom);
+                        }
+
+                        rooms[i] = modifiedRoom;
+                        bldgModified = true;
+                        updatedRoomsCount++;
+                    }
+                }
+
+                if (bldgModified) {
+                    transaction.set(buildingRef, {
+                        project: project,
+                        building: bldg,
+                        rooms: rooms,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                }
+            });
+        }
+
+        // Audit Log
+        await logAction(
+            user.name || user.username || 'Admin',
+            project,
+            `หลายตึก (${buildings.length} ตึก)`,
+            'Bulk Import CSV',
+            `อัปเดตข้อมูล ${updatedRoomsCount} ห้อง (${Array.from(validFields).join(', ')})`,
+            'Success'
+        );
+
+        return { success: true, updatedCount: updatedRoomsCount, buildingsCount: buildings.length };
+    } catch (error) {
+        console.error('[Bulk Import Error]', error);
+        return { success: false, message: error.message };
+    }
+}
+
 async function handleAddRoomFirebase(project, roomNo, roomType, status) {
     try {
         if (!project || !roomNo) {

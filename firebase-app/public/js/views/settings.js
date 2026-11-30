@@ -179,6 +179,21 @@
                             ${STATE.user.role !== 'Admin' ? '<i class="fa-solid fa-lock text-gray-300 text-sm"></i>' : '<i class="fa-solid fa-chevron-right text-gray-300 text-sm group-hover:text-blue-600 transition-colors"></i>'}
                         </div>
 
+                        <div onclick="if(STATE.user && STATE.user.role === 'Admin') renderSettingsRoomCsv(); else showToast('Access Denied', 'สำหรับ Admin เท่านั้น', 'error');" 
+                             class="flex items-center gap-3 p-4 border-b border-gray-100 ${STATE.user && STATE.user.role === 'Admin' ? 'hover:bg-gray-50 cursor-pointer' : 'opacity-60 cursor-not-allowed'} transition-colors group">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm" style="background-color: #059669; color: #ffffff;">
+                                <i class="fa-solid fa-file-csv text-sm" style="color: #ffffff;"></i>
+                            </div>
+                            <div class="flex-grow flex items-center justify-between">
+                                <div>
+                                    <h3 class="font-medium text-[16px] text-gray-900">นำเข้า / ส่งออกข้อมูลห้อง (CSV/Excel)</h3>
+                                    <p class="text-xs text-gray-500 mt-0.5">Export ออกมาแก้ไขเป็นชุด และ Import กลับเข้าระบบอย่างปลอดภัย</p>
+                                </div>
+                                ${!STATE.user || STATE.user.role !== 'Admin' ? '<span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider bg-gray-200 px-1.5 py-0.5 rounded ml-2">Admin Only</span>' : ''}
+                            </div>
+                            ${!STATE.user || STATE.user.role !== 'Admin' ? '<i class="fa-solid fa-lock text-gray-300 text-sm ml-2"></i>' : '<i class="fa-solid fa-chevron-right text-gray-300 text-sm group-hover:text-emerald-600 transition-colors ml-2"></i>'}
+                        </div>
+
                         <div onclick="backupFullDatabase()" id="btn_backup_db" class="hidden flex items-center gap-3 p-4 hover:bg-gray-50 cursor-pointer transition-colors group">
                             <div class="w-8 h-8 rounded-lg bg-gray-800 text-white flex items-center justify-center shrink-0 shadow-sm" style="background-color: #1f2937; color: #ffffff;">
                                 <i class="fa-solid fa-database text-sm" style="color: #ffffff;"></i>
@@ -3441,6 +3456,941 @@
                 },
                 'fa-trash-can',
                 'bg-red-600'
+            );
+        }
+
+        // =====================================================
+        // ROOM CSV / EXCEL IMPORT & EXPORT (ADMIN ONLY)
+        // =====================================================
+
+        let currentCsvImportState = {
+            parsedRows: [],
+            diffSummary: { total: 0, changed: 0, unchanged: 0, errors: 0 },
+            validatedRows: [],
+            filterMode: 'all', // 'all', 'changed', 'error'
+            selectedFields: ['roomType', 'status', 'moveInDate', 'roomPrice', 'tenantType', 'bookingDuration', 'noBookingExpiry', 'remark', 'isSampleRoom']
+        };
+
+        const CSV_FIELD_DEFS = [
+            { key: 'roomNo', label: 'เลขห้อง', required: true, editable: false },
+            { key: 'building', label: 'ตึก (อ้างอิง)', required: false, editable: false },
+            { key: 'roomType', label: 'ประเภทห้อง', required: false, editable: true },
+            { key: 'status', label: 'สถานะ', required: false, editable: true },
+            { key: 'roomPrice', label: 'ราคาห้อง', required: false, editable: true },
+            { key: 'tenantType', label: 'ประเภทผู้พัก', required: false, editable: true },
+            { key: 'moveInDate', label: 'วันที่เข้าอยู่/ตัดหนี', required: false, editable: true },
+            { key: 'bookingDuration', label: 'ระยะการจอง(วัน)', required: false, editable: true },
+            { key: 'noBookingExpiry', label: 'ไม่กำหนดวันหมดจอง', required: false, editable: true },
+            { key: 'remark', label: 'หมายเหตุ', required: false, editable: true },
+            { key: 'isSampleRoom', label: 'ห้องตัวอย่าง', required: false, editable: true }
+        ];
+
+        function renderSettingsRoomCsv(activeTab = 'export') {
+            if (!STATE.user || STATE.user.role !== 'Admin') {
+                return showToast('Access Denied', 'ฟังก์ชันนี้สำหรับ Admin เท่านั้น', 'error');
+            }
+            STATE.currentView = 'settings_room_csv';
+
+            const project = STATE.currentProject;
+            const projectRooms = STATE.data || [];
+            const buildings = [...new Set(projectRooms.map(r => parseRoomInfo(r.roomNo).building))]
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+            const statuses = STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0
+                ? STATE.projectRoomStatuses.map(s => s.name)
+                : ['ห้องว่าง', 'ห้องจอง', 'ไม่ว่าง', 'ปรับปรุง', 'ห้องออกคืนประกัน', 'ห้องตัดหนี'];
+
+            const roomTypes = STATE.projectRoomTypes && STATE.projectRoomTypes.length > 0
+                ? STATE.projectRoomTypes.map(t => t.name)
+                : ['Standard'];
+
+            let html = `
+                <div class="p-4 md:p-8 max-w-5xl mx-auto fade-in-up pb-24">
+                    <!-- Header -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                        <div class="flex items-center gap-3">
+                            <button onclick="renderSettings()" class="w-10 h-10 rounded-xl bg-white border border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-50 flex items-center justify-center transition shadow-xs" title="กลับไปหน้าตั้งค่า">
+                                <i class="fa-solid fa-arrow-left"></i>
+                            </button>
+                            <div>
+                                <h1 class="text-xl md:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
+                                    <i class="fa-solid fa-file-csv text-emerald-600"></i> นำเข้า / ส่งออกข้อมูลห้อง (CSV/Excel)
+                                </h1>
+                                <p class="text-xs md:text-sm text-gray-500 mt-0.5">โครงการ: <span class="font-bold text-emerald-700">${escapeHtml(project || '-')}</span> (${projectRooms.length} ห้อง)</p>
+                            </div>
+                        </div>
+
+                        <!-- Mode Tabs -->
+                        <div class="flex bg-gray-200/80 p-1 rounded-xl self-start sm:self-auto">
+                            <button type="button" onclick="switchCsvTab('export')" id="csvTabBtn_export"
+                                class="px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 ${activeTab === 'export' ? 'bg-white text-emerald-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}">
+                                <i class="fa-solid fa-cloud-arrow-down"></i> ส่งออก (Export)
+                            </button>
+                            <button type="button" onclick="switchCsvTab('import')" id="csvTabBtn_import"
+                                class="px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 ${activeTab === 'import' ? 'bg-white text-emerald-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> นำเข้า (Import)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- TAB 1: EXPORT -->
+                    <div id="csvPanel_export" class="${activeTab === 'export' ? '' : 'hidden'} space-y-6">
+                        <div class="bg-white rounded-2xl shadow-xs border border-gray-200/90 p-5 md:p-6">
+                            <h2 class="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">1</span>
+                                ตัวกรองข้อมูลที่ต้องการส่งออก
+                            </h2>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="label">เลือกตึก</label>
+                                    <select id="csv_exp_building" class="input-field font-medium">
+                                        <option value="All">ทุกตึก (${buildings.length} ตึก)</option>
+                                        ${buildings.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(window.formatBuildingOptionLabel ? window.formatBuildingOptionLabel(b) : 'ตึก ' + b)}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="label">เลือกสถานะ</label>
+                                    <select id="csv_exp_status" class="input-field font-medium">
+                                        <option value="All">ทุกสถานะ (${statuses.length} สถานะ)</option>
+                                        ${statuses.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl shadow-xs border border-gray-200/90 p-5 md:p-6">
+                            <div class="flex items-center justify-between mb-3">
+                                <h2 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">2</span>
+                                    เลือกคอลัมน์ที่จะนำไปแก้ไข
+                                </h2>
+                                <button type="button" onclick="toggleAllCsvExportCheckboxes()" class="text-xs text-emerald-700 font-semibold hover:underline">เลือก / ยกเลิกทั้งหมด</button>
+                            </div>
+                            <p class="text-xs text-gray-500 mb-4">* คอลัมน์ <b>เลขห้อง</b> จะถูกส่งออกเสมอเพื่อใช้เป็นรหัสอ้างอิง</p>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                ${CSV_FIELD_DEFS.map(f => `
+                                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50/50 hover:bg-emerald-50/40 cursor-pointer transition text-xs font-medium text-gray-800">
+                                        <input type="checkbox" name="csv_exp_field" value="${f.key}" ${f.required ? 'checked disabled' : 'checked'} class="rounded text-emerald-600 focus:ring-emerald-500 border-gray-300">
+                                        <span>${f.label}</span>
+                                        ${f.required ? '<span class="text-[10px] text-red-500 font-bold">*</span>' : ''}
+                                    </label>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Reference Box -->
+                        <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 md:p-5">
+                            <h3 class="text-xs md:text-sm font-bold text-emerald-950 flex items-center gap-1.5 mb-2">
+                                <i class="fa-solid fa-circle-info text-emerald-600"></i> ค่าอ้างอิงที่ระบบของโครงการนี้รองรับ (กรุณาพิมพ์ให้ตรงตอนแก้ไขไฟล์)
+                            </h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-emerald-900 mt-2">
+                                <div class="bg-white/80 p-2.5 rounded-xl border border-emerald-100">
+                                    <span class="font-bold text-emerald-950 block mb-1">รายชื่อสถานะที่ถูกต้อง:</span>
+                                    <div class="flex flex-wrap gap-1">
+                                        ${statuses.map(s => `<span class="bg-emerald-100/90 text-emerald-800 px-2 py-0.5 rounded-full text-[11px] font-semibold">${escapeHtml(s)}</span>`).join('')}
+                                    </div>
+                                </div>
+                                <div class="bg-white/80 p-2.5 rounded-xl border border-emerald-100">
+                                    <span class="font-bold text-emerald-950 block mb-1">รายชื่อประเภทห้อง:</span>
+                                    <div class="flex flex-wrap gap-1">
+                                        ${roomTypes.map(t => `<span class="bg-emerald-100/90 text-emerald-800 px-2 py-0.5 rounded-full text-[11px] font-semibold">${escapeHtml(t)}</span>`).join('')}
+                                    </div>
+                                    <div class="mt-2 text-[11px] text-emerald-800">
+                                        <b>ประเภทผู้พัก:</b> <code>นักศึกษา</code> หรือ <code>บุคคลทั่วไป</code> (หรือปล่อยว่างได้)
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                            <button type="button" onclick="exportRoomsData('csv')"
+                                class="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 min-h-[46px]">
+                                <i class="fa-solid fa-file-csv text-lg"></i> ดาวน์โหลด CSV (UTF-8 BOM สำหรับ Excel)
+                            </button>
+                            <button type="button" onclick="exportRoomsData('xlsx')"
+                                class="flex-1 py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 min-h-[46px]">
+                                <i class="fa-solid fa-file-excel text-lg"></i> ดาวน์โหลด Excel (.xlsx)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: IMPORT -->
+                    <div id="csvPanel_import" class="${activeTab === 'import' ? '' : 'hidden'} space-y-6">
+                        <!-- Step 1: Upload File -->
+                        <div class="bg-white rounded-2xl shadow-xs border border-gray-200/90 p-5 md:p-6">
+                            <h2 class="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">1</span>
+                                เลือกไฟล์ที่ต้องการนำเข้า (.csv หรือ .xlsx)
+                            </h2>
+                            <div class="border-2 border-dashed border-gray-300 hover:border-emerald-500 rounded-2xl p-6 md:p-8 text-center transition bg-gray-50/50 cursor-pointer" onclick="document.getElementById('csvFileInput').click()">
+                                <input type="file" id="csvFileInput" accept=".csv, .xlsx, .xls" class="hidden" onchange="handleCsvFileSelected(event)">
+                                <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 text-2xl">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                                </div>
+                                <p class="text-sm md:text-base font-bold text-gray-800" id="csvUploadLabel">คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่</p>
+                                <p class="text-xs text-gray-500 mt-1">รองรับไฟล์ CSV (UTF-8) และ Excel (.xlsx) จากการส่งออก</p>
+                            </div>
+                        </div>
+
+                        <!-- Step 2: Field Mapping & Options (Shown after file loaded) -->
+                        <div id="csvFieldMappingCard" class="hidden bg-white rounded-2xl shadow-xs border border-gray-200/90 p-5 md:p-6 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h2 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">2</span>
+                                    เลือกคอลัมน์ที่ต้องการอัปเดตเข้าระบบ
+                                </h2>
+                                <span class="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-full" id="csvFileRowsBadge">พบ 0 แถว</span>
+                            </div>
+                            <p class="text-xs text-gray-500">เลือกเฉพาะคอลัมน์ที่คุณต้องการอัปเดต (ฟิลด์ที่ไม่เลือกจะคงค่าเดิมของห้องนั้นไว้ 100% ไม่ถูกเขียนทับ)</p>
+                            <div id="csvFieldCheckboxesContainer" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                <!-- Dynamic checkboxes -->
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Preview & Validation Results -->
+                        <div id="csvPreviewCard" class="hidden bg-white rounded-2xl shadow-xs border border-gray-200/90 p-5 md:p-6 space-y-5">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
+                                <div>
+                                    <h2 class="text-base font-bold text-gray-900 flex items-center gap-2">
+                                        <span class="w-6 h-6 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">3</span>
+                                        ผลการตรวจสอบความถูกต้อง (Validation & Preview)
+                                    </h2>
+                                    <p class="text-xs text-gray-500 mt-0.5">ระบบจะบล็อกการนำเข้าทั้งหมดหากมีข้อผิดพลาด เพื่อป้องกันข้อมูลห้องเสียหาย</p>
+                                </div>
+
+                                <!-- Filter Buttons -->
+                                <div class="flex bg-gray-100 p-1 rounded-xl text-xs font-bold self-start">
+                                    <button type="button" onclick="setCsvPreviewFilter('all')" id="btnFilter_all" class="px-3 py-1.5 rounded-lg bg-white shadow-xs text-gray-800">ทั้งหมด</button>
+                                    <button type="button" onclick="setCsvPreviewFilter('changed')" id="btnFilter_changed" class="px-3 py-1.5 rounded-lg text-emerald-700">เปลี่ยนแปลง</button>
+                                    <button type="button" onclick="setCsvPreviewFilter('error')" id="btnFilter_error" class="px-3 py-1.5 rounded-lg text-red-600">ข้อผิดพลาด</button>
+                                </div>
+                            </div>
+
+                            <!-- Stat Cards -->
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                                <div class="bg-gray-50 p-3 rounded-xl border border-gray-200">
+                                    <span class="text-xs text-gray-500 font-semibold block">ทั้งหมดในไฟล์</span>
+                                    <span class="text-lg md:text-xl font-black text-gray-900" id="stat_total">0</span>
+                                </div>
+                                <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-200">
+                                    <span class="text-xs text-emerald-700 font-semibold block">จะอัปเดตจริง</span>
+                                    <span class="text-lg md:text-xl font-black text-emerald-700" id="stat_changed">0</span>
+                                </div>
+                                <div class="bg-gray-50 p-3 rounded-xl border border-gray-200">
+                                    <span class="text-xs text-gray-500 font-semibold block">ข้อมูลเหมือนเดิม</span>
+                                    <span class="text-lg md:text-xl font-black text-gray-600" id="stat_unchanged">0</span>
+                                </div>
+                                <div class="bg-red-50 p-3 rounded-xl border border-red-200" id="statBox_errors">
+                                    <span class="text-xs text-red-700 font-semibold block">พบข้อผิดพลาด</span>
+                                    <span class="text-lg md:text-xl font-black text-red-600" id="stat_errors">0</span>
+                                </div>
+                            </div>
+
+                            <!-- Error Alert Box -->
+                            <div id="csvErrorAlertBox" class="hidden bg-red-50 border border-red-200 rounded-xl p-4 text-xs text-red-800">
+                                <div class="flex items-center gap-2 font-bold text-sm mb-1 text-red-900">
+                                    <i class="fa-solid fa-triangle-exclamation text-red-600 text-base"></i> ไม่สามารถนำเข้าได้: พบข้อมูลที่ไม่ตรงกับระบบ
+                                </div>
+                                <p>กรุณาแก้ไขแถวที่ระบุในตารางด้านล่างให้ถูกต้องตามค่าอ้างอิง แล้วอัปโหลดไฟล์ใหม่อีกครั้ง</p>
+                            </div>
+
+                            <!-- Preview Table -->
+                            <div class="border border-gray-200 rounded-xl overflow-hidden max-h-96 overflow-y-auto">
+                                <table class="w-full text-left text-xs text-gray-700 divide-y divide-gray-200">
+                                    <thead class="bg-gray-100 text-gray-600 font-bold sticky top-0 z-10">
+                                        <tr>
+                                            <th class="py-2.5 px-3">แถว</th>
+                                            <th class="py-2.5 px-3">เลขห้อง</th>
+                                            <th class="py-2.5 px-3">สถานะผลลัพธ์</th>
+                                            <th class="py-2.5 px-3">รายละเอียดการเปลี่ยนแปลง (เดิม ➔ ใหม่)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="csvPreviewTbody" class="divide-y divide-gray-100 bg-white">
+                                        <!-- Rows -->
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Commit Button -->
+                            <div class="pt-3 border-t flex flex-col sm:flex-row items-center justify-between gap-3">
+                                <span class="text-xs text-gray-500" id="csvCommitNote">ตรวจสอบข้อมูลก่อนกดยืนยัน</span>
+                                <button type="button" id="btnConfirmImportCsv" onclick="confirmExecuteImportCsv()" disabled
+                                    class="w-full sm:w-auto px-6 py-3 bg-gray-400 text-white font-bold rounded-xl cursor-not-allowed shadow-sm transition flex items-center justify-center gap-2 min-h-[46px]">
+                                    <i class="fa-solid fa-check"></i> ยืนยันนำเข้าข้อมูลห้อง
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('mainContent').innerHTML = html;
+            updateActiveNav('settings');
+        }
+
+        function switchCsvTab(tab) {
+            const expBtn = document.getElementById('csvTabBtn_export');
+            const impBtn = document.getElementById('csvTabBtn_import');
+            const expPanel = document.getElementById('csvPanel_export');
+            const impPanel = document.getElementById('csvPanel_import');
+
+            if (tab === 'export') {
+                expBtn.className = 'px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 bg-white text-emerald-700 shadow-xs';
+                impBtn.className = 'px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 text-gray-600 hover:text-gray-900';
+                expPanel.classList.remove('hidden');
+                impPanel.classList.add('hidden');
+            } else {
+                impBtn.className = 'px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 bg-white text-emerald-700 shadow-xs';
+                expBtn.className = 'px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 text-gray-600 hover:text-gray-900';
+                impPanel.classList.remove('hidden');
+                expPanel.classList.add('hidden');
+            }
+        }
+
+        function toggleAllCsvExportCheckboxes() {
+            const checkboxes = document.querySelectorAll('input[name="csv_exp_field"]:not([disabled])');
+            const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+            checkboxes.forEach(cb => cb.checked = !allChecked);
+        }
+
+        // --- Export Engine ---
+        function exportRoomsData(format = 'csv') {
+            const project = STATE.currentProject;
+            if (!project) return showToast('Error', 'กรุณาเลือกโครงการก่อน', 'error');
+
+            const bldgFilter = document.getElementById('csv_exp_building').value;
+            const statusFilter = document.getElementById('csv_exp_status').value;
+
+            const selectedFieldKeys = Array.from(document.querySelectorAll('input[name="csv_exp_field"]:checked')).map(cb => cb.value);
+            if (!selectedFieldKeys.includes('roomNo')) selectedFieldKeys.unshift('roomNo');
+
+            // Filter rooms
+            let rooms = (STATE.data || []).slice();
+            if (bldgFilter !== 'All') {
+                rooms = rooms.filter(r => parseRoomInfo(r.roomNo).building === bldgFilter);
+            }
+            if (statusFilter !== 'All') {
+                rooms = rooms.filter(r => (r.status || 'ห้องว่าง') === statusFilter);
+            }
+
+            if (rooms.length === 0) {
+                return showToast('Warning', 'ไม่พบข้อมูลห้องตามเงื่อนไขที่เลือก', 'warning');
+            }
+
+            // Sort rooms by building and room number
+            rooms.sort((a, b) => (a.roomNo || '').localeCompare(b.roomNo || '', undefined, { numeric: true }));
+
+            // Map rows based on selected field keys
+            const exportRows = rooms.map(r => {
+                const row = {};
+                const info = parseRoomInfo(r.roomNo);
+                const bldgName = info.building;
+                const bldgAlias = window.getBuildingAlias ? window.getBuildingAlias(bldgName) : '';
+
+                selectedFieldKeys.forEach(key => {
+                    if (key === 'roomNo') row['เลขห้อง'] = r.roomNo || '';
+                    else if (key === 'building') row['ตึก (อ้างอิง)'] = bldgAlias ? `${bldgName} (${bldgAlias})` : bldgName;
+                    else if (key === 'roomType') row['ประเภทห้อง'] = r.roomType || 'Standard';
+                    else if (key === 'status') row['สถานะ'] = r.status || 'ห้องว่าง';
+                    else if (key === 'roomPrice') row['ราคาห้อง'] = r.roomPrice !== undefined && r.roomPrice !== null ? r.roomPrice : '';
+                    else if (key === 'tenantType') row['ประเภทผู้พัก'] = r.tenantType || '';
+                    else if (key === 'moveInDate') row['วันที่เข้าอยู่/ตัดหนี'] = r.moveInDate || '';
+                    else if (key === 'bookingDuration') row['ระยะการจอง(วัน)'] = r.bookingDuration || '';
+                    else if (key === 'noBookingExpiry') row['ไม่กำหนดวันหมดจอง'] = r.noBookingExpiry ? 'Y' : 'N';
+                    else if (key === 'remark') row['หมายเหตุ'] = r.remark || '';
+                    else if (key === 'isSampleRoom') row['ห้องตัวอย่าง'] = r.isSampleRoom ? 'Y' : 'N';
+                });
+                return row;
+            });
+
+            const dateStr = new Date().toISOString().split('T')[0];
+            const safeProj = project.replace(/[^a-zA-Z0-9_\u0E00-\u0E7F-]/g, '_');
+            const safeBldg = bldgFilter === 'All' ? 'All' : bldgFilter.replace(/[^a-zA-Z0-9_\u0E00-\u0E7F-]/g, '_');
+            const filename = `Rooms_${safeProj}_${safeBldg}_${dateStr}`;
+
+            if (format === 'xlsx') {
+                if (typeof XLSX === 'undefined') return showToast('Error', 'ไลบรารี XLSX ไม่พร้อมใช้งาน', 'error');
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.json_to_sheet(exportRows);
+                XLSX.utils.book_append_sheet(wb, ws, 'Rooms');
+                XLSX.writeFile(wb, `${filename}.xlsx`);
+                showToast('สำเร็จ', `ส่งออก ${rooms.length} ห้องเป็นไฟล์ Excel เรียบร้อยแล้ว`, 'success');
+            } else {
+                // Export CSV with UTF-8 BOM (\uFEFF)
+                const headers = Object.keys(exportRows[0]);
+                const csvLines = [headers.map(escapeCsvValue).join(',')];
+                exportRows.forEach(row => {
+                    const line = headers.map(h => escapeCsvValue(row[h] !== undefined ? row[h] : '')).join(',');
+                    csvLines.push(line);
+                });
+
+                const csvContent = '\uFEFF' + csvLines.join('\r\n');
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${filename}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('สำเร็จ', `ส่งออก ${rooms.length} ห้องเป็นไฟล์ CSV เรียบร้อยแล้ว`, 'success');
+            }
+        }
+
+        function escapeCsvValue(val) {
+            const str = String(val === null || val === undefined ? '' : val);
+            if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+                return `"${str.replace(/"/g, '""')}"`;
+            }
+            return str;
+        }
+
+        // --- Import Engine (CSV RFC-4180 & XLSX) ---
+        function handleCsvFileSelected(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            document.getElementById('csvUploadLabel').textContent = `ไฟล์: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+            showLoading(true);
+
+            const isXlsx = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+
+            if (isXlsx) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+                        processRawImportedRows(jsonRows);
+                        showLoading(false);
+                    } catch (err) {
+                        showLoading(false);
+                        console.error(err);
+                        showToast('Error', 'ไม่สามารถอ่านไฟล์ Excel ได้: ' + err.message, 'error');
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const text = e.target.result;
+                        const jsonRows = parseCsvText(text);
+                        processRawImportedRows(jsonRows);
+                        showLoading(false);
+                    } catch (err) {
+                        showLoading(false);
+                        console.error(err);
+                        showToast('Error', 'ไม่สามารถแยกวิเคราะห์ไฟล์ CSV ได้: ' + err.message, 'error');
+                    }
+                };
+                reader.readAsText(file, 'utf-8');
+            }
+        }
+
+        // Robust RFC-4180 CSV Parser (handles multi-line values & escaped quotes)
+        function parseCsvText(text) {
+            // Remove BOM if present
+            if (text.charCodeAt(0) === 0xFEFF) {
+                text = text.substring(1);
+            }
+            const rows = [];
+            let currentRow = [];
+            let currentField = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < text.length; i++) {
+                const c = text[i];
+                const next = text[i + 1];
+
+                if (inQuotes) {
+                    if (c === '"') {
+                        if (next === '"') {
+                            currentField += '"';
+                            i++; // skip escaped quote
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        currentField += c;
+                    }
+                } else {
+                    if (c === '"') {
+                        inQuotes = true;
+                    } else if (c === ',') {
+                        currentRow.push(currentField);
+                        currentField = '';
+                    } else if (c === '\r') {
+                        if (next === '\n') i++;
+                        currentRow.push(currentField);
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentField = '';
+                    } else if (c === '\n') {
+                        currentRow.push(currentField);
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentField = '';
+                    } else {
+                        currentField += c;
+                    }
+                }
+            }
+            if (currentField || currentRow.length > 0) {
+                currentRow.push(currentField);
+                rows.push(currentRow);
+            }
+
+            if (rows.length < 2) return [];
+
+            const headers = rows[0].map(h => h.trim());
+            const jsonRows = [];
+            for (let r = 1; r < rows.length; r++) {
+                const row = rows[r];
+                // Skip empty lines
+                if (row.length === 1 && !row[0].trim()) continue;
+                const obj = {};
+                headers.forEach((h, idx) => {
+                    obj[h] = row[idx] !== undefined ? row[idx].trim() : '';
+                });
+                jsonRows.push(obj);
+            }
+            return jsonRows;
+        }
+
+        // Column Name Normalizer (Maps various English/Thai header aliases to system keys)
+        function normalizeColumnHeader(headerName) {
+            const h = String(headerName || '').trim().toLowerCase();
+            if (h === 'เลขห้อง' || h === 'roomno' || h === 'room' || h === 'ห้อง') return 'roomNo';
+            if (h.includes('ตึก') || h === 'building') return 'building';
+            if (h.includes('ประเภทห้อง') || h === 'roomtype' || h === 'type') return 'roomType';
+            if (h === 'สถานะ' || h === 'status') return 'status';
+            if (h.includes('ราคา') || h === 'price' || h === 'roomprice') return 'roomPrice';
+            if (h.includes('ผู้พัก') || h === 'tenanttype' || h === 'tenant') return 'tenantType';
+            if (h.includes('วัน') && (h.includes('เข้าอยู่') || h.includes('ตัดหนี') || h.includes('movein')) || h === 'moveindate') return 'moveInDate';
+            if (h.includes('ระยะ') && h.includes('จอง') || h === 'bookingduration') return 'bookingDuration';
+            if (h.includes('ไม่กำหนด') || h === 'nobookingexpiry') return 'noBookingExpiry';
+            if (h.includes('หมายเหตุ') || h === 'remark' || h === 'note') return 'remark';
+            if (h.includes('ตัวอย่าง') || h === 'issampleroom' || h === 'sample') return 'isSampleRoom';
+            return null;
+        }
+
+        function processRawImportedRows(rawRows) {
+            if (!rawRows || rawRows.length === 0) {
+                return showToast('Warning', 'ไม่พบข้อมูลในไฟล์ที่เลือก', 'warning');
+            }
+
+            // Identify present fields from raw rows headers
+            const sample = rawRows[0];
+            const presentFieldMap = {}; // systemKey -> originalHeader
+            Object.keys(sample).forEach(origHeader => {
+                const key = normalizeColumnHeader(origHeader);
+                if (key) presentFieldMap[key] = origHeader;
+            });
+
+            if (!presentFieldMap['roomNo']) {
+                return showToast('Error', 'ไม่พบคอลัมน์ "เลขห้อง" ในไฟล์ กรุณาตรวจสอบหัวตาราง', 'error');
+            }
+
+            // Map rows into standardized objects
+            const standardized = rawRows.map((raw, idx) => {
+                const item = { _rowIndex: idx + 2 };
+                Object.keys(presentFieldMap).forEach(key => {
+                    const orig = presentFieldMap[key];
+                    item[key] = raw[orig] !== undefined ? String(raw[orig]).trim() : '';
+                });
+                return item;
+            });
+
+            currentCsvImportState.parsedRows = standardized;
+
+            // Render field checkboxes in Step 2
+            const editableFields = CSV_FIELD_DEFS.filter(f => f.editable && presentFieldMap[f.key]);
+            currentCsvImportState.selectedFields = editableFields.map(f => f.key);
+
+            const container = document.getElementById('csvFieldCheckboxesContainer');
+            container.innerHTML = editableFields.map(f => `
+                <label class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-emerald-50/40 cursor-pointer transition text-xs font-medium text-gray-800">
+                    <input type="checkbox" onchange="onCsvFieldSelectionChanged()" name="csv_imp_field" value="${f.key}" checked class="rounded text-emerald-600 focus:ring-emerald-500 border-gray-300">
+                    <span>${f.label}</span>
+                </label>
+            `).join('');
+
+            document.getElementById('csvFileRowsBadge').textContent = `พบ ${standardized.length} แถว (${editableFields.length} คอลัมน์ที่ตรวจพบ)`;
+            document.getElementById('csvFieldMappingCard').classList.remove('hidden');
+
+            // Run validation and render preview
+            runCsvValidationAndPreview();
+        }
+
+        function onCsvFieldSelectionChanged() {
+            const checked = Array.from(document.querySelectorAll('input[name="csv_imp_field"]:checked')).map(cb => cb.value);
+            currentCsvImportState.selectedFields = checked;
+            runCsvValidationAndPreview();
+        }
+
+        // Strict Validation Engine
+        function runCsvValidationAndPreview() {
+            const projectRooms = STATE.data || [];
+            const roomMap = new Map(projectRooms.map(r => [r.roomNo, r]));
+            const validStatusSet = new Set(
+                (STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0)
+                    ? STATE.projectRoomStatuses.map(s => s.name)
+                    : ['ห้องว่าง', 'ห้องจอง', 'ไม่ว่าง', 'ปรับปรุง', 'ห้องออกคืนประกัน', 'ห้องตัดหนี']
+            );
+            const validRoomTypeSet = new Set(
+                (STATE.projectRoomTypes && STATE.projectRoomTypes.length > 0)
+                    ? STATE.projectRoomTypes.map(t => t.name)
+                    : ['Standard']
+            );
+
+            const selectedFields = currentCsvImportState.selectedFields;
+            const seenRoomNos = new Set();
+            const validated = [];
+
+            let changedCount = 0;
+            let unchangedCount = 0;
+            let errorCount = 0;
+
+            currentCsvImportState.parsedRows.forEach(row => {
+                const roomNo = row.roomNo;
+                const errors = [];
+                const changes = [];
+
+                // 1. Validate roomNo
+                if (!roomNo) {
+                    errors.push('ไม่มีเลขห้อง');
+                } else if (seenRoomNos.has(roomNo)) {
+                    errors.push(`เลขห้องซ้ำในไฟล์ (${roomNo})`);
+                } else {
+                    seenRoomNos.add(roomNo);
+                }
+
+                const existing = roomMap.get(roomNo);
+                if (roomNo && !existing) {
+                    errors.push(`ไม่พบห้อง ${roomNo} ในโครงการ ${STATE.currentProject}`);
+                }
+
+                // Cleaned update payload
+                const updatePayload = { roomNo: roomNo };
+
+                if (existing) {
+                    // 2. Validate roomType
+                    if (selectedFields.includes('roomType') && row.roomType !== undefined) {
+                        const val = row.roomType.trim();
+                        if (val && !validRoomTypeSet.has(val)) {
+                            errors.push(`ประเภทห้องไม่ถูกต้อง: "${val}" (ต้องเป็น: ${Array.from(validRoomTypeSet).join(', ')})`);
+                        } else {
+                            const finalType = val || 'Standard';
+                            updatePayload.roomType = finalType;
+                            if (finalType !== (existing.roomType || 'Standard')) {
+                                changes.push({ field: 'ประเภทห้อง', old: existing.roomType || 'Standard', new: finalType });
+                            }
+                        }
+                    }
+
+                    // 3. Validate status
+                    if (selectedFields.includes('status') && row.status !== undefined) {
+                        let val = row.status.trim();
+                        // Auto normalize typo
+                        if (val === 'โอนกรมสิทธิ์' || val === 'ห้องโอนกรมสิทธิ์') val = 'โอนกรรมสิทธิ์';
+                        if (val === 'ว่าง') val = 'ห้องว่าง';
+                        if (val === 'จอง') val = 'ห้องจอง';
+
+                        if (val && !validStatusSet.has(val)) {
+                            errors.push(`สถานะไม่ถูกต้อง: "${val}" (ต้องเป็น: ${Array.from(validStatusSet).join(', ')})`);
+                        } else {
+                            const finalStatus = val || 'ห้องว่าง';
+                            updatePayload.status = finalStatus;
+                            if (finalStatus !== (existing.status || 'ห้องว่าง')) {
+                                changes.push({ field: 'สถานะ', old: existing.status || 'ห้องว่าง', new: finalStatus });
+                            }
+                        }
+                    }
+
+                    // 4. Validate roomPrice
+                    if (selectedFields.includes('roomPrice') && row.roomPrice !== undefined && row.roomPrice !== '') {
+                        const cleanPrice = String(row.roomPrice).replace(/,/g, '').trim();
+                        const num = parseFloat(cleanPrice);
+                        if (isNaN(num) || num < 0) {
+                            errors.push(`ราคาห้องต้องเป็นตัวเลข >= 0 (ระบุ: "${row.roomPrice}")`);
+                        } else {
+                            updatePayload.roomPrice = num;
+                            const oldPrice = parseFloat(existing.roomPrice) || 0;
+                            if (num !== oldPrice) {
+                                changes.push({ field: 'ราคาห้อง', old: `฿${oldPrice.toLocaleString()}`, new: `฿${num.toLocaleString()}` });
+                            }
+                        }
+                    }
+
+                    // 5. Validate tenantType
+                    if (selectedFields.includes('tenantType') && row.tenantType !== undefined) {
+                        const val = row.tenantType.trim();
+                        if (val && val !== 'นักศึกษา' && val !== 'บุคคลทั่วไป') {
+                            errors.push(`ประเภทผู้พักไม่ถูกต้อง: "${val}" (ต้องเป็น "นักศึกษา" หรือ "บุคคลทั่วไป" หรือว่าง)`);
+                        } else {
+                            updatePayload.tenantType = val;
+                            if (val !== (existing.tenantType || '')) {
+                                changes.push({ field: 'ประเภทผู้พัก', old: existing.tenantType || '-', new: val || '-' });
+                            }
+                        }
+                    }
+
+                    // 6. Validate moveInDate
+                    if (selectedFields.includes('moveInDate') && row.moveInDate !== undefined && row.moveInDate !== '') {
+                        const normalizedDate = normalizeDateString(row.moveInDate);
+                        if (!normalizedDate) {
+                            errors.push(`รูปแบบวันที่ไม่ถูกต้อง: "${row.moveInDate}" (ต้องเป็น YYYY-MM-DD หรือ วว/ดด/ปปปป)`);
+                        } else {
+                            updatePayload.moveInDate = normalizedDate;
+                            if (normalizedDate !== (existing.moveInDate || '')) {
+                                changes.push({ field: 'วันที่', old: existing.moveInDate || '-', new: normalizedDate });
+                            }
+                        }
+                    }
+
+                    // 7. Validate bookingDuration
+                    if (selectedFields.includes('bookingDuration') && row.bookingDuration !== undefined) {
+                        const val = String(row.bookingDuration).trim();
+                        updatePayload.bookingDuration = val;
+                        if (val !== String(existing.bookingDuration || '')) {
+                            changes.push({ field: 'ระยะการจอง', old: existing.bookingDuration ? `${existing.bookingDuration} วัน` : '-', new: val ? `${val} วัน` : '-' });
+                        }
+                    }
+
+                    // 8. Validate noBookingExpiry
+                    if (selectedFields.includes('noBookingExpiry') && row.noBookingExpiry !== undefined) {
+                        const valUpper = String(row.noBookingExpiry).trim().toUpperCase();
+                        const boolVal = valUpper === 'Y' || valUpper === 'YES' || valUpper === 'TRUE' || valUpper === '1';
+                        updatePayload.noBookingExpiry = boolVal;
+                        if (boolVal !== Boolean(existing.noBookingExpiry)) {
+                            changes.push({ field: 'ไม่กำหนดวันหมดจอง', old: existing.noBookingExpiry ? 'ใช่' : 'ไม่ใช่', new: boolVal ? 'ใช่' : 'ไม่ใช่' });
+                        }
+                    }
+
+                    // 9. Validate remark
+                    if (selectedFields.includes('remark') && row.remark !== undefined) {
+                        const val = String(row.remark).trim();
+                        updatePayload.remark = val;
+                        if (val !== String(existing.remark || '').trim()) {
+                            changes.push({ field: 'หมายเหตุ', old: existing.remark || '(ว่าง)', new: val || '(ว่าง)' });
+                        }
+                    }
+
+                    // 10. Validate isSampleRoom
+                    if (selectedFields.includes('isSampleRoom') && row.isSampleRoom !== undefined) {
+                        const valUpper = String(row.isSampleRoom).trim().toUpperCase();
+                        const boolVal = valUpper === 'Y' || valUpper === 'YES' || valUpper === 'TRUE' || valUpper === '1';
+                        updatePayload.isSampleRoom = boolVal;
+                        if (boolVal !== Boolean(existing.isSampleRoom)) {
+                            changes.push({ field: 'ห้องตัวอย่าง', old: existing.isSampleRoom ? 'ใช่' : 'ไม่ใช่', new: boolVal ? 'ใช่' : 'ไม่ใช่' });
+                        }
+                    }
+                }
+
+                const hasError = errors.length > 0;
+                const isChanged = !hasError && changes.length > 0;
+
+                if (hasError) errorCount++;
+                else if (isChanged) changedCount++;
+                else unchangedCount++;
+
+                validated.push({
+                    rowIndex: row._rowIndex,
+                    roomNo: roomNo,
+                    hasError: hasError,
+                    errors: errors,
+                    isChanged: isChanged,
+                    changes: changes,
+                    updatePayload: updatePayload
+                });
+            });
+
+            currentCsvImportState.validatedRows = validated;
+            currentCsvImportState.diffSummary = {
+                total: validated.length,
+                changed: changedCount,
+                unchanged: unchangedCount,
+                errors: errorCount
+            };
+
+            // Update Stats Display
+            document.getElementById('stat_total').textContent = validated.length;
+            document.getElementById('stat_changed').textContent = changedCount;
+            document.getElementById('stat_unchanged').textContent = unchangedCount;
+            document.getElementById('stat_errors').textContent = errorCount;
+
+            const errAlert = document.getElementById('csvErrorAlertBox');
+            const btnConfirm = document.getElementById('btnConfirmImportCsv');
+            const note = document.getElementById('csvCommitNote');
+
+            if (errorCount > 0) {
+                errAlert.classList.remove('hidden');
+                btnConfirm.disabled = true;
+                btnConfirm.className = 'w-full sm:w-auto px-6 py-3 bg-gray-300 text-gray-500 font-bold rounded-xl cursor-not-allowed shadow-none transition flex items-center justify-center gap-2 min-h-[46px]';
+                note.innerHTML = `<span class="text-red-600 font-bold">⚠️ บล็อกการนำเข้า: พบข้อผิดพลาด ${errorCount} แถว (ต้องแก้ไขให้ถูกต้องครบ 100%)</span>`;
+            } else if (changedCount === 0) {
+                errAlert.classList.add('hidden');
+                btnConfirm.disabled = true;
+                btnConfirm.className = 'w-full sm:w-auto px-6 py-3 bg-gray-300 text-gray-500 font-bold rounded-xl cursor-not-allowed shadow-none transition flex items-center justify-center gap-2 min-h-[46px]';
+                note.textContent = 'ข้อมูลในไฟล์ตรงกับระบบอยู่แล้ว (ไม่มีการเปลี่ยนแปลง)';
+            } else {
+                errAlert.classList.add('hidden');
+                btnConfirm.disabled = false;
+                btnConfirm.className = 'w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 min-h-[46px]';
+                note.innerHTML = `<span class="text-emerald-700 font-bold">✓ พร้อมนำเข้าข้อมูล ${changedCount} ห้อง (ปลอดภัย 100%)</span>`;
+            }
+
+            document.getElementById('csvPreviewCard').classList.remove('hidden');
+            renderCsvPreviewTbody();
+        }
+
+        function setCsvPreviewFilter(mode) {
+            currentCsvImportState.filterMode = mode;
+            ['all', 'changed', 'error'].forEach(m => {
+                const btn = document.getElementById(`btnFilter_${m}`);
+                if (m === mode) {
+                    btn.className = 'px-3 py-1.5 rounded-lg bg-white shadow-xs font-bold ' + (m === 'error' ? 'text-red-600' : m === 'changed' ? 'text-emerald-700' : 'text-gray-800');
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg font-medium text-gray-500 hover:text-gray-800';
+                }
+            });
+            renderCsvPreviewTbody();
+        }
+
+        function renderCsvPreviewTbody() {
+            const tbody = document.getElementById('csvPreviewTbody');
+            const mode = currentCsvImportState.filterMode;
+            let rows = currentCsvImportState.validatedRows || [];
+
+            if (mode === 'changed') rows = rows.filter(r => r.isChanged);
+            else if (mode === 'error') rows = rows.filter(r => r.hasError);
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-gray-400">ไม่พบรายการในตัวกรองนี้</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rows.map(r => {
+                let statusBadge = '';
+                let rowBg = '';
+                if (r.hasError) {
+                    statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700"><i class="fa-solid fa-circle-xmark"></i> ผิดพลาด</span>';
+                    rowBg = 'bg-red-50/30';
+                } else if (r.isChanged) {
+                    statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-pen"></i> แก้ไข</span>';
+                    rowBg = 'bg-emerald-50/20';
+                } else {
+                    statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600"><i class="fa-solid fa-check"></i> ไม่เปลี่ยน</span>';
+                }
+
+                let detailsHtml = '';
+                if (r.hasError) {
+                    detailsHtml = `<div class="text-red-600 font-semibold space-y-0.5">${r.errors.map(e => `<div>• ${escapeHtml(e)}</div>`).join('')}</div>`;
+                } else if (r.isChanged) {
+                    detailsHtml = `
+                        <div class="space-y-1">
+                            ${r.changes.map(c => `
+                                <div class="flex items-center gap-1.5 text-xs">
+                                    <span class="font-bold text-gray-700 w-24 shrink-0">${c.field}:</span>
+                                    <span class="text-gray-400 line-through truncate max-w-[150px]">${escapeHtml(c.old)}</span>
+                                    <i class="fa-solid fa-arrow-right text-[10px] text-gray-400"></i>
+                                    <span class="font-bold text-emerald-700 truncate max-w-[200px]">${escapeHtml(c.new)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                } else {
+                    detailsHtml = '<span class="text-gray-400 italic">ข้อมูลเหมือนในระบบ</span>';
+                }
+
+                return `
+                    <tr class="${rowBg} hover:bg-gray-50/80 transition">
+                        <td class="py-2.5 px-3 font-mono text-gray-400">${r.rowIndex}</td>
+                        <td class="py-2.5 px-3 font-bold text-gray-900">${escapeHtml(r.roomNo || '-')}</td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">${statusBadge}</td>
+                        <td class="py-2.5 px-3">${detailsHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function normalizeDateString(val) {
+            if (!val) return '';
+            const s = String(val).trim();
+            // YYYY-MM-DD
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            // DD/MM/YYYY
+            const m1 = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+            if (m1) {
+                const day = m1[1].padStart(2, '0');
+                const month = m1[2].padStart(2, '0');
+                let year = parseInt(m1[3]);
+                if (year > 2400) year -= 543; // Buddhist Era conversion
+                return `${year}-${month}-${day}`;
+            }
+            // Excel serial date number
+            const num = Number(s);
+            if (!isNaN(num) && num > 20000 && num < 60000) {
+                const utcDays = Math.floor(num - 25569);
+                const utcValue = utcDays * 86400;
+                const dateInfo = new Date(utcValue * 1000);
+                return dateInfo.toISOString().split('T')[0];
+            }
+            return null;
+        }
+
+        // Execute Bulk Import
+        async function confirmExecuteImportCsv() {
+            const summary = currentCsvImportState.diffSummary;
+            if (summary.errors > 0) {
+                return showToast('Error', 'ไม่สามารถนำเข้าได้เนื่องจากยังมีข้อผิดพลาดในไฟล์', 'error');
+            }
+            if (summary.changed === 0) {
+                return showToast('Info', 'ไม่มีข้อมูลที่ต้องอัปเดต', 'info');
+            }
+
+            const changedRows = currentCsvImportState.validatedRows.filter(r => r.isChanged);
+            const updates = changedRows.map(r => r.updatePayload);
+            const selectedFields = currentCsvImportState.selectedFields;
+            const project = STATE.currentProject;
+
+            showConfirmModal(
+                'ยืนยันนำเข้าข้อมูลห้อง',
+                `คุณต้องการอัปเดตข้อมูลห้องจำนวน <b>${updates.length} ห้อง</b> ในโครงการ <b>${escapeHtml(project)}</b> ใช่หรือไม่?<br><br>
+                <div class="text-xs text-gray-600 bg-gray-50 p-2.5 rounded-lg border">
+                    <b>คอลัมน์ที่จะอัปเดต:</b> ${selectedFields.map(f => {
+                        const def = CSV_FIELD_DEFS.find(d => d.key === f);
+                        return def ? def.label : f;
+                    }).join(', ')}
+                </div>`,
+                async () => {
+                    showLoading(true);
+                    try {
+                        const res = await handleBulkImportRoomsFirebase(project, updates, selectedFields, STATE.user);
+                        showLoading(false);
+                        if (res.success) {
+                            showToast('สำเร็จ', `อัปเดตข้อมูล ${res.updatedCount} ห้องเรียบร้อยแล้ว`, 'success');
+                            // Reset state & refresh view
+                            currentCsvImportState.parsedRows = [];
+                            currentCsvImportState.validatedRows = [];
+                            document.getElementById('csvFileInput').value = '';
+                            renderSettingsRoomCsv('import');
+                        } else {
+                            showToast('ผิดพลาด', res.message || 'เกิดข้อผิดพลาดในการนำเข้า', 'error');
+                        }
+                    } catch (err) {
+                        showLoading(false);
+                        console.error(err);
+                        showToast('Error', err.message || 'เกิดข้อผิดพลาด', 'error');
+                    }
+                },
+                'fa-file-import',
+                'bg-emerald-600'
             );
         }
 
