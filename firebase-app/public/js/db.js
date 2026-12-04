@@ -16,35 +16,76 @@
  */
 async function handleLoginFirebase(username, password) {
     try {
-        // ค้นหา user document ที่ username ตรงกัน
-        const usersRef = db.collection('users');
-        const snapshot = await usersRef.where('username', '==', username).limit(1).get();
-
-        if (snapshot.empty) {
-            return { success: false, message: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" };
+        if (window.authPersistenceReady) {
+            try { await window.authPersistenceReady; } catch (e) {}
         }
 
-        const userDoc = snapshot.docs[0];
+        const cleanInput = String(username || '').trim();
+        const rawPassword = String(password || '');
+        if (!cleanInput || !rawPassword) {
+            return { success: false, message: "กรุณากรอกชื่อผู้ใช้และรหัสผ่าน" };
+        }
+
+        const usersRef = db.collection('users');
+        let userDoc = null;
+
+        // 1. Exact username match (fast path)
+        let snapshot = await usersRef.where('username', '==', cleanInput).limit(1).get();
+        if (!snapshot.empty) {
+            userDoc = snapshot.docs[0];
+        }
+
+        // 2. Direct email match if user typed an email address
+        if (!userDoc && cleanInput.includes('@')) {
+            snapshot = await usersRef.where('email', '==', cleanInput).limit(1).get();
+            if (!snapshot.empty) {
+                userDoc = snapshot.docs[0];
+            }
+        }
+
+        // 3. Case-insensitive & trimmed fallback (prevents mobile auto-capitalize / trailing space failures)
+        if (!userDoc) {
+            const lowerInput = cleanInput.toLowerCase();
+            const allUsersSnap = await usersRef.get();
+            userDoc = allUsersSnap.docs.find(d => {
+                const u = d.data() || {};
+                const uName = String(u.username || '').trim().toLowerCase();
+                const uEmail = String(u.email || '').trim().toLowerCase();
+                return uName === lowerInput || (uEmail && uEmail === lowerInput);
+            }) || null;
+        }
+
+        if (!userDoc) {
+            return { success: false, message: "ไม่พบบัญชีผู้ใช้นี้ในระบบ กรุณาตรวจสอบชื่อผู้ใช้" };
+        }
+
         const userData = userDoc.data();
 
         if (userData.status !== 'Active') {
-            return { success: false, message: "บัญชีของคุณยังไม่ได้รับการอนุมัติ" };
+            return { success: false, message: "บัญชีของคุณยังไม่ได้รับการอนุมัติหรือถูกระงับการใช้งาน" };
         }
 
         // Login ผ่าน Firebase Auth ด้วย email
-        const email = userData.email;
+        const email = String(userData.email || '').trim();
+        if (!email || !email.includes('@')) {
+            return { success: false, message: "บัญชีนี้ยังไม่ได้ตั้งค่าอีเมลที่ถูกต้อง กรุณาติดต่อ Admin เพื่อเพิ่มอีเมลในหน้าจัดการผู้ใช้" };
+        }
+
         try {
-            await auth.signInWithEmailAndPassword(email, password);
+            await auth.signInWithEmailAndPassword(email, rawPassword);
         } catch (authError) {
             // JIT Migration: หากยังไม่มีบัญชีใน Firebase Auth แต่มีใน Firestore และรหัสผ่านตรงกัน
             if ((authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential')
-                && userData.password && userData.password === password) {
+                && userData.password && String(userData.password) === rawPassword) {
                 try {
                     // สร้างบัญชีให้ใหม่ทันทีและทำการล็อกอินอัตโนมัติ
-                    await auth.createUserWithEmailAndPassword(email, password);
+                    await auth.createUserWithEmailAndPassword(email, rawPassword);
                 } catch (createError) {
                     if (createError.code === 'auth/weak-password') {
-                        return { success: false, message: "รหัสผ่านเดิมสั้นเกินไป (ต้องมี 6 ตัวอักษรขึ้นไป) กรุณาติดต่อแอดมินหรือสมัครสมาชิกใหม่" };
+                        return { success: false, message: "รหัสผ่านเดิมสั้นเกินไป (ต้องมี 6 ตัวอักษรขึ้นไป) กรุณาติดต่อแอดมินหรือใช้เมนู ลืมรหัสผ่าน" };
+                    }
+                    if (createError.code === 'auth/email-already-in-use') {
+                        return { success: false, message: "รหัสผ่านไม่ถูกต้อง (อีเมลนี้มีบัญชีอยู่แล้ว กรุณาใช้รหัสผ่านจริงหรือกด ลืมรหัสผ่าน)" };
                     }
                     throw createError;
                 }
@@ -59,7 +100,7 @@ async function handleLoginFirebase(username, password) {
                 id: userDoc.id,
                 name: userData.username,
                 role: userData.role,
-                projects: userData.role === 'Admin' ? PROJECTS : (userData.access || [])
+                projects: userData.role === 'Admin' ? PROJECTS : (Array.isArray(userData.access) ? userData.access : [])
             }
         };
     } catch (error) {
@@ -77,6 +118,15 @@ async function handleLoginFirebase(username, password) {
         if (error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
             return { success: false, message: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" };
         }
+        if (error.code === 'auth/too-many-requests') {
+            return { success: false, message: "พยายามเข้าสู่ระบบผิดหลายครั้งเกินไป กรุณารอสักครู่หรือกด ลืมรหัสผ่าน" };
+        }
+        if (error.code === 'auth/network-request-failed') {
+            return { success: false, message: "ไม่สามารถเชื่อมต่อเครือข่ายได้ กรุณาตรวจสอบอินเทอร์เน็ต" };
+        }
+        if (error.code === 'auth/invalid-email') {
+            return { success: false, message: "รูปแบบอีเมลของบัญชีนี้ไม่ถูกต้อง กรุณาติดต่อ Admin" };
+        }
         return { success: false, message: error.message };
     }
 }
@@ -86,26 +136,32 @@ async function handleLoginFirebase(username, password) {
  */
 async function handleRegisterFirebase(username, password, email) {
     try {
-        // ตรวจสอบ username ซ้ำ
-        const existing = await db.collection('users').where('username', '==', username).limit(1).get();
-        if (!existing.empty) {
-            return { success: false, message: "ชื่อผู้ใช้นี้ถูกใช้ไปแล้ว" };
+        const cleanUsername = String(username || '').trim();
+        const cleanEmail = String(email || '').trim();
+        if (!cleanUsername || !cleanEmail || !password) {
+            return { success: false, message: "กรุณากรอกข้อมูลให้ครบถ้วน" };
+        }
+        if (password.length < 6) {
+            return { success: false, message: "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร" };
         }
 
-        // ตรวจสอบ email ซ้ำ
-        const existingEmail = await db.collection('users').where('email', '==', email).limit(1).get();
-        if (!existingEmail.empty) {
+        // ตรวจสอบ username และ email ซ้ำ (ไม่สนตัวพิมพ์เล็ก-ใหญ่)
+        const allUsers = await db.collection('users').get();
+        if (allUsers.docs.some(d => String(d.data().username || '').trim().toLowerCase() === cleanUsername.toLowerCase())) {
+            return { success: false, message: "ชื่อผู้ใช้นี้ถูกใช้ไปแล้ว" };
+        }
+        if (allUsers.docs.some(d => String(d.data().email || '').trim().toLowerCase() === cleanEmail.toLowerCase())) {
             return { success: false, message: "อีเมลนี้ถูกใช้ไปแล้ว กรุณาใช้อีเมลอื่น" };
         }
 
         // สร้าง Firebase Auth user
-        const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+        const userCredential = await auth.createUserWithEmailAndPassword(cleanEmail, password);
         const uid = userCredential.user.uid;
 
         // สร้าง user document ใน Firestore
         await db.collection('users').doc(uid).set({
-            username: username,
-            email: email,
+            username: cleanUsername,
+            email: cleanEmail,
             role: 'Project User',
             access: PROJECTS, // Default: access ทุกโครงการ
             status: 'Active',
@@ -222,35 +278,85 @@ async function handleManageUserFirebase(action, userData, user) {
 
     try {
         if (action === 'add') {
-            // Check duplicate username
-            const existing = await db.collection('users').where('username', '==', userData.username).limit(1).get();
-            if (!existing.empty) {
-                return { success: false, message: "ชื่อผู้ใช้นี้มีอยู่แล้ว" };
+            const cleanUsername = String(userData.username || '').trim();
+            const cleanEmail = String(userData.email || '').trim();
+            const rawPassword = String(userData.password || '');
+
+            if (!cleanUsername) {
+                return { success: false, message: "กรุณาระบุชื่อผู้ใช้" };
+            }
+            if (!cleanEmail || !cleanEmail.includes('@')) {
+                return { success: false, message: "กรุณาระบุอีเมลที่ถูกต้อง (จำเป็นสำหรับการล็อกอินผ่าน Firebase Auth)" };
+            }
+            if (!rawPassword || rawPassword.length < 6) {
+                return { success: false, message: "กรุณากำหนดรหัสผ่านอย่างน้อย 6 ตัวอักษร" };
             }
 
-            // Note: Admin ต้องสร้าง Firebase Auth user ผ่าน Admin SDK (server-side)
-            // ตอนนี้เก็บใน Firestore ก่อน — user จะต้อง register เอง
-            const newId = 'U' + Date.now();
-            await db.collection('users').doc(newId).set({
-                username: userData.username,
-                email: userData.email || '',
+            // Check duplicate username or email (case-insensitive)
+            const allUsersSnap = await db.collection('users').get();
+            const dupUsername = allUsersSnap.docs.some(d => String(d.data().username || '').trim().toLowerCase() === cleanUsername.toLowerCase());
+            if (dupUsername) {
+                return { success: false, message: "ชื่อผู้ใช้นี้มีอยู่แล้ว" };
+            }
+            const dupEmail = allUsersSnap.docs.some(d => String(d.data().email || '').trim().toLowerCase() === cleanEmail.toLowerCase());
+            if (dupEmail) {
+                return { success: false, message: "อีเมลนี้ถูกใช้ไปแล้ว กรุณาใช้อีเมลอื่น" };
+            }
+
+            // Create real Firebase Auth user via a temporary Secondary App so the current Admin stays signed in!
+            let newUid = 'U' + Date.now();
+            let secondaryApp = null;
+            try {
+                const appName = 'AdminUserCreator_' + Date.now();
+                secondaryApp = firebase.initializeApp(firebaseConfig, appName);
+                const secondaryAuth = secondaryApp.auth();
+                await secondaryAuth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(() => {});
+                const cred = await secondaryAuth.createUserWithEmailAndPassword(cleanEmail, rawPassword);
+                if (cred && cred.user && cred.user.uid) {
+                    newUid = cred.user.uid;
+                }
+                await secondaryAuth.signOut().catch(() => {});
+            } catch (authCreateErr) {
+                if (authCreateErr.code === 'auth/email-already-in-use') {
+                    return { success: false, message: "อีเมลนี้มีบัญชีอยู่ใน Firebase Authentication แล้ว กรุณาใช้อีเมลอื่น" };
+                }
+                if (authCreateErr.code === 'auth/weak-password') {
+                    return { success: false, message: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร" };
+                }
+                if (authCreateErr.code === 'auth/invalid-email') {
+                    return { success: false, message: "รูปแบบอีเมลไม่ถูกต้อง" };
+                }
+                throw authCreateErr;
+            } finally {
+                if (secondaryApp) {
+                    await secondaryApp.delete().catch(() => {});
+                }
+            }
+
+            await db.collection('users').doc(newUid).set({
+                username: cleanUsername,
+                email: cleanEmail,
                 role: userData.role,
                 access: userData.access ? userData.access.split(',').map(s => s.trim()).filter(s => s) : [],
                 status: userData.status || 'Active',
                 createdAt: firebase.firestore.FieldValue.serverTimestamp()
             });
-            return { success: true, message: "เพิ่มผู้ใช้เรียบร้อย" };
+            return { success: true, message: "เพิ่มผู้ใช้และสร้างบัญชีล็อกอินเรียบร้อยแล้ว" };
 
         } else if (action === 'edit') {
             const userRef = db.collection('users').doc(userData.id);
+            const cleanUsername = String(userData.username || '').trim();
+            const cleanEmail = String(userData.email || '').trim();
             const updateData = {
-                username: userData.username,
-                email: userData.email,
+                username: cleanUsername,
                 role: userData.role,
                 access: userData.access ? userData.access.split(',').map(s => s.trim()).filter(s => s) : [],
                 status: userData.status
             };
-            // Don't update password here (handled by Firebase Auth)
+            // Only update email if provided (never wipe existing email to blank)
+            if (cleanEmail) {
+                updateData.email = cleanEmail;
+            }
             await userRef.update(updateData);
             return { success: true, message: "แก้ไขข้อมูลเรียบร้อย" };
 
@@ -1725,7 +1831,8 @@ async function handleGetCardGroupsFirebase(project) {
 
         return { success: true, cardGroups: map };
     } catch (error) {
-        return { success: true, cardGroups: {} };
+        console.error('[handleGetCardGroupsFirebase]', error);
+        return { success: false, message: error.message, cardGroups: {} };
     }
 }
 
@@ -1784,7 +1891,7 @@ async function handleGetSummaryCardsFirebase(project) {
         return { success: true, summaryCards: cards };
     } catch (error) {
         console.error('[handleGetSummaryCardsFirebase]', error);
-        return { success: true, summaryCards: [] };
+        return { success: false, message: error.message, summaryCards: [] };
     }
 }
 
@@ -1854,7 +1961,7 @@ async function handleGetCardOrderFirebase(project) {
         };
     } catch (error) {
         console.error('[handleGetCardOrderFirebase]', error);
-        return { success: true, order: [], hiddenCards: [] };
+        return { success: false, message: error.message, order: [], hiddenCards: [] };
     }
 }
 

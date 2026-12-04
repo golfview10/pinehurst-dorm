@@ -26,9 +26,16 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
 
-// Set auth persistence to LOCAL — session survives browser restart
-auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
-    .catch(err => console.warn('[Auth Persistence]', err));
+// Set auth persistence with safe fallback for Incognito / In-App Browsers (LINE, Facebook, Safari)
+window.authPersistenceReady = auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+    .catch(err => {
+        console.warn('[Auth Persistence] LOCAL failed, falling back to SESSION:', err);
+        return auth.setPersistence(firebase.auth.Auth.Persistence.SESSION)
+            .catch(err2 => {
+                console.warn('[Auth Persistence] SESSION failed, falling back to NONE:', err2);
+                return auth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(() => {});
+            });
+    });
 
 // Offline persistence disabled.
 // The Mega-Document architecture already reduces reads by 99%,

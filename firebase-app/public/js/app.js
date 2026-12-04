@@ -149,29 +149,43 @@ window.SafeStorage = {
         }
 
         // --- Auth & Init (Firebase Version) ---
+        let _isManualLoginInProgress = false;
+        let _initializedSessionUid = null;
+
         async function handleLogin(e) {
             e.preventDefault();
-            showLoading(true);
-            const username = document.getElementById('username').value;
-            const password = document.getElementById('password').value;
-            const res = await handleLoginFirebase(username, password);
-            showLoading(false);
-            if (res.success) {
-                STATE.user = res.user;
-                window.SafeStorage.setItem('dms_user', JSON.stringify(res.user));
-                window.SafeStorage.setItem('dms_login_time', Date.now().toString());
-                initApp();
-            } else {
-                showToast('Login Failed', res.message, 'error');
+            if (_isManualLoginInProgress) return;
+            _isManualLoginInProgress = true;
+            showLoading(true, 'กำลังเข้าสู่ระบบ...');
+            try {
+                const username = document.getElementById('username').value.trim();
+                const password = document.getElementById('password').value;
+                const res = await handleLoginFirebase(username, password);
+                showLoading(false);
+                if (res.success) {
+                    STATE.user = res.user;
+                    window.SafeStorage.setItem('dms_user', JSON.stringify(res.user));
+                    window.SafeStorage.setItem('dms_login_time', Date.now().toString());
+                    const uid = (auth.currentUser && auth.currentUser.uid) || res.user.id || 'signed_in';
+                    _initializedSessionUid = uid;
+                    await initApp();
+                } else {
+                    showToast('Login Failed', res.message, 'error');
+                }
+            } catch (err) {
+                showLoading(false);
+                showToast('Login Failed', err.message || 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ', 'error');
+            } finally {
+                _isManualLoginInProgress = false;
             }
         }
 
         async function handleRegister(e) {
             e.preventDefault();
-            showLoading(true);
-            const username = document.getElementById('reg_username').value;
+            showLoading(true, 'กำลังลงทะเบียน...');
+            const username = document.getElementById('reg_username').value.trim();
             const password = document.getElementById('reg_password').value;
-            const email = document.getElementById('reg_email').value;
+            const email = document.getElementById('reg_email').value.trim();
             const res = await handleRegisterFirebase(username, password, email);
             showLoading(false);
             if (res.success) {
@@ -185,78 +199,67 @@ window.SafeStorage = {
 
         function saveSession(user) { window.SafeStorage.setItem('dms_user', JSON.stringify(user)); }
 
-        function checkSession() {
-            // 3-day session expiry check
+        async function checkSession() {
+            if (window.authPersistenceReady) {
+                try { await window.authPersistenceReady; } catch (e) {}
+            }
+
+            // 3-day session expiry check (await signOut cleanly, do NOT return early so onAuthStateChanged stays attached)
             const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
             const loginTime = window.SafeStorage.getItem('dms_login_time');
             if (loginTime && (Date.now() - parseInt(loginTime)) > THREE_DAYS_MS) {
-                // Session expired — force logout
                 window.SafeStorage.removeItem('dms_user');
                 window.SafeStorage.removeItem('dms_login_time');
-                auth.signOut();
-                const viewLogin = document.getElementById('view-login');
-                viewLogin.style.display = 'flex';
+                _initializedSessionUid = null;
+                try { await auth.signOut(); } catch (e) {}
                 showToast('Session Expired', 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', 'error');
-                return;
             }
 
             // ใช้ Firebase Auth state listener
             auth.onAuthStateChanged(async (firebaseUser) => {
+                // Skip duplicate init while handleLogin() is actively handling sign-in
+                if (_isManualLoginInProgress) return;
+
                 if (firebaseUser) {
+                    // Already initialized for this authenticated user
+                    if (_initializedSessionUid === firebaseUser.uid && STATE.user) return;
+
                     // User is signed in — ดึงข้อมูลจาก Firestore
                     try {
                         const userData = await getCurrentUserData();
                         if (userData) {
                             STATE.user = userData;
                             window.SafeStorage.setItem('dms_user', JSON.stringify(userData));
-                            initApp();
-                            
-               // Admin Menus
-            const navGolfD = document.getElementById('nav_golf_booking_desktop');
-            const navGolfM = document.getElementById('nav_golf_booking_mobile');
-            const navLogsD = document.getElementById('nav_admin_logs');
-            const navLogsM = document.getElementById('nav_admin_logs_mobile');
-            
-            if (STATE.user && STATE.user.role === 'Admin') {
-                if (navGolfD) navGolfD.classList.remove('hidden');
-                if (navLogsD) navLogsD.classList.remove('hidden');
-            } else {
-                if (navGolfD) navGolfD.classList.add('hidden');
-                if (navLogsD) navLogsD.classList.add('hidden');
-            }
+                            if (!window.SafeStorage.getItem('dms_login_time')) {
+                                window.SafeStorage.setItem('dms_login_time', Date.now().toString());
+                            }
+                            _initializedSessionUid = firebaseUser.uid;
+                            await initApp();
                         } else {
+                            // Firebase Auth user exists but no Firestore user profile
+                            _initializedSessionUid = null;
+                            window.SafeStorage.removeItem('dms_user');
+                            const viewMain = document.getElementById('view-main');
+                            if (viewMain) viewMain.style.display = 'none';
                             const viewLogin = document.getElementById('view-login');
-                            viewLogin.style.display = 'flex';
+                            if (viewLogin) viewLogin.style.display = 'flex';
                         }
                     } catch (e) {
                         console.error('checkSession error:', e);
+                        _initializedSessionUid = null;
                         const viewLogin = document.getElementById('view-login');
-                        viewLogin.style.display = 'flex';
+                        if (viewLogin) viewLogin.style.display = 'flex';
                     }
                 } else {
-                    // Not signed in — try localStorage fallback only if valid name exists
-                    const stored = window.SafeStorage.getItem('dms_user');
-                    if (stored) {
-                        try {
-                            const parsedUser = JSON.parse(stored);
-                            if (parsedUser && (parsedUser.name || parsedUser.username)) {
-                                parsedUser.name = parsedUser.name || parsedUser.username;
-                                STATE.user = parsedUser;
-                                initApp();
-                            } else {
-                                window.SafeStorage.removeItem('dms_user');
-                                const viewLogin = document.getElementById('view-login');
-                                viewLogin.style.display = 'flex';
-                            }
-                        } catch (e) {
-                            window.SafeStorage.removeItem('dms_user');
-                            const viewLogin = document.getElementById('view-login');
-                            viewLogin.style.display = 'flex';
-                        }
-                    } else {
-                        const viewLogin = document.getElementById('view-login');
-                        viewLogin.style.display = 'flex';
-                    }
+                    // Not authenticated in Firebase Auth — clear any stale localStorage user
+                    // (Never enter initApp without Firebase Auth, because Firestore rules require authentication)
+                    _initializedSessionUid = null;
+                    STATE.user = null;
+                    window.SafeStorage.removeItem('dms_user');
+                    const viewMain = document.getElementById('view-main');
+                    if (viewMain) viewMain.style.display = 'none';
+                    const viewLogin = document.getElementById('view-login');
+                    if (viewLogin) viewLogin.style.display = 'flex';
                 }
             });
         }
@@ -266,6 +269,7 @@ window.SafeStorage = {
                 'ยืนยันการออกจากระบบ',
                 'คุณแน่ใจหรือไม่ว่าต้องการออกจากระบบ?',
                 async () => {
+                    _initializedSessionUid = null;
                     try {
                         if (typeof handleLogoutFirebase === 'function') {
                             await handleLogoutFirebase();
@@ -329,7 +333,7 @@ window.SafeStorage = {
             }
         }
 
-        function initApp() {
+        async function initApp() {
             const viewLogin = document.getElementById('view-login');
             viewLogin.style.display = 'none';
             
@@ -343,17 +347,15 @@ window.SafeStorage = {
             const userDisplayMobileEl = document.getElementById('userDisplayMobile');
             if (userDisplayMobileEl) userDisplayMobileEl.innerText = displayUserName;
 
-            // Check Golf View Access
-            const hasGolfAccess = STATE.user.role === 'Admin' || (STATE.user.projects && STATE.user.projects.includes('กอล์ฟวิว'));
+            // Check Golf View & Admin Menus Access consistently on both Login & Session Restore
+            const isAdmin = STATE.user && STATE.user.role === 'Admin';
+            const hasGolfAccess = isAdmin || (STATE.user && STATE.user.projects && STATE.user.projects.includes('กอล์ฟวิว'));
             const golfDesktop = document.getElementById('nav_golf_booking_desktop');
+            const navLogsD = document.getElementById('nav_admin_logs');
 
-            if (hasGolfAccess) {
-                if (golfDesktop) golfDesktop.classList.remove('hidden');
-            } else {
-                if (golfDesktop) golfDesktop.classList.add('hidden');
-            }
+            if (golfDesktop) golfDesktop.classList.toggle('hidden', !hasGolfAccess);
+            if (navLogsD) navLogsD.classList.toggle('hidden', !isAdmin);
 
-            fetchSettings();
             if (typeof initUserPresence === "function" && STATE.user) {
                 initUserPresence(STATE.user);
             }
@@ -361,40 +363,58 @@ window.SafeStorage = {
                 listenToUserConversations(STATE.user.name || STATE.user.username);
             }
 
+            // Load global room types & room statuses FIRST so new devices always have settings ready
+            try {
+                await fetchSettings();
+            } catch (err) {
+                console.warn('[initApp] fetchSettings failed:', err);
+            }
+
             // Auto-select: restore last project or auto-select if only 1 project
             const lastProject = window.SafeStorage.getItem('dms_lastProject');
-            if (lastProject && STATE.user.projects && STATE.user.projects.includes(lastProject)) {
+            if (lastProject && STATE.user && STATE.user.projects && STATE.user.projects.includes(lastProject)) {
                 selectProject(lastProject);
-            } else if (STATE.user.projects && STATE.user.projects.length === 1) {
+            } else if (STATE.user && STATE.user.projects && STATE.user.projects.length === 1) {
                 selectProject(STATE.user.projects[0]);
             } else {
                 showProjectSelector();
             }
         }
 
+        function _refreshActiveViewAfterSettingsLoad() {
+            const v = STATE.currentView;
+            if (v === 'dashboard') renderDashboard();
+            else if (v === 'visual_map') renderVisualMap();
+            else if (v === 'room_list' && STATE.currentBuildingFilter) renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
+            else if (v === 'settings_room_types' && typeof renderSettingsRoomTypes === 'function') renderSettingsRoomTypes(null, true);
+            else if (v === 'settings_room_statuses' && typeof renderSettingsRoomStatuses === 'function') renderSettingsRoomStatuses(true);
+            else if (v === 'settings_card_order' && typeof renderSettingsCardOrder === 'function') renderSettingsCardOrder(null, true);
+            else if (v === 'settings_summary_cards' && typeof renderSettingsSummaryCards === 'function') renderSettingsSummaryCards(null, true);
+            else if (v === 'settings_card_groups' && typeof renderSettingsCardGroups === 'function') renderSettingsCardGroups(null, null, true);
+        }
+
         function fetchSettings() {
-            callApi('getSettings', {}, { silent: true }).then(res => {
-                if (res.success) {
-                    STATE.allSettings = res.roomTypes;
-                    // Fix: If project is already selected, re-apply filter and render
+            const p1 = callApi('getSettings', {}, { silent: true }).then(res => {
+                if (res && res.success) {
+                    STATE.allSettings = res.roomTypes || [];
                     if (STATE.currentProject) {
                         STATE.projectRoomTypes = STATE.allSettings.filter(s => s.project === STATE.currentProject);
                     }
+                    _refreshActiveViewAfterSettingsLoad();
                 }
-            });
+            }).catch(err => console.error('[fetchSettings:roomTypes]', err));
 
-            callApi('getRoomStatuses', {}, { silent: true }).then(res => {
-                if (res.success) {
+            const p2 = callApi('getRoomStatuses', {}, { silent: true }).then(res => {
+                if (res && res.success) {
                     STATE.allRoomStatuses = res.statuses || [];
                     if (STATE.currentProject) {
                         STATE.projectRoomStatuses = STATE.allRoomStatuses.filter(s => s.project === STATE.currentProject);
-                        // Make sure we re-render dashboard if needed (since statuses might be loaded async)
-                        if (STATE.currentView === 'dashboard') renderDashboard();
-                        else if (STATE.currentView === 'visual_map') renderVisualMap();
-                        else if (STATE.currentView === 'room_list' && STATE.currentBuildingFilter) renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
                     }
+                    _refreshActiveViewAfterSettingsLoad();
                 }
-            });
+            }).catch(err => console.error('[fetchSettings:roomStatuses]', err));
+
+            return Promise.all([p1, p2]);
         }
 
         function ensureDefaultRoomStatuses(project) {
@@ -499,15 +519,20 @@ window.SafeStorage = {
         function selectProject(p) {
             STATE.currentProject = p;
             // Filter Settings for this Project
-            STATE.projectRoomTypes = STATE.allSettings.filter(s => s.project === p);
-            STATE.projectRoomStatuses = STATE.allRoomStatuses.filter(s => s.project === p);
+            STATE.projectRoomTypes = (STATE.allSettings || []).filter(s => s.project === p);
+            STATE.projectRoomStatuses = (STATE.allRoomStatuses || []).filter(s => s.project === p);
 
             document.getElementById('navProjectName').innerText = p;
             document.querySelector('aside').classList.remove('hidden');
             renderDashboard();
             // Save last selected project for auto-restore
             window.SafeStorage.setItem('dms_lastProject', p);
-            // Load layouts first, then fetch project data (so layout templates are ready when rendering)
+
+            // Ensure global settings are fetched if not yet loaded
+            if (!STATE.allSettings || STATE.allSettings.length === 0 || !STATE.allRoomStatuses || STATE.allRoomStatuses.length === 0) {
+                fetchSettings();
+            }
+
             if (typeof fixOwnershipTypoInFirestore === 'function') {
                 fixOwnershipTypoInFirestore(p).then(changed => {
                     if (changed) {
@@ -517,14 +542,15 @@ window.SafeStorage = {
                     }
                 });
             }
-            fetchLayouts(p).catch(err => { console.error('[selectProject] fetchLayouts failed:', err); }).finally(() => {
-                fetchBuildingStripes(p);
-                fetchCardGroups(p);
-                fetchSummaryCards(p);
-                fetchCardOrder(p);
-                fetchFurnitureData(p);
-                fetchProjectData(p);
-            });
+
+            // Load project settings & room data in parallel so nothing blocks behind layouts
+            fetchLayouts(p).catch(err => { console.error('[selectProject] fetchLayouts failed:', err); });
+            fetchBuildingStripes(p);
+            fetchCardGroups(p);
+            fetchSummaryCards(p);
+            fetchCardOrder(p);
+            fetchFurnitureData(p);
+            fetchProjectData(p);
         }
 
         function fetchProjectData(project, forceRefresh = false, silent = false) {
@@ -955,53 +981,74 @@ window.SafeStorage = {
         }
 
         function openUserModal(user = null) {
-            // Re-use roomModal structure or generic modal? Ideally generic. 
-            // Let's inject a specific modal for users to avoid conflicts.
             let title = user ? "แก้ไขผู้ใช้" : "เพิ่มผู้ใช้ใหม่";
             let btnText = user ? "บันทึกการแก้ไข" : "สร้างบัญชี";
 
-            // Generate Project Checkboxes Logic
-            // We can hardcode specific list or rely on Admin's project list.
-            const allProjects = ["กอล์ฟวิว", "กอล์ฟซิตี้", "กอล์ฟแมนชั่น", "เมเปิลซิตี้", "เมเปิลแมนชั่น"];
+            // Use global PROJECTS list (includes City Condo!)
+            const allProjects = (typeof PROJECTS !== 'undefined' && Array.isArray(PROJECTS) && PROJECTS.length > 0)
+                ? PROJECTS
+                : ["กอล์ฟวิว", "กอล์ฟซิตี้", "กอล์ฟแมนชั่น", "เมเปิลซิตี้", "เมเปิลแมนชั่น", "City Condo"];
+
+            const userAccessList = user && user.access
+                ? (Array.isArray(user.access) ? user.access : String(user.access).split(',').map(s => s.trim()).filter(Boolean))
+                : [];
 
             let accessHtml = allProjects.map(p => {
-                let checked = user && user.access && user.access.includes(p) ? 'checked' : '';
-                return `<label class="flex items-center space-x-2 text-sm"><input type="checkbox" name="user_access" value="${p}" ${checked} class="rounded text-blue-600 focus:ring-blue-500"><span>${p}</span></label>`;
+                let checked = userAccessList.includes(p) ? 'checked' : '';
+                return `<label class="flex items-center space-x-2 text-sm cursor-pointer"><input type="checkbox" name="user_access" value="${p}" ${checked} class="rounded text-emerald-600 focus:ring-emerald-500"><span>${p}</span></label>`;
             }).join('');
 
+            const existingEmail = user && user.email ? String(user.email).trim() : '';
+
             let html = `
-                <div id="userModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50 animate-fade-in">
-                            <div class="relative bg-white rounded-xl shadow-2xl p-8 max-w-md w-full mx-4">
+                <div id="userModal" role="dialog" aria-modal="true" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50 animate-fade-in">
+                            <div class="relative bg-white rounded-xl shadow-2xl p-6 sm:p-8 max-w-md w-full mx-4">
                                 <div class="flex justify-between items-center mb-6">
                                     <h3 class="text-xl font-bold text-gray-800">${title}</h3>
-                                    <button onclick="closeUserModal()" class="text-gray-500 hover:text-gray-600 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+                                    <button type="button" onclick="closeUserModal()" aria-label="ปิดหน้าต่าง" class="modal-close-btn w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
                                 </div>
                                 <div class="space-y-4">
                                     <input type="hidden" id="u_id" value="${user ? user.id : ''}">
                                         <div>
-                                            <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อผู้ใช้ (Login)</label>
-                                            <input type="text" id="u_username" value="${user ? user.username : ''}" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" ${user ? 'readonly bg-gray-100' : ''}>
+                                            <label for="u_username" class="block text-sm font-medium text-gray-700 mb-1">ชื่อผู้ใช้ (Login) <span class="text-red-500">*</span></label>
+                                            <input type="text" id="u_username" value="${user ? escapeHtml(user.username) : ''}" autocapitalize="none" autocorrect="off" spellcheck="false" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none ${user ? 'bg-gray-100 text-gray-600' : ''}" ${user ? 'readonly' : ''}>
                                         </div>
+                                        ${!user ? `
                                         <div>
-                                            <label class="block text-sm font-medium text-gray-700 mb-1">รหัสผ่าน ${user ? '<span class="text-xs text-gray-500 font-normal">(เว้นว่างหากไม่ต้องการเปลี่ยน)</span>' : ''}</label>
-                                            <input type="password" id="u_password" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="******">
+                                            <label for="u_password" class="block text-sm font-medium text-gray-700 mb-1">รหัสผ่าน <span class="text-red-500">*</span> <span class="text-xs text-gray-500 font-normal">(อย่างน้อย 6 ตัวอักษร)</span></label>
+                                            <input type="password" id="u_password" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="อย่างน้อย 6 ตัวอักษร">
                                         </div>
+                                        ` : `
+                                        <input type="hidden" id="u_password" value="">
+                                        ${existingEmail ? `
+                                        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center justify-between gap-2">
+                                            <div class="text-xs text-blue-800">
+                                                <div class="font-bold">รีเซ็ตรหัสผ่าน</div>
+                                                <div class="text-[11px] opacity-85">ส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมลผู้ใช้นี้</div>
+                                            </div>
+                                            <button type="button" onclick="sendAdminPasswordReset('${escapeHtml(existingEmail)}')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition shrink-0">
+                                                <i class="fa-solid fa-paper-plane mr-1"></i> ส่งลิงก์
+                                            </button>
+                                        </div>
+                                        ` : ''}
+                                        `}
                                         <div>
-                                            <label class="block text-sm font-medium text-gray-700 mb-1">อีเมล (ถ้ามี)</label>
-                                            <input type="email" id="u_email" value="${user ? user.email : ''}" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                            <label for="u_email" class="block text-sm font-medium text-gray-700 mb-1">อีเมล ${!user ? '<span class="text-red-500">*</span> <span class="text-xs text-gray-500 font-normal">(จำเป็นสำหรับล็อกอิน)</span>' : ''}</label>
+                                            <input type="email" id="u_email" value="${escapeHtml(existingEmail)}" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none ${existingEmail ? 'bg-gray-100 text-gray-600' : ''}" ${existingEmail ? 'readonly' : ''} placeholder="name@example.com">
+                                            ${existingEmail ? '<p class="text-[11px] text-gray-500 mt-1">* อีเมลถูกผูกกับระบบล็อกอินแล้ว (ล็อกไว้เพื่อป้องกันล็อกอินไม่ได้)</p>' : ''}
                                         </div>
 
                                         <div class="grid grid-cols-2 gap-4">
                                             <div>
-                                                <label class="block text-sm font-medium text-gray-700 mb-1">สิทธิ์ (Role)</label>
-                                                <select id="u_role" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" onchange="toggleAccessSection()">
+                                                <label for="u_role" class="block text-sm font-medium text-gray-700 mb-1">สิทธิ์ (Role)</label>
+                                                <select id="u_role" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" onchange="toggleAccessSection()">
                                                     <option value="Project User" ${user && user.role === 'Project User' ? 'selected' : ''}>Project User</option>
                                                     <option value="Admin" ${user && user.role === 'Admin' ? 'selected' : ''}>Admin</option>
                                                 </select>
                                             </div>
                                             <div>
-                                                <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
-                                                <select id="u_status" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                                <label for="u_status" class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
+                                                <select id="u_status" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
                                                     <option value="Active" ${user && user.status === 'Active' ? 'selected' : ''}>ใช้งานปกติ</option>
                                                     <option value="Inactive" ${user && user.status === 'Inactive' ? 'selected' : ''}>ระงับใช้งาน</option>
                                                 </select>
@@ -1015,7 +1062,7 @@ window.SafeStorage = {
                                             </div>
                                         </div>
 
-                                        <button onclick="saveUser()" class="w-full bg-blue-600 text-white py-2.5 rounded-lg hover:bg-blue-700 transition font-bold shadow-lg mt-2">${btnText}</button>
+                                        <button type="button" onclick="saveUser()" class="w-full bg-emerald-600 text-white py-2.5 rounded-lg hover:bg-emerald-700 transition font-bold shadow-lg mt-2 min-h-[44px]">${btnText}</button>
                                 </div>
                             </div>
                 </div>
@@ -1026,6 +1073,19 @@ window.SafeStorage = {
             if (existing) existing.remove();
 
             document.body.insertAdjacentHTML('beforeend', html);
+        }
+
+        async function sendAdminPasswordReset(email) {
+            if (!email) return showToast('Error', 'ผู้ใช้นี้ยังไม่มีอีเมลในระบบ', 'error');
+            showLoading(true, 'กำลังส่งลิงก์รีเซ็ตรหัสผ่าน...');
+            try {
+                await auth.sendPasswordResetEmail(email);
+                showLoading(false);
+                showToast('สำเร็จ', `ส่งลิงก์รีเซ็ตรหัสผ่านไปที่ ${email} แล้ว`, 'success');
+            } catch (err) {
+                showLoading(false);
+                showToast('ผิดพลาด', err.message || 'ไม่สามารถส่งลิงก์ได้', 'error');
+            }
         }
 
         function closeUserModal() {
@@ -1048,14 +1108,17 @@ window.SafeStorage = {
             const status = document.getElementById('u_status').value;
 
             if (!username) { showToast('Warning', 'กรุณาระบุชื่อผู้ใช้', 'error'); return; }
-            if (!id && !password) { showToast('Warning', 'กรุณากำหนดรหัสผ่าน', 'error'); return; }
+            if (!id) {
+                if (!email || !email.includes('@')) { showToast('Warning', 'กรุณาระบุอีเมลที่ถูกต้อง', 'error'); return; }
+                if (!password || password.length < 6) { showToast('Warning', 'กรุณากำหนดรหัสผ่านอย่างน้อย 6 ตัวอักษร', 'error'); return; }
+            }
 
             const access = Array.from(document.querySelectorAll('input[name="user_access"]:checked')).map(c => c.value).join(', ');
 
             const userData = { id, username, password, email, role, status, access };
             const action = id ? 'edit' : 'add';
 
-            showLoading(true);
+            showLoading(true, id ? 'กำลังบันทึกการแก้ไข...' : 'กำลังสร้างบัญชีผู้ใช้...');
             callApi('manageUser', { user: STATE.user, action, userData }).then(res => {
                 showLoading(false);
                 if (res.success) {

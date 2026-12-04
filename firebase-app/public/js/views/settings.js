@@ -1,9 +1,9 @@
-        // --- Settings View ---
-        function renderSettings() {
-            STATE.currentView = 'settings';
-            const isAdmin = STATE.user && STATE.user.role === 'Admin';
-            const hasGolfAccess = isAdmin || (STATE.user && STATE.user.projects && STATE.user.projects.includes('กอล์ฟวิว'));
-            let html = `
+// --- Settings View ---
+function renderSettings() {
+    STATE.currentView = 'settings';
+    const isAdmin = STATE.user && STATE.user.role === 'Admin';
+    const hasGolfAccess = isAdmin || (STATE.user && STATE.user.projects && STATE.user.projects.includes('กอล์ฟวิว'));
+    let html = `
                 <div class="max-w-2xl mx-auto p-3.5 sm:p-6 fade-in-up pb-24">
                     <h2 class="text-xl sm:text-3xl font-extrabold text-[#1D1D1F] mb-4 sm:mb-6 tracking-tight px-1">เมนูและตั้งค่าระบบ</h2>
 
@@ -207,63 +207,83 @@
                 </div>
                         
                         `;
-            document.getElementById('mainContent').innerHTML = html;
-            updateActiveNav('settings');
-            
-            // Show Admin tools if role is admin
-            if (STATE.user && STATE.user.role === 'Admin') {
-                const btnBackup = document.getElementById('btn_backup_db');
-                if (btnBackup) btnBackup.classList.remove('hidden');
-            }
+    document.getElementById('mainContent').innerHTML = html;
+    updateActiveNav('settings');
+
+    // Show Admin tools if role is admin
+    if (STATE.user && STATE.user.role === 'Admin') {
+        const btnBackup = document.getElementById('btn_backup_db');
+        if (btnBackup) btnBackup.classList.remove('hidden');
+    }
+}
+
+// --- Settings: Card Groups ---
+function renderSettingsCardGroups(targetProject = null, selectedCard = null, _skipFetch = false) {
+    STATE.currentView = 'settings_card_groups';
+    const project = targetProject || (document.getElementById('cg_project_select') && document.getElementById('cg_project_select').value) || STATE.currentProject;
+    const cardKey = selectedCard || (document.getElementById('cg_card_select') && document.getElementById('cg_card_select').value) || 'vacant';
+
+    // Ensure project data is loaded
+    if (!project) return showToast('Error', 'กรุณาเลือกโครงการก่อน');
+
+    if (!_skipFetch) {
+        const fetches = [callApi('getCardGroups', { project }, { silent: true })];
+        if (!STATE.allRoomStatuses || STATE.allRoomStatuses.length === 0) {
+            fetches.push(callApi('getRoomStatuses', {}, { silent: true }));
         }
-
-        // --- Settings: Card Groups ---
-        function renderSettingsCardGroups(targetProject = null, selectedCard = null) {
-            STATE.currentView = 'settings_card_groups';
-            const project = targetProject || (document.getElementById('cg_project_select') && document.getElementById('cg_project_select').value) || STATE.currentProject;
-            const cardKey = selectedCard || (document.getElementById('cg_card_select') && document.getElementById('cg_card_select').value) || 'vacant';
-
-            // Ensure project data is loaded
-            if (!project) return showToast('Error', 'กรุณาเลือกโครงการก่อน');
-
-            const allBuildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-
-            const hasCustoms = STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0;
-            let CARD_OPTIONS = [];
-            if (hasCustoms) {
-                const keyMapReverse = {
-                    'ห้องว่าง': 'vacant', 'ว่าง': 'vacant',
-                    'ห้องจอง': 'reserved', 'จอง': 'reserved',
-                    'ปรับปรุง': 'repair', 'รอซ่อม': 'repair', 'ชำรุด': 'repair',
-                    'ห้องออกคืนประกัน': 'refund', 'คืนประกัน': 'refund',
-                    'ห้องตัดหนี': 'writeoff', 'ตัดหนี': 'writeoff',
-                    'ไม่ว่าง': 'occupied'
-                };
-                CARD_OPTIONS = STATE.projectRoomStatuses.map(s => ({
-                    key: keyMapReverse[s.name] || s.name,
-                    label: s.name
-                }));
-            } else {
-                CARD_OPTIONS = [
-                    { key: 'vacant', label: 'ห้องว่าง' },
-                    { key: 'occupied', label: 'ไม่ว่าง' },
-                    { key: 'reserved', label: 'ห้องจอง' },
-                    { key: 'refund', label: 'ออกคืนประกัน' },
-                    { key: 'writeoff', label: 'ตัดหนี' },
-                    { key: 'repair', label: 'ปรับปรุง' }
-                ];
+        Promise.all(fetches).then(([cgRes, stRes]) => {
+            if (cgRes && cgRes.success) STATE.cardGroups = cgRes.cardGroups || {};
+            if (stRes && stRes.success) {
+                STATE.allRoomStatuses = stRes.statuses || [];
+                if (STATE.currentProject) {
+                    STATE.projectRoomStatuses = STATE.allRoomStatuses.filter(s => s.project === STATE.currentProject);
+                }
             }
-            CARD_OPTIONS.push({ key: 'all', label: 'ทั้งหมด' });
-
-            // If cardKey is vacant but vacant is not in options, map it to the first option
-            let activeCardKey = cardKey;
-            if (!CARD_OPTIONS.find(o => o.key === activeCardKey)) {
-                activeCardKey = CARD_OPTIONS[0].key;
+            if (STATE.currentView === 'settings_card_groups') {
+                renderSettingsCardGroups(project, cardKey, true);
             }
+        }).catch(err => console.warn('[renderSettingsCardGroups fetch]', err));
+    }
 
-            const cfg = STATE.cardGroups && STATE.cardGroups[activeCardKey] ? STATE.cardGroups[activeCardKey] : { enabled: false, groups: [] };
+    const allBuildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
-            let html = `
+    const projectStatuses = (STATE.allRoomStatuses || []).filter(s => s.project === project);
+    const hasCustoms = projectStatuses.length > 0;
+    let CARD_OPTIONS = [];
+    if (hasCustoms) {
+        const keyMapReverse = {
+            'ห้องว่าง': 'vacant', 'ว่าง': 'vacant',
+            'ห้องจอง': 'reserved', 'จอง': 'reserved',
+            'ปรับปรุง': 'repair', 'รอซ่อม': 'repair', 'ชำรุด': 'repair',
+            'ห้องออกคืนประกัน': 'refund', 'คืนประกัน': 'refund',
+            'ห้องตัดหนี': 'writeoff', 'ตัดหนี': 'writeoff',
+            'ไม่ว่าง': 'occupied'
+        };
+        CARD_OPTIONS = projectStatuses.map(s => ({
+            key: keyMapReverse[s.name] || s.name,
+            label: s.name
+        }));
+    } else {
+        CARD_OPTIONS = [
+            { key: 'vacant', label: 'ห้องว่าง' },
+            { key: 'occupied', label: 'ไม่ว่าง' },
+            { key: 'reserved', label: 'ห้องจอง' },
+            { key: 'refund', label: 'ออกคืนประกัน' },
+            { key: 'writeoff', label: 'ตัดหนี' },
+            { key: 'repair', label: 'ปรับปรุง' }
+        ];
+    }
+    CARD_OPTIONS.push({ key: 'all', label: 'ทั้งหมด' });
+
+    // If cardKey is vacant but vacant is not in options, map it to the first option
+    let activeCardKey = cardKey;
+    if (!CARD_OPTIONS.find(o => o.key === activeCardKey)) {
+        activeCardKey = CARD_OPTIONS[0].key;
+    }
+
+    const cfg = STATE.cardGroups && STATE.cardGroups[activeCardKey] ? STATE.cardGroups[activeCardKey] : { enabled: false, groups: [] };
+
+    let html = `
                 <div class="max-w-2xl mx-auto p-4 sm:p-6 fade-in-up pb-24">
                     <button onclick="renderSettings()" class="mb-6 text-gray-500 hover:text-apple-blue flex items-center text-sm font-semibold transition-colors w-fit"><i class="fa-solid fa-arrow-left mr-2"></i> กลับไปหน้าตั้งค่ารวม</button>
                     
@@ -318,12 +338,12 @@
                 </div>
             `;
 
-            document.getElementById('mainContent').innerHTML = html;
-            updateActiveNav('settings');
+    document.getElementById('mainContent').innerHTML = html;
+    updateActiveNav('settings');
 
-            function renderCardGroupRowHtml(idx, g, allBuildings) {
-                const selected = Array.isArray(g.buildings) ? g.buildings : [];
-                return `
+    function renderCardGroupRowHtml(idx, g, allBuildings) {
+        const selected = Array.isArray(g.buildings) ? g.buildings : [];
+        return `
                     <div class="cardgroup-row p-5 border border-gray-100 rounded-2xl bg-[#FBFBFD] shadow-sm relative group" data-idx="${idx}">
                         <div class="flex justify-between items-center mb-4 pb-4 border-b border-gray-100">
                             <input value="${escapeHtml(g.name || '')}" class="cg_name bg-transparent border-0 font-bold text-lg text-[#1D1D1F] outline-none placeholder-gray-300 w-full" placeholder="ชื่อกลุ่ม (เช่น ตึก 8 ชั้น)" />
@@ -331,8 +351,8 @@
                         </div>
                         <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10 gap-2.5 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
                             ${allBuildings.map(b => {
-                                const isSel = selected.includes(b);
-                                return `
+            const isSel = selected.includes(b);
+            return `
                                 <label class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border ${isSel ? 'bg-blue-50 border-blue-200 text-apple-blue font-bold shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300 font-medium'} cursor-pointer transition-all duration-200 select-none">
                                     <input type="checkbox" class="cg_building hidden" value="${b}" ${isSel ? 'checked' : ''} onchange="
                                         if(this.checked) {
@@ -344,26 +364,26 @@
                                     <span class="text-sm tracking-wide">${b}</span>
                                 </label>
                                 `;
-                            }).join('')}
+        }).join('')}
                         </div>
                     </div>
                 `;
-            }
+    }
 
-            // Helper to escape
-            function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-        }
+    // Helper to escape
+    function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+}
 
-        function addCardGroupRow() {
-            const container = document.getElementById('cg_groups_container');
-            if (!container) return;
-            // Recompute buildings
-            const allBuildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-            const idx = container.querySelectorAll('.cardgroup-row').length;
-            const div = document.createElement('div');
-            div.className = 'cardgroup-row p-5 border border-gray-100 rounded-2xl bg-[#FBFBFD] shadow-sm relative group mt-4';
-            div.dataset.idx = idx;
-            div.innerHTML = `
+function addCardGroupRow() {
+    const container = document.getElementById('cg_groups_container');
+    if (!container) return;
+    // Recompute buildings
+    const allBuildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+    const idx = container.querySelectorAll('.cardgroup-row').length;
+    const div = document.createElement('div');
+    div.className = 'cardgroup-row p-5 border border-gray-100 rounded-2xl bg-[#FBFBFD] shadow-sm relative group mt-4';
+    div.dataset.idx = idx;
+    div.innerHTML = `
                 <div class="flex justify-between items-center mb-4 pb-4 border-b border-gray-100">
                     <input value="กลุ่ม ${idx + 1}" class="cg_name bg-transparent border-0 font-bold text-lg text-[#1D1D1F] outline-none placeholder-gray-300 w-full" placeholder="ชื่อกลุ่ม (เช่น ตึก 8 ชั้น)" />
                     <button onclick="this.closest('.cardgroup-row').remove();" class="text-xs font-semibold text-red-500 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition-colors flex-shrink-0 opacity-0 group-hover:opacity-100"><i class="fa-solid fa-trash mr-1"></i> ลบ</button>
@@ -383,48 +403,62 @@
                     `).join('')}
                 </div>
             `;
-            container.appendChild(div);
+    container.appendChild(div);
+}
+
+function saveCardGroups() {
+    const project = document.getElementById('cg_project_select').value;
+    const cardKey = document.getElementById('cg_card_select').value;
+    const enabled = !!document.getElementById('cg_enabled').checked;
+
+    const rows = Array.from(document.querySelectorAll('.cardgroup-row'));
+    const groups = rows.map(r => {
+        const nameEl = r.querySelector('.cg_name');
+        const name = nameEl ? nameEl.value.trim() : '';
+        const buildings = Array.from(r.querySelectorAll('.cg_building:checked')).map(c => c.value);
+        return { name, buildings };
+    }).filter(g => g.name && g.buildings && g.buildings.length > 0);
+
+    // Validate no duplicate building across groups
+    const used = new Set();
+    for (let g of groups) {
+        for (let b of g.buildings) {
+            if (used.has(b)) return showToast('Validation', `ตึก ${b} ถูกเลือกซ้ำในหลายกลุ่ม`, 'error');
+            used.add(b);
         }
+    }
 
-        function saveCardGroups() {
-            const project = document.getElementById('cg_project_select').value;
-            const cardKey = document.getElementById('cg_card_select').value;
-            const enabled = !!document.getElementById('cg_enabled').checked;
+    callApi('saveCardGroups', { project, cardKey, enabled, groups }).then(res => {
+        if (res && res.success) {
+            showToast('สำเร็จ', res.message || 'บันทึกเรียบร้อย', 'success');
+            // reload
+            fetchCardGroups(project);
+        } else showToast('ผิดพลาด', res.message || 'ไม่สามารถบันทึกได้', 'error');
+    }).catch(err => showToast('Error', err.message, 'error'));
+}
 
-            const rows = Array.from(document.querySelectorAll('.cardgroup-row'));
-            const groups = rows.map(r => {
-                const nameEl = r.querySelector('.cg_name');
-                const name = nameEl ? nameEl.value.trim() : '';
-                const buildings = Array.from(r.querySelectorAll('.cg_building:checked')).map(c => c.value);
-                return { name, buildings };
-            }).filter(g => g.name && g.buildings && g.buildings.length > 0);
+function renderSettingsRoomTypes(targetProject = null, _skipFetch = false) {
+    STATE.currentView = 'settings_room_types';
+    const editProject = targetProject || STATE.currentProject;
 
-            // Validate no duplicate building across groups
-            const used = new Set();
-            for (let g of groups) {
-                for (let b of g.buildings) {
-                    if (used.has(b)) return showToast('Validation', `ตึก ${b} ถูกเลือกซ้ำในหลายกลุ่ม`, 'error');
-                    used.add(b);
+    if (!_skipFetch) {
+        callApi('getSettings', {}, { silent: true }).then(res => {
+            if (res && res.success) {
+                STATE.allSettings = res.roomTypes || [];
+                if (STATE.currentProject) {
+                    STATE.projectRoomTypes = STATE.allSettings.filter(s => s.project === STATE.currentProject);
+                }
+                if (STATE.currentView === 'settings_room_types') {
+                    renderSettingsRoomTypes(editProject, true);
                 }
             }
+        }).catch(err => console.warn('[renderSettingsRoomTypes fetch]', err));
+    }
 
-            callApi('saveCardGroups', { project, cardKey, enabled, groups }).then(res => {
-                if (res && res.success) {
-                    showToast('สำเร็จ', res.message || 'บันทึกเรียบร้อย', 'success');
-                    // reload
-                    fetchCardGroups(project);
-                } else showToast('ผิดพลาด', res.message || 'ไม่สามารถบันทึกได้', 'error');
-            }).catch(err => showToast('Error', err.message, 'error'));
-        }
+    // Filter displayed rows
+    const displayTypes = (STATE.allSettings || []).filter(s => s.project === editProject);
 
-        function renderSettingsRoomTypes(targetProject = null) {
-            STATE.currentView = 'settings_room_types';
-            const editProject = targetProject || STATE.currentProject;
-
-            // Filter displayed rows
-            const displayTypes = STATE.allSettings.filter(s => s.project === editProject);
-
-            let html = `
+    let html = `
                 <div class="max-w-2xl mx-auto p-4 sm:p-6 fade-in-up pb-24">
                     <button onclick="renderSettings()" class="mb-4 text-gray-500 hover:text-emerald-600 flex items-center text-sm font-bold"><i class="fa-solid fa-arrow-left mr-2"></i> กลับไปหน้าตั้งค่ารวม</button>
                     
@@ -488,18 +522,18 @@
                         </div>
                 </div>
             `;
-            document.getElementById('mainContent').innerHTML = html;
-        }
+    document.getElementById('mainContent').innerHTML = html;
+}
 
-        // --- Floor Layout Editor (Per-Floor) ---
-        let _layoutCurrentBuilding = null;
+// --- Floor Layout Editor (Per-Floor) ---
+let _layoutCurrentBuilding = null;
 
-        function renderLayoutEditor() {
-            STATE.currentView = 'layout_editor';
-            _layoutCurrentBuilding = null;
-            const buildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+function renderLayoutEditor() {
+    STATE.currentView = 'layout_editor';
+    _layoutCurrentBuilding = null;
+    const buildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-            let html = `
+    let html = `
                 <div class="max-w-2xl mx-auto p-4 sm:p-6 fade-in-up pb-24">
                     <button onclick="renderSettings()" class="mb-4 text-gray-500 hover:text-emerald-600 flex items-center text-sm font-bold"><i class="fa-solid fa-arrow-left mr-2"></i> กลับไปหน้าตั้งค่ารวม</button>
                     <h2 class="text-2xl font-bold text-gray-800 mb-2 flex items-center"><i class="fa-solid fa-grip mr-2 text-purple-600"></i> จัดเรียงห้อง (Floor Layout)</h2>
@@ -507,36 +541,36 @@
                     
                     <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
                         ${buildings.map(b => {
-                const bLayouts = STATE.layouts[b];
-                const configuredCount = bLayouts ? Object.keys(bLayouts).length : 0;
-                return `
+        const bLayouts = STATE.layouts[b];
+        const configuredCount = bLayouts ? Object.keys(bLayouts).length : 0;
+        return `
                                 <div onclick="renderBuildingFloors('${b}')" class="bg-white p-4 rounded-xl shadow-sm border ${configuredCount > 0 ? 'border-purple-300 bg-purple-50' : 'border-gray-200'} hover:shadow-md hover:border-purple-400 cursor-pointer transition group text-center">
                                     <div class="text-3xl font-bold ${configuredCount > 0 ? 'text-purple-600' : 'text-gray-700'} group-hover:text-purple-600 transition mb-2">${b}</div>
                                     <div class="text-xs ${configuredCount > 0 ? 'text-purple-500 font-bold' : 'text-gray-500'}">
                                         ${configuredCount > 0 ? `<i class="fa-solid fa-check-circle mr-1"></i>${configuredCount} ชั้นตั้งค่าแล้ว` : '<i class="fa-solid fa-plus-circle mr-1"></i>ยังไม่ได้ตั้งค่า'}
                                     </div>
                                 </div>`;
-            }).join('')}
+    }).join('')}
                     </div>
                 </div>`;
-            document.getElementById('mainContent').innerHTML = html;
-        }
+    document.getElementById('mainContent').innerHTML = html;
+}
 
-        // Show floors of a building for per-floor config
-        function renderBuildingFloors(building) {
-            STATE.currentView = 'layout_building_floors';
-            _layoutCurrentBuilding = building;
-            const buildingRooms = STATE.data.filter(r => parseRoomInfo(r.roomNo).building === building);
-            const floorMap = {};
-            buildingRooms.forEach(r => {
-                const f = parseRoomInfo(r.roomNo).floor;
-                if (!floorMap[f]) floorMap[f] = 0;
-                floorMap[f]++;
-            });
-            const sortedFloors = Object.keys(floorMap).sort((a, b) => Number(a) - Number(b));
-            const bLayouts = STATE.layouts[building] || {};
+// Show floors of a building for per-floor config
+function renderBuildingFloors(building) {
+    STATE.currentView = 'layout_building_floors';
+    _layoutCurrentBuilding = building;
+    const buildingRooms = STATE.data.filter(r => parseRoomInfo(r.roomNo).building === building);
+    const floorMap = {};
+    buildingRooms.forEach(r => {
+        const f = parseRoomInfo(r.roomNo).floor;
+        if (!floorMap[f]) floorMap[f] = 0;
+        floorMap[f]++;
+    });
+    const sortedFloors = Object.keys(floorMap).sort((a, b) => Number(a) - Number(b));
+    const bLayouts = STATE.layouts[building] || {};
 
-            let html = `
+    let html = `
                 <div class="max-w-2xl mx-auto p-4 sm:p-6 fade-in-up pb-24">
                     <button onclick="renderLayoutEditor()" class="mb-4 text-gray-500 hover:text-purple-600 flex items-center text-sm font-bold"><i class="fa-solid fa-arrow-left mr-2"></i> กลับไปรายการตึก</button>
                     <h2 class="text-2xl font-bold text-gray-800 mb-2 flex items-center"><i class="fa-solid fa-building mr-2 text-purple-600"></i> ตึก ${building} — เลือกชั้นที่จะจัดเรียง</h2>
@@ -544,9 +578,9 @@
 
                     <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
                         ${sortedFloors.map(f => {
-                const hasLayout = !!bLayouts[f];
-                const roomCount = floorMap[f];
-                return `
+        const hasLayout = !!bLayouts[f];
+        const roomCount = floorMap[f];
+        return `
                             <div onclick="openLayoutDesigner('${building}', '${f}')" class="bg-white p-4 rounded-xl shadow-sm border ${hasLayout ? 'border-purple-300 bg-purple-50' : 'border-gray-200'} hover:shadow-md hover:border-purple-400 cursor-pointer transition group text-center">
                                 <div class="text-2xl font-bold ${hasLayout ? 'text-purple-600' : 'text-gray-700'} group-hover:text-purple-600 transition mb-1">FL.${f}</div>
                                 <div class="text-xs text-gray-500 mb-1">${roomCount} ห้อง</div>
@@ -554,7 +588,7 @@
                                     ${hasLayout ? '<i class="fa-solid fa-check-circle mr-1"></i>ตั้งค่าแล้ว' : '<i class="fa-solid fa-plus-circle mr-1"></i>ยังไม่ตั้ง'}
                                 </div>
                             </div>`;
-            }).join('')}
+    }).join('')}
                     </div>
 
                     ${Object.keys(bLayouts).length > 0 ? `
@@ -562,72 +596,72 @@
                         <button onclick="deleteAllBuildingLayouts('${building}')" class="text-red-500 hover:text-red-700 text-sm flex items-center"><i class="fa-solid fa-trash-can mr-2"></i>ลบ Layout ทั้งหมดของตึก ${building}</button>
                     </div>` : ''}
                 </div>`;
-            document.getElementById('mainContent').innerHTML = html;
+    document.getElementById('mainContent').innerHTML = html;
+}
+
+// Layout Designer - temp state for editing
+let _layoutDesignerState = { topRow: [], bottomRow: [], suites: [], specials: [], topEmoji: '', bottomEmoji: '' };
+
+function openLayoutDesigner(building, floor) {
+    STATE.currentView = 'layout_designer';
+    _layoutCurrentBuilding = building;
+    const floorRooms = STATE.data.filter(r => {
+        const info = parseRoomInfo(r.roomNo);
+        return info.building === building && info.floor == floor;
+    });
+    floorRooms.sort((a, b) => parseInt(parseRoomInfo(a.roomNo).roomIndex) - parseInt(parseRoomInfo(b.roomNo).roomIndex));
+
+    // Extract room suffixes
+    const roomSuffixes = floorRooms.map(r => {
+        const info = parseRoomInfo(r.roomNo);
+        return { suffix: String(info.roomIndex).padStart(2, '0'), roomNo: r.roomNo, status: r.status };
+    });
+
+    // Load existing layout for THIS FLOOR or create default (ensure string key)
+    const floorKey = String(floor);
+    const existing = STATE.layouts[building] && STATE.layouts[building][floorKey];
+    if (existing) {
+        _layoutDesignerState = JSON.parse(JSON.stringify(existing));
+        // Remove suffixes that no longer exist in actual data
+        const validSuffixes = new Set(roomSuffixes.map(r => r.suffix));
+        _layoutDesignerState.topRow = _layoutDesignerState.topRow.filter(s => s.startsWith('_') || validSuffixes.has(s));
+        _layoutDesignerState.bottomRow = _layoutDesignerState.bottomRow.filter(s => s.startsWith('_') || validSuffixes.has(s));
+        if (_layoutDesignerState.topEmoji === undefined) _layoutDesignerState.topEmoji = '';
+        if (_layoutDesignerState.bottomEmoji === undefined) _layoutDesignerState.bottomEmoji = '';
+    } else {
+        // Default: split in half
+        const half = Math.ceil(roomSuffixes.length / 2);
+        _layoutDesignerState = {
+            topRow: roomSuffixes.slice(0, half).map(r => r.suffix),
+            bottomRow: roomSuffixes.slice(half).reverse().map(r => r.suffix),
+            suites: [],
+            specials: []
+        };
+    }
+
+    _renderLayoutDesignerUI(building, floor, roomSuffixes);
+}
+
+function _renderLayoutDesignerUI(building, sampleFloor, roomSuffixes) {
+    const st = _layoutDesignerState;
+    const allSuffixes = roomSuffixes.map(r => r.suffix);
+
+    // Find unplaced rooms
+    const placedSet = new Set([...st.topRow.filter(s => !s.startsWith('_')), ...st.bottomRow.filter(s => !s.startsWith('_'))]);
+    const unplaced = allSuffixes.filter(s => !placedSet.has(s));
+
+    const renderCell = (suffix, rowName, idx) => {
+        const isSuite = st.suites.includes(suffix);
+        const isSpecial = suffix.startsWith('_');
+        let special = null;
+        if (isSpecial) {
+            special = st.specials.find(s => s.id === suffix) || { id: suffix, type: 'stairs', label: 'บันได', icon: 'fa-stairs' };
         }
+        const spanW = isSuite ? 'col-span-2' : '';
 
-        // Layout Designer - temp state for editing
-        let _layoutDesignerState = { topRow: [], bottomRow: [], suites: [], specials: [], topEmoji: '', bottomEmoji: '' };
-
-        function openLayoutDesigner(building, floor) {
-            STATE.currentView = 'layout_designer';
-            _layoutCurrentBuilding = building;
-            const floorRooms = STATE.data.filter(r => {
-                const info = parseRoomInfo(r.roomNo);
-                return info.building === building && info.floor == floor;
-            });
-            floorRooms.sort((a, b) => parseInt(parseRoomInfo(a.roomNo).roomIndex) - parseInt(parseRoomInfo(b.roomNo).roomIndex));
-
-            // Extract room suffixes
-            const roomSuffixes = floorRooms.map(r => {
-                const info = parseRoomInfo(r.roomNo);
-                return { suffix: String(info.roomIndex).padStart(2, '0'), roomNo: r.roomNo, status: r.status };
-            });
-
-            // Load existing layout for THIS FLOOR or create default (ensure string key)
-            const floorKey = String(floor);
-            const existing = STATE.layouts[building] && STATE.layouts[building][floorKey];
-            if (existing) {
-                _layoutDesignerState = JSON.parse(JSON.stringify(existing));
-                // Remove suffixes that no longer exist in actual data
-                const validSuffixes = new Set(roomSuffixes.map(r => r.suffix));
-                _layoutDesignerState.topRow = _layoutDesignerState.topRow.filter(s => s.startsWith('_') || validSuffixes.has(s));
-                _layoutDesignerState.bottomRow = _layoutDesignerState.bottomRow.filter(s => s.startsWith('_') || validSuffixes.has(s));
-                if (_layoutDesignerState.topEmoji === undefined) _layoutDesignerState.topEmoji = '';
-                if (_layoutDesignerState.bottomEmoji === undefined) _layoutDesignerState.bottomEmoji = '';
-            } else {
-                // Default: split in half
-                const half = Math.ceil(roomSuffixes.length / 2);
-                _layoutDesignerState = {
-                    topRow: roomSuffixes.slice(0, half).map(r => r.suffix),
-                    bottomRow: roomSuffixes.slice(half).reverse().map(r => r.suffix),
-                    suites: [],
-                    specials: []
-                };
-            }
-
-            _renderLayoutDesignerUI(building, floor, roomSuffixes);
-        }
-
-        function _renderLayoutDesignerUI(building, sampleFloor, roomSuffixes) {
-            const st = _layoutDesignerState;
-            const allSuffixes = roomSuffixes.map(r => r.suffix);
-
-            // Find unplaced rooms
-            const placedSet = new Set([...st.topRow.filter(s => !s.startsWith('_')), ...st.bottomRow.filter(s => !s.startsWith('_'))]);
-            const unplaced = allSuffixes.filter(s => !placedSet.has(s));
-
-            const renderCell = (suffix, rowName, idx) => {
-                const isSuite = st.suites.includes(suffix);
-                const isSpecial = suffix.startsWith('_');
-                let special = null;
-                if (isSpecial) {
-                    special = st.specials.find(s => s.id === suffix) || { id: suffix, type: 'stairs', label: 'บันได', icon: 'fa-stairs' };
-                }
-                const spanW = isSuite ? 'col-span-2' : '';
-
-                if (isSpecial) {
-                    const specialClasses = special.type === 'store' ? 'bg-orange-100 border-orange-400 text-orange-600' : special.type === 'lounge' ? 'bg-teal-100 border-teal-400 text-teal-600' : special.type === 'custom' ? 'bg-blue-100 border-blue-400 text-blue-600' : 'bg-gray-200 border-gray-400 text-gray-500';
-                    return `<div class="${specialClasses} border-2 border-dashed rounded-lg p-2 flex flex-col items-center justify-center min-h-[60px] ${spanW} relative group cursor-move" data-suffix="${suffix}" data-row="${rowName}" data-idx="${idx}"
+        if (isSpecial) {
+            const specialClasses = special.type === 'store' ? 'bg-orange-100 border-orange-400 text-orange-600' : special.type === 'lounge' ? 'bg-teal-100 border-teal-400 text-teal-600' : special.type === 'custom' ? 'bg-blue-100 border-blue-400 text-blue-600' : 'bg-gray-200 border-gray-400 text-gray-500';
+            return `<div class="${specialClasses} border-2 border-dashed rounded-lg p-2 flex flex-col items-center justify-center min-h-[60px] ${spanW} relative group cursor-move" data-suffix="${suffix}" data-row="${rowName}" data-idx="${idx}"
                         draggable="true" 
                         ondragstart="event.dataTransfer.setData('text/plain', JSON.stringify({suffix:'${suffix}',fromRow:'${rowName}',fromIdx:${idx}}))">
                         <i class="fa-solid ${special.icon} text-lg"></i>
@@ -637,10 +671,10 @@
                             <button onclick="_layoutRemoveItem('${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-red-500 text-white rounded-full w-5 h-5 text-[11px] flex items-center justify-center" title="นำออก"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     </div>`;
-                }
+        }
 
-                const roomLabel = `${sampleFloor}${suffix}`;
-                return `<div class="bg-purple-100 border-2 border-purple-300 rounded-lg p-2 flex flex-col items-center justify-center min-h-[60px] ${spanW} relative group cursor-move ${isSuite ? 'bg-amber-100 border-amber-400' : ''}" 
+        const roomLabel = `${sampleFloor}${suffix}`;
+        return `<div class="bg-purple-100 border-2 border-purple-300 rounded-lg p-2 flex flex-col items-center justify-center min-h-[60px] ${spanW} relative group cursor-move ${isSuite ? 'bg-amber-100 border-amber-400' : ''}" 
                     draggable="true" 
                     ondragstart="event.dataTransfer.setData('text/plain', JSON.stringify({suffix:'${suffix}',fromRow:'${rowName}',fromIdx:${idx}}))"
                     data-suffix="${suffix}" data-row="${rowName}" data-idx="${idx}">
@@ -652,10 +686,10 @@
                         <button onclick="_layoutRemoveItem('${rowName}', ${idx}, '${building}', '${sampleFloor}')" class="bg-red-500 text-white rounded-full w-5 h-5 text-[11px] flex items-center justify-center" title="นำออก"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 </div>`;
-            };
+    };
 
-            const renderRow = (items, rowName, label, icon) => {
-                return `<div class="mb-4">
+    const renderRow = (items, rowName, label, icon) => {
+        return `<div class="mb-4">
                     <div class="text-sm font-bold text-gray-600 mb-2 flex items-center"><i class="fa-solid ${icon} mr-2 text-purple-500"></i>${label}</div>
                     <div class="grid grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 p-3 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 min-h-[80px]"
                         ondragover="event.preventDefault(); this.classList.add('border-purple-400','bg-purple-50')" 
@@ -665,9 +699,9 @@
                         ${items.length === 0 ? '<div class="col-span-full text-center text-gray-500 text-sm py-4">ลากห้องมาวางที่นี่</div>' : ''}
                     </div>
                 </div>`;
-            };
+    };
 
-            let html = `
+    let html = `
                 <div class="max-w-6xl mx-auto p-6 fade-in-up">
                     <button onclick="renderBuildingFloors('${building}')" class="mb-4 text-gray-500 hover:text-purple-600 flex items-center text-sm font-bold"><i class="fa-solid fa-arrow-left mr-2"></i> กลับไปรายการชั้น ตึก ${building}</button>
                     
@@ -774,71 +808,71 @@
                         </div>
                     </div>
                 </div>`;
-            document.getElementById('mainContent').innerHTML = html;
-        }
+    document.getElementById('mainContent').innerHTML = html;
+}
 
-        // Layout Editor Helper Functions
-        function _layoutHandleDrop(event, targetRow, building, floor) {
-            event.preventDefault();
-            event.currentTarget.classList.remove('border-purple-400', 'bg-purple-50');
-            try {
-                const data = JSON.parse(event.dataTransfer.getData('text/plain'));
-                const st = _layoutDesignerState;
-                if (data.fromRow === 'topRow') st.topRow.splice(data.fromIdx, 1);
-                else if (data.fromRow === 'bottomRow') st.bottomRow.splice(data.fromIdx, 1);
-                st[targetRow].push(data.suffix);
-                _refreshLayoutDesigner(building, floor);
-            } catch (e) { console.error(e); }
-        }
+// Layout Editor Helper Functions
+function _layoutHandleDrop(event, targetRow, building, floor) {
+    event.preventDefault();
+    event.currentTarget.classList.remove('border-purple-400', 'bg-purple-50');
+    try {
+        const data = JSON.parse(event.dataTransfer.getData('text/plain'));
+        const st = _layoutDesignerState;
+        if (data.fromRow === 'topRow') st.topRow.splice(data.fromIdx, 1);
+        else if (data.fromRow === 'bottomRow') st.bottomRow.splice(data.fromIdx, 1);
+        st[targetRow].push(data.suffix);
+        _refreshLayoutDesigner(building, floor);
+    } catch (e) { console.error(e); }
+}
 
-        function _layoutMoveToOtherRow(suffix, currentRow, idx, building, floor) {
-            const st = _layoutDesignerState;
-            st[currentRow].splice(idx, 1);
-            const otherRow = currentRow === 'topRow' ? 'bottomRow' : 'topRow';
-            st[otherRow].push(suffix);
-            _refreshLayoutDesigner(building, floor);
-        }
+function _layoutMoveToOtherRow(suffix, currentRow, idx, building, floor) {
+    const st = _layoutDesignerState;
+    st[currentRow].splice(idx, 1);
+    const otherRow = currentRow === 'topRow' ? 'bottomRow' : 'topRow';
+    st[otherRow].push(suffix);
+    _refreshLayoutDesigner(building, floor);
+}
 
-        function _layoutRemoveItem(rowName, idx, building, floor) {
-            const st = _layoutDesignerState;
-            const removed = st[rowName].splice(idx, 1)[0];
-            if (removed && removed.startsWith('_')) {
-                st.specials = st.specials.filter(s => s.id !== removed);
-            }
-            st.suites = st.suites.filter(s => s !== removed);
-            _refreshLayoutDesigner(building, floor);
-        }
+function _layoutRemoveItem(rowName, idx, building, floor) {
+    const st = _layoutDesignerState;
+    const removed = st[rowName].splice(idx, 1)[0];
+    if (removed && removed.startsWith('_')) {
+        st.specials = st.specials.filter(s => s.id !== removed);
+    }
+    st.suites = st.suites.filter(s => s !== removed);
+    _refreshLayoutDesigner(building, floor);
+}
 
-        function _layoutToggleSuite(suffix, building, floor) {
-            const st = _layoutDesignerState;
-            if (st.suites.includes(suffix)) {
-                st.suites = st.suites.filter(s => s !== suffix);
-            } else {
-                st.suites.push(suffix);
-            }
-            _refreshLayoutDesigner(building, floor);
-        }
+function _layoutToggleSuite(suffix, building, floor) {
+    const st = _layoutDesignerState;
+    if (st.suites.includes(suffix)) {
+        st.suites = st.suites.filter(s => s !== suffix);
+    } else {
+        st.suites.push(suffix);
+    }
+    _refreshLayoutDesigner(building, floor);
+}
 
-        function _layoutAddSpecial(type, building, floor) {
-            const st = _layoutDesignerState;
-            const icons = { stairs: 'fa-stairs', elevator: 'fa-elevator', gap: 'fa-grip-lines-vertical', store: 'fa-store', lounge: 'fa-couch', custom: 'fa-pen' };
-            const labels = { stairs: 'บันได', elevator: 'ลิฟท์', gap: 'ช่องว่าง', store: 'ร้านค้า', lounge: 'ห้องรับรอง', custom: 'กำหนดเอง' };
-            let label = labels[type] || type;
-            let icon = icons[type] || 'fa-question';
-            if (type === 'custom') {
-                _showCustomLabelModal(building, floor);
-                return;
-            }
-            const id = `_${type}_${Date.now()}`;
-            st.specials.push({ id, type, label, icon });
-            st.bottomRow.push(id);
-            _refreshLayoutDesigner(building, floor);
-        }
+function _layoutAddSpecial(type, building, floor) {
+    const st = _layoutDesignerState;
+    const icons = { stairs: 'fa-stairs', elevator: 'fa-elevator', gap: 'fa-grip-lines-vertical', store: 'fa-store', lounge: 'fa-couch', custom: 'fa-pen' };
+    const labels = { stairs: 'บันได', elevator: 'ลิฟท์', gap: 'ช่องว่าง', store: 'ร้านค้า', lounge: 'ห้องรับรอง', custom: 'กำหนดเอง' };
+    let label = labels[type] || type;
+    let icon = icons[type] || 'fa-question';
+    if (type === 'custom') {
+        _showCustomLabelModal(building, floor);
+        return;
+    }
+    const id = `_${type}_${Date.now()}`;
+    st.specials.push({ id, type, label, icon });
+    st.bottomRow.push(id);
+    _refreshLayoutDesigner(building, floor);
+}
 
-        function _showCustomLabelModal(building, floor) {
-            const existing = document.getElementById('customLabelModal');
-            if (existing) existing.remove();
-            const html = `
+function _showCustomLabelModal(building, floor) {
+    const existing = document.getElementById('customLabelModal');
+    if (existing) existing.remove();
+    const html = `
                 <div id="customLabelModal" class="fixed inset-0 bg-gray-900/60 z-[60] flex items-center justify-center p-4 backdrop-blur-sm" onclick="if(event.target===this) _closeCustomLabelModal()">
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden fade-in-up">
                         <div class="bg-gradient-to-r from-blue-600 to-indigo-600 p-5 text-white">
@@ -866,234 +900,247 @@
                     </div>
                 </div>
             `;
-            document.body.insertAdjacentHTML('beforeend', html);
-            setTimeout(() => document.getElementById('customLabelInput').focus(), 100);
-            document.getElementById('customLabelInput').addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') _confirmCustomLabel(building, floor);
-                if (e.key === 'Escape') _closeCustomLabelModal();
-            });
-        }
+    document.body.insertAdjacentHTML('beforeend', html);
+    setTimeout(() => document.getElementById('customLabelInput').focus(), 100);
+    document.getElementById('customLabelInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') _confirmCustomLabel(building, floor);
+        if (e.key === 'Escape') _closeCustomLabelModal();
+    });
+}
 
-        function _closeCustomLabelModal() {
-            const el = document.getElementById('customLabelModal');
-            if (el) el.remove();
-        }
+function _closeCustomLabelModal() {
+    const el = document.getElementById('customLabelModal');
+    if (el) el.remove();
+}
 
-        function _confirmCustomLabel(building, floor) {
-            const input = document.getElementById('customLabelInput');
-            const label = input ? input.value.trim() : '';
-            if (!label) {
-                input.classList.add('border-red-400', 'ring-4', 'ring-red-100');
-                input.focus();
-                setTimeout(() => input.classList.remove('border-red-400', 'ring-4', 'ring-red-100'), 1500);
-                return;
-            }
-            _closeCustomLabelModal();
-            const st = _layoutDesignerState;
-            const id = `_custom_${Date.now()}`;
-            st.specials.push({ id, type: 'custom', label, icon: 'fa-pen' });
-            st.bottomRow.push(id);
-            _refreshLayoutDesigner(building, floor);
-        }
+function _confirmCustomLabel(building, floor) {
+    const input = document.getElementById('customLabelInput');
+    const label = input ? input.value.trim() : '';
+    if (!label) {
+        input.classList.add('border-red-400', 'ring-4', 'ring-red-100');
+        input.focus();
+        setTimeout(() => input.classList.remove('border-red-400', 'ring-4', 'ring-red-100'), 1500);
+        return;
+    }
+    _closeCustomLabelModal();
+    const st = _layoutDesignerState;
+    const id = `_custom_${Date.now()}`;
+    st.specials.push({ id, type: 'custom', label, icon: 'fa-pen' });
+    st.bottomRow.push(id);
+    _refreshLayoutDesigner(building, floor);
+}
 
-        function _layoutAddToRow(suffix, rowName, building, floor) {
-            _layoutDesignerState[rowName].push(suffix);
-            _refreshLayoutDesigner(building, floor);
-        }
+function _layoutAddToRow(suffix, rowName, building, floor) {
+    _layoutDesignerState[rowName].push(suffix);
+    _refreshLayoutDesigner(building, floor);
+}
 
-        function _refreshLayoutDesigner(building, floor) {
-            const floorRooms = STATE.data.filter(r => {
-                const info = parseRoomInfo(r.roomNo);
-                return info.building === building && info.floor == floor;
-            });
-            floorRooms.sort((a, b) => parseInt(parseRoomInfo(a.roomNo).roomIndex) - parseInt(parseRoomInfo(b.roomNo).roomIndex));
-            const roomSuffixes = floorRooms.map(r => {
-                const info = parseRoomInfo(r.roomNo);
-                return { suffix: String(info.roomIndex).padStart(2, '0'), roomNo: r.roomNo, status: r.status };
-            });
-            _renderLayoutDesignerUI(building, floor, roomSuffixes);
-        }
+function _refreshLayoutDesigner(building, floor) {
+    const floorRooms = STATE.data.filter(r => {
+        const info = parseRoomInfo(r.roomNo);
+        return info.building === building && info.floor == floor;
+    });
+    floorRooms.sort((a, b) => parseInt(parseRoomInfo(a.roomNo).roomIndex) - parseInt(parseRoomInfo(b.roomNo).roomIndex));
+    const roomSuffixes = floorRooms.map(r => {
+        const info = parseRoomInfo(r.roomNo);
+        return { suffix: String(info.roomIndex).padStart(2, '0'), roomNo: r.roomNo, status: r.status };
+    });
+    _renderLayoutDesignerUI(building, floor, roomSuffixes);
+}
 
-        function saveLayoutConfig(building, floor) {
-            const floorKey = String(floor);
-            const topInput = document.getElementById('layoutTopEmoji');
-            const bottomInput = document.getElementById('layoutBottomEmoji');
-            if (topInput) _layoutDesignerState.topEmoji = topInput.value.trim();
-            if (bottomInput) _layoutDesignerState.bottomEmoji = bottomInput.value.trim();
-            const floorLayout = JSON.parse(JSON.stringify(_layoutDesignerState));
-            if (!STATE.layouts[building]) STATE.layouts[building] = {};
-            STATE.layouts[building][floorKey] = floorLayout;
-            const fullBuildingLayout = JSON.parse(JSON.stringify(STATE.layouts[building]));
+function saveLayoutConfig(building, floor) {
+    const floorKey = String(floor);
+    const topInput = document.getElementById('layoutTopEmoji');
+    const bottomInput = document.getElementById('layoutBottomEmoji');
+    if (topInput) _layoutDesignerState.topEmoji = topInput.value.trim();
+    if (bottomInput) _layoutDesignerState.bottomEmoji = bottomInput.value.trim();
+    const floorLayout = JSON.parse(JSON.stringify(_layoutDesignerState));
+    if (!STATE.layouts[building]) STATE.layouts[building] = {};
+    STATE.layouts[building][floorKey] = floorLayout;
+    const fullBuildingLayout = JSON.parse(JSON.stringify(STATE.layouts[building]));
+    showLoading(true);
+    callApi('saveLayout', { project: STATE.currentProject, building, layout: fullBuildingLayout }).then(res => {
+        showLoading(false);
+        if (res.success) {
+            showToast('Success', `บันทึก Layout ตึก ${building} ชั้น ${floor} เรียบร้อย`, 'success');
+            renderBuildingFloors(building);
+        } else {
+            showToast('Error', res.message, 'error');
+        }
+    });
+}
+
+function deleteFloorLayout(building, floor) {
+    const floorKey = String(floor);
+    if (!confirm(`ยืนยันการลบ Layout ตึก ${building} ชั้น ${floor}?`)) return;
+    if (STATE.layouts[building]) {
+        delete STATE.layouts[building][floorKey];
+        if (Object.keys(STATE.layouts[building]).length === 0) {
+            delete STATE.layouts[building];
             showLoading(true);
-            callApi('saveLayout', { project: STATE.currentProject, building, layout: fullBuildingLayout }).then(res => {
+            callApi('deleteLayout', { project: STATE.currentProject, building }).then(res => {
+                showLoading(false);
+                if (res.success) showToast('Success', 'ลบ Layout เรียบร้อย', 'success');
+                renderBuildingFloors(building);
+            });
+        } else {
+            showLoading(true);
+            callApi('saveLayout', { project: STATE.currentProject, building, layout: JSON.parse(JSON.stringify(STATE.layouts[building])) }).then(res => {
+                showLoading(false);
+                if (res.success) showToast('Success', `ลบ Layout ชั้น ${floor} เรียบร้อย`, 'success');
+                renderBuildingFloors(building);
+            });
+        }
+    }
+}
+
+function deleteAllBuildingLayouts(building) {
+    if (!confirm(`ยืนยันการลบ Layout ทั้งหมดของตึก ${building}?`)) return;
+    showLoading(true);
+    callApi('deleteLayout', { project: STATE.currentProject, building }).then(res => {
+        showLoading(false);
+        if (res.success) {
+            delete STATE.layouts[building];
+            showToast('Success', `ลบ Layout ตึก ${building} ทั้งหมดเรียบร้อย`, 'success');
+            renderBuildingFloors(building);
+        }
+    });
+}
+
+// Apply Layout Template when rendering room list floors
+
+function _addEmojiToField(fieldId, emoji) {
+    const input = document.getElementById(fieldId);
+    if (!input) return;
+    input.value = (input.value ? input.value + ' ' : '') + emoji;
+    input.focus();
+}
+
+function _clearEmojiField(fieldId) {
+    const input = document.getElementById(fieldId);
+    if (!input) return;
+    input.value = '';
+    input.focus();
+}
+
+function copyEmojisToAllFloors(building, currentFloor) {
+    const topInput = document.getElementById('layoutTopEmoji');
+    const bottomInput = document.getElementById('layoutBottomEmoji');
+    const topEmoji = topInput ? topInput.value.trim() : (_layoutDesignerState.topEmoji || '');
+    const bottomEmoji = bottomInput ? bottomInput.value.trim() : (_layoutDesignerState.bottomEmoji || '');
+
+    if (!topEmoji && !bottomEmoji) {
+        showToast('แจ้งเตือน', 'กรุณาระบุอีโมจิด้านบนหรือด้านล่างก่อนคัดลอก', 'error');
+        return;
+    }
+
+    const buildingRooms = STATE.data.filter(r => parseRoomInfo(r.roomNo).building === building);
+    const floors = [...new Set(buildingRooms.map(r => parseRoomInfo(r.roomNo).floor))].sort((a, b) => Number(a) - Number(b));
+
+    showConfirmModal(
+        'คัดลอกอีโมจิไปทุกชั้น',
+        `ต้องการใช้อีโมจิด้านบน "${topEmoji || '-'}" และด้านล่าง "${bottomEmoji || '-'}" กับทั้ง ${floors.length} ชั้นของตึก ${building} ใช่หรือไม่?`,
+        async () => {
+            if (!STATE.layouts[building]) STATE.layouts[building] = {};
+
+            floors.forEach(f => {
+                const floorKey = String(f);
+                if (!STATE.layouts[building][floorKey]) {
+                    const fRooms = buildingRooms.filter(r => parseRoomInfo(r.roomNo).floor === f);
+                    fRooms.sort((a, b) => parseInt(parseRoomInfo(a.roomNo).roomIndex) - parseInt(parseRoomInfo(b.roomNo).roomIndex));
+                    const rSuffixes = fRooms.map(r => String(parseRoomInfo(r.roomNo).roomIndex).padStart(2, '0'));
+                    const half = Math.ceil(rSuffixes.length / 2);
+                    STATE.layouts[building][floorKey] = {
+                        topRow: rSuffixes.slice(0, half),
+                        bottomRow: rSuffixes.slice(half).reverse(),
+                        suites: [],
+                        specials: [],
+                        topEmoji: topEmoji,
+                        bottomEmoji: bottomEmoji
+                    };
+                } else {
+                    STATE.layouts[building][floorKey].topEmoji = topEmoji;
+                    STATE.layouts[building][floorKey].bottomEmoji = bottomEmoji;
+                }
+            });
+
+            _layoutDesignerState.topEmoji = topEmoji;
+            _layoutDesignerState.bottomEmoji = bottomEmoji;
+
+            showLoading(true);
+            callApi('saveLayout', { project: STATE.currentProject, building, layout: STATE.layouts[building] }).then(res => {
                 showLoading(false);
                 if (res.success) {
-                    showToast('Success', `บันทึก Layout ตึก ${building} ชั้น ${floor} เรียบร้อย`, 'success');
+                    showToast('Success', `คัดลอกอีโมจิไปยังทุกชั้นของตึก ${building} เรียบร้อย`, 'success');
                     renderBuildingFloors(building);
                 } else {
                     showToast('Error', res.message, 'error');
                 }
             });
         }
+    );
+}
 
-        function deleteFloorLayout(building, floor) {
-            const floorKey = String(floor);
-            if (!confirm(`ยืนยันการลบ Layout ตึก ${building} ชั้น ${floor}?`)) return;
-            if (STATE.layouts[building]) {
-                delete STATE.layouts[building][floorKey];
-                if (Object.keys(STATE.layouts[building]).length === 0) {
-                    delete STATE.layouts[building];
-                    showLoading(true);
-                    callApi('deleteLayout', { project: STATE.currentProject, building }).then(res => {
-                        showLoading(false);
-                        if (res.success) showToast('Success', 'ลบ Layout เรียบร้อย', 'success');
-                        renderBuildingFloors(building);
-                    });
-                } else {
-                    showLoading(true);
-                    callApi('saveLayout', { project: STATE.currentProject, building, layout: JSON.parse(JSON.stringify(STATE.layouts[building])) }).then(res => {
-                        showLoading(false);
-                        if (res.success) showToast('Success', `ลบ Layout ชั้น ${floor} เรียบร้อย`, 'success');
-                        renderBuildingFloors(building);
-                    });
-                }
-            }
-        }
+function applyLayoutTemplate(template, floorRooms, floorNum) {
+    const roomMap = {};
+    floorRooms.forEach(r => {
+        const suffix = String(parseRoomInfo(r.roomNo).roomIndex).padStart(2, '0');
+        roomMap[suffix] = r;
+    });
 
-        function deleteAllBuildingLayouts(building) {
-            if (!confirm(`ยืนยันการลบ Layout ทั้งหมดของตึก ${building}?`)) return;
-            showLoading(true);
-            callApi('deleteLayout', { project: STATE.currentProject, building }).then(res => {
-                showLoading(false);
-                if (res.success) {
-                    delete STATE.layouts[building];
-                    showToast('Success', `ลบ Layout ตึก ${building} ทั้งหมดเรียบร้อย`, 'success');
-                    renderBuildingFloors(building);
-                }
-            });
-        }
-
-        // Apply Layout Template when rendering room list floors
-        
-        function _addEmojiToField(fieldId, emoji) {
-            const input = document.getElementById(fieldId);
-            if (!input) return;
-            input.value = (input.value ? input.value + ' ' : '') + emoji;
-            input.focus();
-        }
-
-        function _clearEmojiField(fieldId) {
-            const input = document.getElementById(fieldId);
-            if (!input) return;
-            input.value = '';
-            input.focus();
-        }
-
-        function copyEmojisToAllFloors(building, currentFloor) {
-            const topInput = document.getElementById('layoutTopEmoji');
-            const bottomInput = document.getElementById('layoutBottomEmoji');
-            const topEmoji = topInput ? topInput.value.trim() : (_layoutDesignerState.topEmoji || '');
-            const bottomEmoji = bottomInput ? bottomInput.value.trim() : (_layoutDesignerState.bottomEmoji || '');
-
-            if (!topEmoji && !bottomEmoji) {
-                showToast('แจ้งเตือน', 'กรุณาระบุอีโมจิด้านบนหรือด้านล่างก่อนคัดลอก', 'error');
-                return;
-            }
-
-            const buildingRooms = STATE.data.filter(r => parseRoomInfo(r.roomNo).building === building);
-            const floors = [...new Set(buildingRooms.map(r => parseRoomInfo(r.roomNo).floor))].sort((a, b) => Number(a) - Number(b));
-
-            showConfirmModal(
-                'คัดลอกอีโมจิไปทุกชั้น',
-                `ต้องการใช้อีโมจิด้านบน "${topEmoji || '-'}" และด้านล่าง "${bottomEmoji || '-'}" กับทั้ง ${floors.length} ชั้นของตึก ${building} ใช่หรือไม่?`,
-                async () => {
-                    if (!STATE.layouts[building]) STATE.layouts[building] = {};
-
-                    floors.forEach(f => {
-                        const floorKey = String(f);
-                        if (!STATE.layouts[building][floorKey]) {
-                            const fRooms = buildingRooms.filter(r => parseRoomInfo(r.roomNo).floor === f);
-                            fRooms.sort((a, b) => parseInt(parseRoomInfo(a.roomNo).roomIndex) - parseInt(parseRoomInfo(b.roomNo).roomIndex));
-                            const rSuffixes = fRooms.map(r => String(parseRoomInfo(r.roomNo).roomIndex).padStart(2, '0'));
-                            const half = Math.ceil(rSuffixes.length / 2);
-                            STATE.layouts[building][floorKey] = {
-                                topRow: rSuffixes.slice(0, half),
-                                bottomRow: rSuffixes.slice(half).reverse(),
-                                suites: [],
-                                specials: [],
-                                topEmoji: topEmoji,
-                                bottomEmoji: bottomEmoji
-                            };
-                        } else {
-                            STATE.layouts[building][floorKey].topEmoji = topEmoji;
-                            STATE.layouts[building][floorKey].bottomEmoji = bottomEmoji;
-                        }
-                    });
-
-                    _layoutDesignerState.topEmoji = topEmoji;
-                    _layoutDesignerState.bottomEmoji = bottomEmoji;
-
-                    showLoading(true);
-                    callApi('saveLayout', { project: STATE.currentProject, building, layout: STATE.layouts[building] }).then(res => {
-                        showLoading(false);
-                        if (res.success) {
-                            showToast('Success', `คัดลอกอีโมจิไปยังทุกชั้นของตึก ${building} เรียบร้อย`, 'success');
-                            renderBuildingFloors(building);
-                        } else {
-                            showToast('Error', res.message, 'error');
-                        }
-                    });
-                }
-            );
-        }
-
-        function applyLayoutTemplate(template, floorRooms, floorNum) {
-            const roomMap = {};
-            floorRooms.forEach(r => {
-                const suffix = String(parseRoomInfo(r.roomNo).roomIndex).padStart(2, '0');
-                roomMap[suffix] = r;
-            });
-
-            const processRow = (rowItems) => {
-                const result = [];
-                rowItems.forEach(suffix => {
-                    if (suffix.startsWith('_')) {
-                        // Special item
-                        const special = template.specials.find(s => s.id === suffix);
-                        result.push({
-                            _isSpecial: true,
-                            _specialType: special ? special.type : '',
-                            _specialLabel: special ? special.label : '?',
-                            _specialIcon: special ? special.icon : 'fa-question',
-                            _isSuite: false
-                        });
-                    } else if (roomMap[suffix]) {
-                        const room = { ...roomMap[suffix] };
-                        room._isSuite = template.suites.includes(suffix);
-                        room._isSpecial = false;
-                        result.push(room);
-                    }
+    const processRow = (rowItems) => {
+        const result = [];
+        rowItems.forEach(suffix => {
+            if (suffix.startsWith('_')) {
+                // Special item
+                const special = template.specials.find(s => s.id === suffix);
+                result.push({
+                    _isSpecial: true,
+                    _specialType: special ? special.type : '',
+                    _specialLabel: special ? special.label : '?',
+                    _specialIcon: special ? special.icon : 'fa-question',
+                    _isSuite: false
                 });
-                return result;
-            };
+            } else if (roomMap[suffix]) {
+                const room = { ...roomMap[suffix] };
+                room._isSuite = template.suites.includes(suffix);
+                room._isSpecial = false;
+                result.push(room);
+            }
+        });
+        return result;
+    };
 
-            return {
-                topRow: processRow(template.topRow),
-                bottomRow: processRow(template.bottomRow),
-                topEmoji: template.topEmoji || '',
-                bottomEmoji: template.bottomEmoji || ''
-            };
-        }
+    return {
+        topRow: processRow(template.topRow),
+        bottomRow: processRow(template.bottomRow),
+        topEmoji: template.topEmoji || '',
+        bottomEmoji: template.bottomEmoji || ''
+    };
+}
 
-        // --- Room Statuses Settings ---
-        function renderSettingsRoomStatuses() {
-            STATE.currentView = 'settings_room_statuses';
-            let statuses = STATE.projectRoomStatuses || [];
-            
-            // If empty, we can show some defaults that can be overridden
-            const hasCustoms = statuses.length > 0;
-            
-            let html = `
+// --- Room Statuses Settings ---
+function renderSettingsRoomStatuses(_skipFetch = false) {
+    STATE.currentView = 'settings_room_statuses';
+    if (!_skipFetch) {
+        callApi('getRoomStatuses', {}, { silent: true }).then(res => {
+            if (res && res.success) {
+                STATE.allRoomStatuses = res.statuses || [];
+                if (STATE.currentProject) {
+                    STATE.projectRoomStatuses = STATE.allRoomStatuses.filter(s => s.project === STATE.currentProject);
+                }
+                if (STATE.currentView === 'settings_room_statuses') {
+                    renderSettingsRoomStatuses(true);
+                }
+            }
+        }).catch(err => console.warn('[renderSettingsRoomStatuses fetch]', err));
+    }
+    let statuses = STATE.projectRoomStatuses || [];
+
+    // If empty, we can show some defaults that can be overridden
+    const hasCustoms = statuses.length > 0;
+
+    let html = `
                 <div class="max-w-2xl mx-auto p-4 sm:p-6 fade-in-up pb-24">
                     <button onclick="renderSettings()" class="mb-6 text-gray-500 hover:text-emerald-600 flex items-center text-sm font-semibold transition-colors"><i class="fa-solid fa-arrow-left mr-2"></i> กลับไปหน้าตั้งค่ารวม</button>
                     
@@ -1125,17 +1172,17 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
                         ${statuses.map(s => {
-                            let colorStyle = '';
-                            let tailwindClass = 'bg-gray-100 text-gray-700';
-                            
-                            if (s.colorType === 'hex') {
-                                colorStyle = `background-color: ${s.color}; color: white;`;
-                                tailwindClass = '';
-                            } else {
-                                tailwindClass = `bg-${s.color}-500 text-white`;
-                            }
+        let colorStyle = '';
+        let tailwindClass = 'bg-gray-100 text-gray-700';
 
-                            return `
+        if (s.colorType === 'hex') {
+            colorStyle = `background-color: ${s.color}; color: white;`;
+            tailwindClass = '';
+        } else {
+            tailwindClass = `bg-${s.color}-500 text-white`;
+        }
+
+        return `
                                 <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition">
                                     <div class="flex items-center justify-between mb-4">
                                         <div class="flex items-center gap-3">
@@ -1154,29 +1201,29 @@
                                     </div>
                                 </div>
                             `;
-                        }).join('')}
+    }).join('')}
                     </div>
                 </div>
             `;
-            document.getElementById('mainContent').innerHTML = html;
+    document.getElementById('mainContent').innerHTML = html;
+}
+
+function openRoomStatusModal(statusName = null) {
+    let isEdit = !!statusName;
+    let name = '', colorType = 'predefined', color = 'emerald';
+
+    if (isEdit) {
+        const s = STATE.projectRoomStatuses.find(x => x.name === statusName);
+        if (s) {
+            name = s.name;
+            colorType = s.colorType || 'predefined';
+            color = s.color;
         }
+    }
 
-        function openRoomStatusModal(statusName = null) {
-            let isEdit = !!statusName;
-            let name = '', colorType = 'predefined', color = 'emerald';
-            
-            if (isEdit) {
-                const s = STATE.projectRoomStatuses.find(x => x.name === statusName);
-                if (s) {
-                    name = s.name;
-                    colorType = s.colorType || 'predefined';
-                    color = s.color;
-                }
-            }
+    const colorOptions = ['red', 'orange', 'yellow', 'emerald', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'gray'];
 
-            const colorOptions = ['red', 'orange', 'yellow', 'emerald', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'gray'];
-
-            const modalHtml = `
+    const modalHtml = `
                 <div id="roomStatusModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 animate-fade-in">
                     <div class="bg-white rounded-2xl shadow-2xl w-[450px] max-w-[90vw] overflow-hidden transform transition-all animate-slide-up">
                         <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
@@ -1215,7 +1262,7 @@
                                 <div class="flex flex-wrap gap-2">
                                     ${colorOptions.map(c => `
                                         <label class="cursor-pointer relative">
-                                            <input type="radio" name="rsColorPredefined" value="${c}" class="peer sr-only" ${(colorType==='predefined' && color===c) ? 'checked' : ''}>
+                                            <input type="radio" name="rsColorPredefined" value="${c}" class="peer sr-only" ${(colorType === 'predefined' && color === c) ? 'checked' : ''}>
                                             <div class="w-8 h-8 rounded-full bg-${c}-500 peer-checked:ring-4 peer-checked:ring-gray-300 peer-checked:ring-offset-2 transition-all shadow-sm"></div>
                                         </label>
                                 `).join('')}
@@ -1240,164 +1287,186 @@
                     </div>
                 </div>
             `;
-            document.body.insertAdjacentHTML('beforeend', modalHtml);
-            // Default check for predefined if adding new
-            if (!isEdit) {
-                const firstColorRadio = document.querySelector('input[name="rsColorPredefined"]');
-                if (firstColorRadio) firstColorRadio.checked = true;
-            }
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    // Default check for predefined if adding new
+    if (!isEdit) {
+        const firstColorRadio = document.querySelector('input[name="rsColorPredefined"]');
+        if (firstColorRadio) firstColorRadio.checked = true;
+    }
+}
+
+function toggleColorType(type) {
+    document.getElementById('rsPredefinedWrapper').classList[type === 'predefined' ? 'remove' : 'add']('hidden');
+    document.getElementById('rsHexWrapper').classList[type === 'hex' ? 'remove' : 'add']('hidden');
+}
+
+function closeRoomStatusModal() {
+    const modal = document.getElementById('roomStatusModal');
+    if (modal) modal.remove();
+}
+
+function saveRoomStatusSettings() {
+    const originalName = document.getElementById('rsOriginalName').value;
+    const name = document.getElementById('rsName').value.trim();
+    const colorType = document.querySelector('input[name="rsColorType"]:checked').value;
+    let color = '';
+
+    if (colorType === 'predefined') {
+        const checkedColor = document.querySelector('input[name="rsColorPredefined"]:checked');
+        if (checkedColor) color = checkedColor.value;
+        else color = 'gray';
+    } else {
+        color = document.getElementById('rsColorHex').value.trim();
+        // Validate Hex
+        if (!/^#[0-9A-Fa-f]{6}$/.test(color)) {
+            showToast('Invalid Hex', 'กรุณาระบุ Hex code ให้ถูกต้อง (เช่น #FF0000)', 'error');
+            return;
         }
+    }
 
-        function toggleColorType(type) {
-            document.getElementById('rsPredefinedWrapper').classList[type === 'predefined' ? 'remove' : 'add']('hidden');
-            document.getElementById('rsHexWrapper').classList[type === 'hex' ? 'remove' : 'add']('hidden');
+    if (!name) {
+        showToast('ข้อมูลไม่ครบ', 'กรุณาระบุชื่อสถานะ', 'error');
+        return;
+    }
+
+    // Check duplicates in THIS project
+    const project = STATE.currentProject;
+    if (name !== originalName && STATE.projectRoomStatuses.some(s => s.name === name)) {
+        showToast('ข้อมูลซ้ำ', 'สถานะนี้มีอยู่แล้ว', 'error');
+        return;
+    }
+
+    const newStatus = { project, name, colorType, color };
+    let updated = [...STATE.allRoomStatuses];
+
+    if (originalName) {
+        const index = updated.findIndex(s => s.project === project && s.name === originalName);
+        if (index !== -1) updated[index] = newStatus;
+    } else {
+        updated.push(newStatus);
+    }
+
+    showLoading(true);
+    callApi('saveRoomStatuses', { statuses: updated }).then(res => {
+        showLoading(false);
+        if (res.success) {
+            STATE.allRoomStatuses = updated;
+            STATE.projectRoomStatuses = updated.filter(s => s.project === project);
+            closeRoomStatusModal();
+            renderSettingsRoomStatuses();
+            showToast('สำเร็จ', 'บันทึกสถานะเรียบร้อย', 'success');
+        } else {
+            showToast('Error', res.message || 'ไม่สามารถบันทึกสถานะได้', 'error');
         }
+    });
+}
 
-        function closeRoomStatusModal() {
-            const modal = document.getElementById('roomStatusModal');
-            if (modal) modal.remove();
-        }
+function deleteRoomStatus(name) {
+    if (!confirm(`ยืนยันการลบสถานะ "${name}" ใช่หรือไม่?`)) return;
 
-        function saveRoomStatusSettings() {
-            const originalName = document.getElementById('rsOriginalName').value;
-            const name = document.getElementById('rsName').value.trim();
-            const colorType = document.querySelector('input[name="rsColorType"]:checked').value;
-            let color = '';
+    const project = STATE.currentProject;
+    const updated = STATE.allRoomStatuses.filter(s => !(s.project === project && s.name === name));
 
-            if (colorType === 'predefined') {
-                const checkedColor = document.querySelector('input[name="rsColorPredefined"]:checked');
-                if (checkedColor) color = checkedColor.value;
-                else color = 'gray';
-            } else {
-                color = document.getElementById('rsColorHex').value.trim();
-                // Validate Hex
-                if (!/^#[0-9A-Fa-f]{6}$/.test(color)) {
-                    showToast('Invalid Hex', 'กรุณาระบุ Hex code ให้ถูกต้อง (เช่น #FF0000)', 'error');
-                    return;
+    showLoading(true);
+    callApi('saveRoomStatuses', { statuses: updated }).then(res => {
+        showLoading(false);
+        if (res.success) {
+            STATE.allRoomStatuses = updated;
+            STATE.projectRoomStatuses = updated.filter(s => s.project === project);
+
+            // Clean up cardOrder if the deleted status was in cardOrder
+            if (STATE.cardOrder && Array.isArray(STATE.cardOrder[project])) {
+                const cleanedOrder = STATE.cardOrder[project].filter(id => id !== name && (name !== 'ห้องจอง' || id !== 'reserved'));
+                if (cleanedOrder.length !== STATE.cardOrder[project].length) {
+                    STATE.cardOrder[project] = cleanedOrder;
+                    callApi('saveCardOrder', { project, order: cleanedOrder }, { silent: true });
                 }
             }
 
-            if (!name) {
-                showToast('ข้อมูลไม่ครบ', 'กรุณาระบุชื่อสถานะ', 'error');
-                return;
-            }
-
-            // Check duplicates in THIS project
-            const project = STATE.currentProject;
-            if (name !== originalName && STATE.projectRoomStatuses.some(s => s.name === name)) {
-                showToast('ข้อมูลซ้ำ', 'สถานะนี้มีอยู่แล้ว', 'error');
-                return;
-            }
-
-            const newStatus = { project, name, colorType, color };
-            let updated = [...STATE.allRoomStatuses];
-
-            if (originalName) {
-                const index = updated.findIndex(s => s.project === project && s.name === originalName);
-                if (index !== -1) updated[index] = newStatus;
-            } else {
-                updated.push(newStatus);
-            }
-
-            showLoading(true);
-            callApi('saveRoomStatuses', { statuses: updated }).then(res => {
-                showLoading(false);
-                if (res.success) {
-                    STATE.allRoomStatuses = updated;
-                    STATE.projectRoomStatuses = updated.filter(s => s.project === project);
-                    closeRoomStatusModal();
-                    renderSettingsRoomStatuses();
-                    showToast('สำเร็จ', 'บันทึกสถานะเรียบร้อย', 'success');
-                } else {
-                    showToast('Error', res.message || 'ไม่สามารถบันทึกสถานะได้', 'error');
-                }
-            });
+            renderSettingsRoomStatuses();
+            showToast('ลบสำเร็จ', 'ลบสถานะเรียบร้อย', 'success');
+        } else {
+            showToast('Error', res.message || 'ไม่สามารถลบสถานะได้', 'error');
         }
+    }).catch(err => {
+        showLoading(false);
+        showToast('Error', err.message, 'error');
+    });
+}
 
-        function deleteRoomStatus(name) {
-            if (!confirm(`ยืนยันการลบสถานะ "${name}" ใช่หรือไม่?`)) return;
-            
-            const project = STATE.currentProject;
-            const updated = STATE.allRoomStatuses.filter(s => !(s.project === project && s.name === name));
-            
-            showLoading(true);
-            callApi('saveRoomStatuses', { statuses: updated }).then(res => {
-                showLoading(false);
-                if (res.success) {
-                    STATE.allRoomStatuses = updated;
-                    STATE.projectRoomStatuses = updated.filter(s => s.project === project);
+function loadDefaultRoomStatuses() {
+    const project = STATE.currentProject;
+    if (!project) return;
+    if (!confirm('ต้องการโหลดชุดสถานะเริ่มต้น (ว่าง, ไม่ว่าง, จอง, คืนประกัน, ตัดหนี, ปรับปรุง) สำหรับโครงการนี้ใช่หรือไม่?')) return;
 
-                    // Clean up cardOrder if the deleted status was in cardOrder
-                    if (STATE.cardOrder && Array.isArray(STATE.cardOrder[project])) {
-                        const cleanedOrder = STATE.cardOrder[project].filter(id => id !== name && (name !== 'ห้องจอง' || id !== 'reserved'));
-                        if (cleanedOrder.length !== STATE.cardOrder[project].length) {
-                            STATE.cardOrder[project] = cleanedOrder;
-                            callApi('saveCardOrder', { project, order: cleanedOrder }, { silent: true });
-                        }
-                    }
+    const defaults = [
+        { name: 'ห้องว่าง', colorType: 'predefined', color: 'emerald' },
+        { name: 'ไม่ว่าง', colorType: 'predefined', color: 'red' },
+        { name: 'ห้องจอง', colorType: 'predefined', color: 'yellow' },
+        { name: 'ห้องออกคืนประกัน', colorType: 'predefined', color: 'cyan' },
+        { name: 'ห้องตัดหนี', colorType: 'predefined', color: 'purple' },
+        { name: 'ปรับปรุง', colorType: 'predefined', color: 'gray' }
+    ].map(d => ({ project, ...d }));
 
-                    renderSettingsRoomStatuses();
-                    showToast('ลบสำเร็จ', 'ลบสถานะเรียบร้อย', 'success');
-                } else {
-                    showToast('Error', res.message || 'ไม่สามารถลบสถานะได้', 'error');
-                }
-            }).catch(err => {
-                showLoading(false);
-                showToast('Error', err.message, 'error');
-            });
+    const otherProjects = (STATE.allRoomStatuses || []).filter(s => s.project !== project);
+    const updated = [...otherProjects, ...defaults];
+
+    showLoading(true);
+    callApi('saveRoomStatuses', { statuses: updated }).then(res => {
+        showLoading(false);
+        if (res.success) {
+            STATE.allRoomStatuses = updated;
+            STATE.projectRoomStatuses = defaults;
+            renderSettingsRoomStatuses();
+            showToast('สำเร็จ', 'โหลดสถานะเริ่มต้นเรียบร้อย', 'success');
+        } else {
+            showToast('Error', res.message || 'ไม่สามารถโหลดสถานะได้', 'error');
         }
+    }).catch(err => {
+        showLoading(false);
+        showToast('Error', err.message, 'error');
+    });
+}
 
-        function loadDefaultRoomStatuses() {
-            const project = STATE.currentProject;
-            if (!project) return;
-            if (!confirm('ต้องการโหลดชุดสถานะเริ่มต้น (ว่าง, ไม่ว่าง, จอง, คืนประกัน, ตัดหนี, ปรับปรุง) สำหรับโครงการนี้ใช่หรือไม่?')) return;
+// =====================================================
+// --- Summary Cards Settings (การ์ดสรุปยอดรวม) ---
+// =====================================================
 
-            const defaults = [
-                { name: 'ห้องว่าง', colorType: 'predefined', color: 'emerald' },
-                { name: 'ไม่ว่าง', colorType: 'predefined', color: 'red' },
-                { name: 'ห้องจอง', colorType: 'predefined', color: 'yellow' },
-                { name: 'ห้องออกคืนประกัน', colorType: 'predefined', color: 'cyan' },
-                { name: 'ห้องตัดหนี', colorType: 'predefined', color: 'purple' },
-                { name: 'ปรับปรุง', colorType: 'predefined', color: 'gray' }
-            ].map(d => ({ project, ...d }));
+function renderSettingsSummaryCards(targetProject = null, _skipFetch = false) {
+    STATE.currentView = 'settings_summary_cards';
+    const project = targetProject || (document.getElementById('sc_project_select') && document.getElementById('sc_project_select').value) || STATE.currentProject;
 
-            const otherProjects = (STATE.allRoomStatuses || []).filter(s => s.project !== project);
-            const updated = [...otherProjects, ...defaults];
+    if (!project) return showToast('Error', 'กรุณาเลือกโครงการก่อน');
 
-            showLoading(true);
-            callApi('saveRoomStatuses', { statuses: updated }).then(res => {
-                showLoading(false);
-                if (res.success) {
-                    STATE.allRoomStatuses = updated;
-                    STATE.projectRoomStatuses = defaults;
-                    renderSettingsRoomStatuses();
-                    showToast('สำเร็จ', 'โหลดสถานะเริ่มต้นเรียบร้อย', 'success');
-                } else {
-                    showToast('Error', res.message || 'ไม่สามารถโหลดสถานะได้', 'error');
-                }
-            }).catch(err => {
-                showLoading(false);
-                showToast('Error', err.message, 'error');
-            });
+    if (!_skipFetch) {
+        const fetches = [callApi('getSummaryCards', { project }, { silent: true })];
+        if (!STATE.allRoomStatuses || STATE.allRoomStatuses.length === 0) {
+            fetches.push(callApi('getRoomStatuses', {}, { silent: true }));
         }
+        Promise.all(fetches).then(([scRes, stRes]) => {
+            if (scRes && scRes.success) {
+                const otherProj = (STATE.summaryCards || []).filter(c => c.project !== project);
+                STATE.summaryCards = [...otherProj, ...(scRes.summaryCards || [])];
+            }
+            if (stRes && stRes.success) {
+                STATE.allRoomStatuses = stRes.statuses || [];
+                if (STATE.currentProject) {
+                    STATE.projectRoomStatuses = STATE.allRoomStatuses.filter(s => s.project === STATE.currentProject);
+                }
+            }
+            if (STATE.currentView === 'settings_summary_cards') {
+                renderSettingsSummaryCards(project, true);
+            }
+        }).catch(err => console.warn('[renderSettingsSummaryCards fetch]', err));
+    }
 
-        // =====================================================
-        // --- Summary Cards Settings (การ์ดสรุปยอดรวม) ---
-        // =====================================================
+    // Available projects for dropdown
+    const projects = (STATE.user && STATE.user.projects && STATE.user.projects.length > 0) ? STATE.user.projects : (typeof PROJECTS !== 'undefined' ? PROJECTS : [project]);
 
-        function renderSettingsSummaryCards(targetProject = null) {
-            STATE.currentView = 'settings_summary_cards';
-            const project = targetProject || (document.getElementById('sc_project_select') && document.getElementById('sc_project_select').value) || STATE.currentProject;
+    // Filter summary cards for this project
+    const cards = (STATE.summaryCards || []).filter(c => c.project === project);
 
-            if (!project) return showToast('Error', 'กรุณาเลือกโครงการก่อน');
-
-            // Available projects for dropdown
-            const projects = (STATE.user && STATE.user.projects && STATE.user.projects.length > 0) ? STATE.user.projects : (typeof PROJECTS !== 'undefined' ? PROJECTS : [project]);
-
-            // Filter summary cards for this project
-            const cards = (STATE.summaryCards || []).filter(c => c.project === project);
-
-            let html = `
+    let html = `
                 <div class="max-w-2xl mx-auto p-4 sm:p-6 fade-in-up pb-24">
                     <button onclick="renderSettings()" class="mb-6 text-gray-500 hover:text-teal-600 flex items-center text-sm font-semibold transition-colors"><i class="fa-solid fa-arrow-left mr-2"></i> กลับไปหน้าตั้งค่ารวม</button>
                     
@@ -1441,12 +1510,12 @@
                     ` : `
                         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">
                             ${cards.map(c => {
-                                const isHex = c.colorType === 'hex';
-                                const colorStyle = isHex ? `background-color: ${c.color}; color: white;` : '';
-                                const bgClass = isHex ? '' : `bg-${c.color}-500 text-white`;
-                                const isEnabled = c.enabled !== false;
+        const isHex = c.colorType === 'hex';
+        const colorStyle = isHex ? `background-color: ${c.color}; color: white;` : '';
+        const bgClass = isHex ? '' : `bg-${c.color}-500 text-white`;
+        const isEnabled = c.enabled !== false;
 
-                                return `
+        return `
                                     <div class="bg-white rounded-2xl p-6 shadow-sm border ${isEnabled ? 'border-gray-100' : 'border-dashed border-gray-300 opacity-75'} hover:shadow-md transition-all flex flex-col justify-between">
                                         <div>
                                             <div class="flex items-start justify-between mb-4">
@@ -1493,42 +1562,42 @@
                                         </div>
                                     </div>
                                 `;
-                            }).join('')}
+    }).join('')}
                         </div>
                     `}
                 </div>
             `;
-            document.getElementById('mainContent').innerHTML = html;
-        }
+    document.getElementById('mainContent').innerHTML = html;
+}
 
-        function openSummaryCardModal(cardId = null) {
-            const project = (document.getElementById('sc_project_select') && document.getElementById('sc_project_select').value) || STATE.currentProject;
-            const existing = cardId ? (STATE.summaryCards || []).find(c => c.id === cardId) : null;
-            const isEdit = !!existing;
+function openSummaryCardModal(cardId = null) {
+    const project = (document.getElementById('sc_project_select') && document.getElementById('sc_project_select').value) || STATE.currentProject;
+    const existing = cardId ? (STATE.summaryCards || []).find(c => c.id === cardId) : null;
+    const isEdit = !!existing;
 
-            const title = existing ? existing.title : '';
-            const colorType = existing ? (existing.colorType || 'predefined') : 'predefined';
-            const color = existing ? existing.color : 'teal';
-            const icon = existing ? (existing.icon || 'fa-layer-group') : 'fa-layer-group';
-            const selectedStatuses = existing ? (existing.statuses || []) : ['ห้องว่าง', 'ห้องตัดหนี', 'ห้องออกคืนประกัน', 'ปรับปรุง', 'ส่งห้องซ่อม'];
-            const enabled = existing ? (existing.enabled !== false) : true;
+    const title = existing ? existing.title : '';
+    const colorType = existing ? (existing.colorType || 'predefined') : 'predefined';
+    const color = existing ? existing.color : 'teal';
+    const icon = existing ? (existing.icon || 'fa-layer-group') : 'fa-layer-group';
+    const selectedStatuses = existing ? (existing.statuses || []) : ['ห้องว่าง', 'ห้องตัดหนี', 'ห้องออกคืนประกัน', 'ปรับปรุง', 'ส่งห้องซ่อม'];
+    const enabled = existing ? (existing.enabled !== false) : true;
 
-            // Get all unique room statuses available for this project
-            const statusNamesSet = new Set();
-            if (STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0) {
-                STATE.projectRoomStatuses.forEach(s => statusNamesSet.add(s.name));
-            } else {
-                ['ห้องว่าง', 'ไม่ว่าง', 'ห้องจอง', 'ห้องตัดหนี', 'ห้องออกคืนประกัน', 'ปรับปรุง'].forEach(s => statusNamesSet.add(s));
-            }
-            if (STATE.data && STATE.data.length > 0) {
-                STATE.data.forEach(r => { if (r.status) statusNamesSet.add(r.status); });
-            }
-            const allAvailableStatuses = Array.from(statusNamesSet).filter(Boolean);
+    // Get all unique room statuses available for this project
+    const statusNamesSet = new Set();
+    if (STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0) {
+        STATE.projectRoomStatuses.forEach(s => statusNamesSet.add(s.name));
+    } else {
+        ['ห้องว่าง', 'ไม่ว่าง', 'ห้องจอง', 'ห้องตัดหนี', 'ห้องออกคืนประกัน', 'ปรับปรุง'].forEach(s => statusNamesSet.add(s));
+    }
+    if (STATE.data && STATE.data.length > 0) {
+        STATE.data.forEach(r => { if (r.status) statusNamesSet.add(r.status); });
+    }
+    const allAvailableStatuses = Array.from(statusNamesSet).filter(Boolean);
 
-            const colorOptions = ['teal', 'emerald', 'blue', 'indigo', 'purple', 'rose', 'amber', 'orange', 'cyan', 'gray'];
-            const iconOptions = ['fa-layer-group', 'fa-door-open', 'fa-calculator', 'fa-boxes-stacked', 'fa-warehouse', 'fa-chart-pie', 'fa-wrench', 'fa-bell', 'fa-bolt', 'fa-circle-check'];
+    const colorOptions = ['teal', 'emerald', 'blue', 'indigo', 'purple', 'rose', 'amber', 'orange', 'cyan', 'gray'];
+    const iconOptions = ['fa-layer-group', 'fa-door-open', 'fa-calculator', 'fa-boxes-stacked', 'fa-warehouse', 'fa-chart-pie', 'fa-wrench', 'fa-bell', 'fa-bolt', 'fa-circle-check'];
 
-            const modalHtml = `
+    const modalHtml = `
                 <div id="summaryCardModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 animate-fade-in p-4">
                     <div class="bg-white rounded-2xl shadow-2xl w-[520px] max-w-full max-h-[92vh] flex flex-col overflow-hidden transform transition-all animate-slide-up">
                         <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
@@ -1606,14 +1675,14 @@
                                 </div>
                                 <div class="border border-gray-200 rounded-xl p-3 bg-gray-50/50 space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
                                     ${allAvailableStatuses.map(st => {
-                                        const isChecked = selectedStatuses.includes(st);
-                                        return `
+        const isChecked = selectedStatuses.includes(st);
+        return `
                                             <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-gray-100 hover:bg-teal-50/40 hover:border-teal-200 cursor-pointer transition select-none">
                                                 <span class="text-sm font-semibold text-gray-700">${st}</span>
                                                 <input type="checkbox" value="${st}" class="sc-status-cb w-4 h-4 text-teal-600 rounded border-gray-300 focus:ring-teal-500" ${isChecked ? 'checked' : ''} />
                                             </label>
                                         `;
-                                    }).join('')}
+    }).join('')}
                                 </div>
                             </div>
 
@@ -1634,260 +1703,291 @@
                 </div>
             `;
 
-            document.body.insertAdjacentHTML('beforeend', modalHtml);
-        }
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+}
 
-        function closeSummaryCardModal() {
-            const el = document.getElementById('summaryCardModal');
-            if (el) el.remove();
-        }
+function closeSummaryCardModal() {
+    const el = document.getElementById('summaryCardModal');
+    if (el) el.remove();
+}
 
-        function _scSelectColor(type, val) {
-            document.getElementById('scColorType').value = type;
-            document.getElementById('scColor').value = val;
-            if (type === 'hex') {
-                document.getElementById('scHexColorText').value = val;
-                document.getElementById('scHexColorInput').value = val.startsWith('#') ? val : ('#' + val);
-                document.querySelectorAll('.sc-color-btn').forEach(btn => {
-                    btn.classList.remove('border-gray-800', 'scale-105');
-                    btn.innerHTML = '';
-                });
+function _scSelectColor(type, val) {
+    document.getElementById('scColorType').value = type;
+    document.getElementById('scColor').value = val;
+    if (type === 'hex') {
+        document.getElementById('scHexColorText').value = val;
+        document.getElementById('scHexColorInput').value = val.startsWith('#') ? val : ('#' + val);
+        document.querySelectorAll('.sc-color-btn').forEach(btn => {
+            btn.classList.remove('border-gray-800', 'scale-105');
+            btn.innerHTML = '';
+        });
+    } else {
+        document.querySelectorAll('.sc-color-btn').forEach(btn => {
+            if (btn.dataset.color === val) {
+                btn.classList.add('border-gray-800', 'scale-105');
+                btn.innerHTML = '<i class="fa-solid fa-check text-xs"></i>';
             } else {
-                document.querySelectorAll('.sc-color-btn').forEach(btn => {
-                    if (btn.dataset.color === val) {
-                        btn.classList.add('border-gray-800', 'scale-105');
-                        btn.innerHTML = '<i class="fa-solid fa-check text-xs"></i>';
-                    } else {
-                        btn.classList.remove('border-gray-800', 'scale-105');
-                        btn.innerHTML = '';
-                    }
-                });
+                btn.classList.remove('border-gray-800', 'scale-105');
+                btn.innerHTML = '';
             }
-        }
+        });
+    }
+}
 
-        function _scSelectIcon(iconClass) {
-            document.getElementById('scIconInput').value = iconClass;
-            document.querySelectorAll('.sc-icon-btn').forEach(btn => {
-                if (btn.dataset.icon === iconClass) {
-                    btn.className = 'sc-icon-btn w-9 h-9 rounded-xl flex items-center justify-center border transition bg-teal-600 text-white border-teal-600 shadow-sm';
-                } else {
-                    btn.className = 'sc-icon-btn w-9 h-9 rounded-xl flex items-center justify-center border transition bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100';
-                }
+function _scSelectIcon(iconClass) {
+    document.getElementById('scIconInput').value = iconClass;
+    document.querySelectorAll('.sc-icon-btn').forEach(btn => {
+        if (btn.dataset.icon === iconClass) {
+            btn.className = 'sc-icon-btn w-9 h-9 rounded-xl flex items-center justify-center border transition bg-teal-600 text-white border-teal-600 shadow-sm';
+        } else {
+            btn.className = 'sc-icon-btn w-9 h-9 rounded-xl flex items-center justify-center border transition bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100';
+        }
+    });
+}
+
+function _scToggleAllStatuses(selectAll) {
+    document.querySelectorAll('.sc-status-cb').forEach(cb => { cb.checked = selectAll; });
+}
+
+function saveSummaryCardConfig() {
+    const project = document.getElementById('scProject').value;
+    const id = document.getElementById('scCardId').value;
+    const title = (document.getElementById('scTitle').value || '').trim();
+    const colorType = document.getElementById('scColorType').value;
+    const color = document.getElementById('scColor').value;
+    const icon = (document.getElementById('scIconInput').value || '').trim() || 'fa-layer-group';
+    const enabled = document.getElementById('scEnabled').checked;
+
+    if (!title) {
+        return showToast('แจ้งเตือน', 'กรุณากรอกชื่อการ์ดสรุปยอด', 'error');
+    }
+
+    const checkedStatuses = Array.from(document.querySelectorAll('.sc-status-cb:checked')).map(cb => cb.value);
+    if (checkedStatuses.length === 0) {
+        return showToast('แจ้งเตือน', 'กรุณาเลือกสถานะห้องอย่างน้อย 1 สถานะ', 'error');
+    }
+
+    const cardData = {
+        id: id || undefined,
+        title: title,
+        colorType: colorType,
+        color: color,
+        icon: icon,
+        statuses: checkedStatuses,
+        enabled: enabled
+    };
+
+    showLoading(true);
+    callApi('saveSummaryCard', { project, card: cardData }).then(res => {
+        showLoading(false);
+        if (res && res.success) {
+            showToast('สำเร็จ', 'บันทึกการ์ดสรุปยอดเรียบร้อย', 'success');
+            closeSummaryCardModal();
+            // Refresh summary cards
+            fetchSummaryCards(project).then(() => {
+                renderSettingsSummaryCards(project);
             });
+        } else {
+            showToast('Error', (res && res.message) || 'ไม่สามารถบันทึกได้', 'error');
         }
+    }).catch(err => {
+        showLoading(false);
+        showToast('Error', err.message, 'error');
+    });
+}
 
-        function _scToggleAllStatuses(selectAll) {
-            document.querySelectorAll('.sc-status-cb').forEach(cb => { cb.checked = selectAll; });
-        }
-
-        function saveSummaryCardConfig() {
-            const project = document.getElementById('scProject').value;
-            const id = document.getElementById('scCardId').value;
-            const title = (document.getElementById('scTitle').value || '').trim();
-            const colorType = document.getElementById('scColorType').value;
-            const color = document.getElementById('scColor').value;
-            const icon = (document.getElementById('scIconInput').value || '').trim() || 'fa-layer-group';
-            const enabled = document.getElementById('scEnabled').checked;
-
-            if (!title) {
-                return showToast('แจ้งเตือน', 'กรุณากรอกชื่อการ์ดสรุปยอด', 'error');
-            }
-
-            const checkedStatuses = Array.from(document.querySelectorAll('.sc-status-cb:checked')).map(cb => cb.value);
-            if (checkedStatuses.length === 0) {
-                return showToast('แจ้งเตือน', 'กรุณาเลือกสถานะห้องอย่างน้อย 1 สถานะ', 'error');
-            }
-
-            const cardData = {
-                id: id || undefined,
-                title: title,
-                colorType: colorType,
-                color: color,
-                icon: icon,
-                statuses: checkedStatuses,
-                enabled: enabled
-            };
-
+function deleteSummaryCardConfig(cardId) {
+    const project = (document.getElementById('sc_project_select') && document.getElementById('sc_project_select').value) || STATE.currentProject;
+    showConfirmModal(
+        'ลบการ์ดสรุปยอด',
+        'คุณแน่ใจหรือไม่ว่าต้องการลบการ์ดสรุปยอดนี้? การดำเนินการนี้ไม่สามารถยกเลิกได้',
+        () => {
             showLoading(true);
-            callApi('saveSummaryCard', { project, card: cardData }).then(res => {
+            callApi('deleteSummaryCard', { cardId }).then(res => {
                 showLoading(false);
                 if (res && res.success) {
-                    showToast('สำเร็จ', 'บันทึกการ์ดสรุปยอดเรียบร้อย', 'success');
-                    closeSummaryCardModal();
-                    // Refresh summary cards
+                    showToast('ลบสำเร็จ', 'ลบการ์ดสรุปยอดเรียบร้อย', 'success');
                     fetchSummaryCards(project).then(() => {
                         renderSettingsSummaryCards(project);
                     });
                 } else {
-                    showToast('Error', (res && res.message) || 'ไม่สามารถบันทึกได้', 'error');
+                    showToast('Error', (res && res.message) || 'ไม่สามารถลบได้', 'error');
                 }
             }).catch(err => {
                 showLoading(false);
                 showToast('Error', err.message, 'error');
             });
+        },
+        'fa-trash',
+        'bg-red-50 text-red-600'
+    );
+}
+
+function toggleSummaryCardEnabled(cardId) {
+    const project = (document.getElementById('sc_project_select') && document.getElementById('sc_project_select').value) || STATE.currentProject;
+    const card = (STATE.summaryCards || []).find(c => c.id === cardId);
+    if (!card) return;
+
+    const updatedCard = { ...card, enabled: !card.enabled };
+    callApi('saveSummaryCard', { project, card: updatedCard }, { silent: true }).then(res => {
+        if (res && res.success) {
+            card.enabled = updatedCard.enabled;
+            renderSettingsSummaryCards(project);
+            showToast('สำเร็จ', updatedCard.enabled ? 'เปิดแสดงการ์ดแล้ว' : 'ซ่อนการ์ดแล้ว', 'success');
         }
+    });
+}
 
-        function deleteSummaryCardConfig(cardId) {
-            const project = (document.getElementById('sc_project_select') && document.getElementById('sc_project_select').value) || STATE.currentProject;
-            showConfirmModal(
-                'ลบการ์ดสรุปยอด',
-                'คุณแน่ใจหรือไม่ว่าต้องการลบการ์ดสรุปยอดนี้? การดำเนินการนี้ไม่สามารถยกเลิกได้',
-                () => {
-                    showLoading(true);
-                    callApi('deleteSummaryCard', { cardId }).then(res => {
-                        showLoading(false);
-                        if (res && res.success) {
-                            showToast('ลบสำเร็จ', 'ลบการ์ดสรุปยอดเรียบร้อย', 'success');
-                            fetchSummaryCards(project).then(() => {
-                                renderSettingsSummaryCards(project);
-                            });
-                        } else {
-                            showToast('Error', (res && res.message) || 'ไม่สามารถลบได้', 'error');
-                        }
-                    }).catch(err => {
-                        showLoading(false);
-                        showToast('Error', err.message, 'error');
-                    });
-                },
-                'fa-trash',
-                'bg-red-50 text-red-600'
-            );
+// =====================================================
+// --- Card Ordering Settings (จัดเรียงลำดับการ์ด) ---
+// =====================================================
+
+function renderSettingsCardOrder(targetProject = null, _skipFetch = false) {
+    STATE.currentView = 'settings_card_order';
+    const project = targetProject || (document.getElementById('co_project_select') && document.getElementById('co_project_select').value) || STATE.currentProject;
+
+    if (!project) return showToast('Error', 'กรุณาเลือกโครงการก่อน');
+
+    if (!_skipFetch) {
+        const fetches = [
+            callApi('getCardOrder', { project }, { silent: true }),
+            callApi('getSummaryCards', { project }, { silent: true })
+        ];
+        if (!STATE.allRoomStatuses || STATE.allRoomStatuses.length === 0) {
+            fetches.push(callApi('getRoomStatuses', {}, { silent: true }));
         }
-
-        function toggleSummaryCardEnabled(cardId) {
-            const project = (document.getElementById('sc_project_select') && document.getElementById('sc_project_select').value) || STATE.currentProject;
-            const card = (STATE.summaryCards || []).find(c => c.id === cardId);
-            if (!card) return;
-
-            const updatedCard = { ...card, enabled: !card.enabled };
-            callApi('saveSummaryCard', { project, card: updatedCard }, { silent: true }).then(res => {
-                if (res && res.success) {
-                    card.enabled = updatedCard.enabled;
-                    renderSettingsSummaryCards(project);
-                    showToast('สำเร็จ', updatedCard.enabled ? 'เปิดแสดงการ์ดแล้ว' : 'ซ่อนการ์ดแล้ว', 'success');
+        Promise.all(fetches).then(([coRes, scRes, stRes]) => {
+            if (coRes && coRes.success) {
+                if (!STATE.cardOrder) STATE.cardOrder = {};
+                if (!STATE.hiddenCards) STATE.hiddenCards = {};
+                STATE.cardOrder[project] = coRes.order || [];
+                STATE.hiddenCards[project] = coRes.hiddenCards || [];
+            }
+            if (scRes && scRes.success) {
+                const otherProj = (STATE.summaryCards || []).filter(c => c.project !== project);
+                STATE.summaryCards = [...otherProj, ...(scRes.summaryCards || [])];
+            }
+            if (stRes && stRes.success) {
+                STATE.allRoomStatuses = stRes.statuses || [];
+                if (STATE.currentProject) {
+                    STATE.projectRoomStatuses = STATE.allRoomStatuses.filter(s => s.project === STATE.currentProject);
                 }
-            });
-        }
-
-        // =====================================================
-        // --- Card Ordering Settings (จัดเรียงลำดับการ์ด) ---
-        // =====================================================
-
-        function renderSettingsCardOrder(targetProject = null) {
-            STATE.currentView = 'settings_card_order';
-            const project = targetProject || (document.getElementById('co_project_select') && document.getElementById('co_project_select').value) || STATE.currentProject;
-
-            if (!project) return showToast('Error', 'กรุณาเลือกโครงการก่อน');
-
-            const projects = (STATE.user && STATE.user.projects && STATE.user.projects.length > 0) ? STATE.user.projects : (typeof PROJECTS !== 'undefined' ? PROJECTS : [project]);
-
-            // 1. Collect all available cards for this project
-            const cards = [];
-
-            // A. Standard / Custom Room Statuses
-            const statuses = (STATE.allRoomStatuses || []).filter(s => s.project === project);
-            if (statuses.length > 0) {
-                statuses.forEach(s => {
-                    cards.push({
-                        id: s.name,
-                        label: s.name,
-                        color: s.color,
-                        isHex: s.colorType === 'hex',
-                        icon: getIconForStatus(s.name),
-                        type: 'status'
-                    });
-                });
-            } else {
-                [
-                    { id: 'occupied', label: 'ไม่ว่าง', color: 'red', icon: 'fa-user-check', type: 'status' },
-                    { id: 'vacant', label: 'ห้องว่าง', color: 'emerald', icon: 'fa-door-open', type: 'status' },
-                    { id: 'reserved', label: 'ห้องจอง', color: 'yellow', icon: 'fa-calendar-check', type: 'status' },
-                    { id: 'refund', label: 'ห้องออกคืนประกัน', color: 'cyan', icon: 'fa-money-bill-transfer', type: 'status' },
-                    { id: 'writeoff', label: 'ห้องตัดหนี', color: 'purple', icon: 'fa-user-slash', type: 'status' },
-                    { id: 'repair', label: 'ปรับปรุง', color: 'gray', icon: 'fa-screwdriver-wrench', type: 'status' }
-                ].forEach(c => cards.push(c));
             }
-
-            // B. Active Summary Cards
-            const activeSummaryCards = (STATE.summaryCards || []).filter(c => c.project === project && c.enabled !== false);
-            activeSummaryCards.forEach(sc => {
-                cards.push({
-                    id: 'summary_' + sc.id,
-                    label: sc.title,
-                    color: sc.color || 'teal',
-                    isHex: sc.colorType === 'hex',
-                    icon: sc.icon || 'fa-layer-group',
-                    type: 'summary',
-                    badge: 'สรุปยอด'
-                });
-            });
-
-            // C. Total Rent Revenue Card
-            cards.push({
-                id: 'total_rent',
-                label: 'ยอดรวมค่าห้อง',
-                color: 'emerald',
-                isHex: false,
-                icon: 'fa-coins',
-                type: 'revenue',
-                badge: 'ยอดเงิน'
-            });
-
-            // C2. Tenant Type Card
-            cards.push({
-                id: 'tenant_type',
-                label: 'ประเภทผู้พัก',
-                color: 'indigo',
-                isHex: false,
-                icon: 'fa-user-graduate',
-                type: 'tenant',
-                badge: 'นักศึกษา/ทั่วไป'
-            });
-
-            // D. 'all' card
-            cards.push({
-                id: 'all',
-                label: 'ทั้งหมด',
-                color: 'blue',
-                isHex: false,
-                icon: 'fa-border-all',
-                type: 'all'
-            });
-
-            // Mark hidden state from STATE.hiddenCards
-            const savedHidden = (STATE.hiddenCards && STATE.hiddenCards[project]) || [];
-            cards.forEach(c => {
-                c.hidden = savedHidden.includes(c.id) || savedHidden.includes(c.label);
-            });
-
-            // 2. Sort cards according to saved order or default
-            const savedOrder = (STATE.cardOrder && STATE.cardOrder[project]) || [];
-            if (Array.isArray(savedOrder) && savedOrder.length > 0) {
-                cards.sort((a, b) => {
-                    const idxA = savedOrder.indexOf(a.id) !== -1 ? savedOrder.indexOf(a.id) : (savedOrder.indexOf(a.label) !== -1 ? savedOrder.indexOf(a.label) : 999);
-                    const idxB = savedOrder.indexOf(b.id) !== -1 ? savedOrder.indexOf(b.id) : (savedOrder.indexOf(b.label) !== -1 ? savedOrder.indexOf(b.label) : 999);
-                    if (idxA !== idxB) return idxA - idxB;
-                    return 0;
-                });
-            } else {
-                const defaultOrder = ['ไม่ว่าง', 'occupied', 'total_rent', 'ห้องว่าง', 'vacant', 'ห้องจอง', 'reserved', 'ห้องตัดหนี', 'writeoff', 'ห้องออกคืนประกัน', 'refund', 'ปรับปรุง', 'repair'];
-                cards.sort((a, b) => {
-                    if (a.id === 'all') return 1;
-                    if (b.id === 'all') return -1;
-                    const idxA = defaultOrder.indexOf(a.id) !== -1 ? defaultOrder.indexOf(a.id) : 99;
-                    const idxB = defaultOrder.indexOf(b.id) !== -1 ? defaultOrder.indexOf(b.id) : 99;
-                    return idxA - idxB;
-                });
+            if (STATE.currentView === 'settings_card_order') {
+                renderSettingsCardOrder(project, true);
             }
+        }).catch(err => console.warn('[renderSettingsCardOrder fetch]', err));
+    }
 
-            window._cardOrderState = cards;
-            window._cardOrderProject = project;
+    const projects = (STATE.user && STATE.user.projects && STATE.user.projects.length > 0) ? STATE.user.projects : (typeof PROJECTS !== 'undefined' ? PROJECTS : [project]);
 
-            _renderCardOrderPageHtml(project, projects);
-        }
+    // 1. Collect all available cards for this project
+    const cards = [];
 
-        function _renderCardOrderPageHtml(project, projects) {
-            let html = `
+    // A. Standard / Custom Room Statuses
+    const statuses = (STATE.allRoomStatuses || []).filter(s => s.project === project);
+    if (statuses.length > 0) {
+        statuses.forEach(s => {
+            cards.push({
+                id: s.name,
+                label: s.name,
+                color: s.color,
+                isHex: s.colorType === 'hex',
+                icon: getIconForStatus(s.name),
+                type: 'status'
+            });
+        });
+    } else {
+        [
+            { id: 'occupied', label: 'ไม่ว่าง', color: 'red', icon: 'fa-user-check', type: 'status' },
+            { id: 'vacant', label: 'ห้องว่าง', color: 'emerald', icon: 'fa-door-open', type: 'status' },
+            { id: 'reserved', label: 'ห้องจอง', color: 'yellow', icon: 'fa-calendar-check', type: 'status' },
+            { id: 'refund', label: 'ห้องออกคืนประกัน', color: 'cyan', icon: 'fa-money-bill-transfer', type: 'status' },
+            { id: 'writeoff', label: 'ห้องตัดหนี', color: 'purple', icon: 'fa-user-slash', type: 'status' },
+            { id: 'repair', label: 'ปรับปรุง', color: 'gray', icon: 'fa-screwdriver-wrench', type: 'status' }
+        ].forEach(c => cards.push(c));
+    }
+
+    // B. Active Summary Cards
+    const activeSummaryCards = (STATE.summaryCards || []).filter(c => c.project === project && c.enabled !== false);
+    activeSummaryCards.forEach(sc => {
+        cards.push({
+            id: 'summary_' + sc.id,
+            label: sc.title,
+            color: sc.color || 'teal',
+            isHex: sc.colorType === 'hex',
+            icon: sc.icon || 'fa-layer-group',
+            type: 'summary',
+            badge: 'สรุปยอด'
+        });
+    });
+
+    // C. Total Rent Revenue Card
+    cards.push({
+        id: 'total_rent',
+        label: 'ยอดรวมค่าห้อง',
+        color: 'emerald',
+        isHex: false,
+        icon: 'fa-coins',
+        type: 'revenue',
+        badge: 'ยอดเงิน'
+    });
+
+    // C2. Tenant Type Card
+    cards.push({
+        id: 'tenant_type',
+        label: 'ประเภทผู้พัก',
+        color: 'indigo',
+        isHex: false,
+        icon: 'fa-user-graduate',
+        type: 'tenant',
+        badge: 'นักศึกษา/ทั่วไป'
+    });
+
+    // D. 'all' card
+    cards.push({
+        id: 'all',
+        label: 'ทั้งหมด',
+        color: 'blue',
+        isHex: false,
+        icon: 'fa-border-all',
+        type: 'all'
+    });
+
+    // Mark hidden state from STATE.hiddenCards
+    const savedHidden = (STATE.hiddenCards && STATE.hiddenCards[project]) || [];
+    cards.forEach(c => {
+        c.hidden = savedHidden.includes(c.id) || savedHidden.includes(c.label);
+    });
+
+    // 2. Sort cards according to saved order or default
+    const savedOrder = (STATE.cardOrder && STATE.cardOrder[project]) || [];
+    if (Array.isArray(savedOrder) && savedOrder.length > 0) {
+        cards.sort((a, b) => {
+            const idxA = savedOrder.indexOf(a.id) !== -1 ? savedOrder.indexOf(a.id) : (savedOrder.indexOf(a.label) !== -1 ? savedOrder.indexOf(a.label) : 999);
+            const idxB = savedOrder.indexOf(b.id) !== -1 ? savedOrder.indexOf(b.id) : (savedOrder.indexOf(b.label) !== -1 ? savedOrder.indexOf(b.label) : 999);
+            if (idxA !== idxB) return idxA - idxB;
+            return 0;
+        });
+    } else {
+        const defaultOrder = ['ไม่ว่าง', 'occupied', 'total_rent', 'ห้องว่าง', 'vacant', 'ห้องจอง', 'reserved', 'ห้องตัดหนี', 'writeoff', 'ห้องออกคืนประกัน', 'refund', 'ปรับปรุง', 'repair'];
+        cards.sort((a, b) => {
+            if (a.id === 'all') return 1;
+            if (b.id === 'all') return -1;
+            const idxA = defaultOrder.indexOf(a.id) !== -1 ? defaultOrder.indexOf(a.id) : 99;
+            const idxB = defaultOrder.indexOf(b.id) !== -1 ? defaultOrder.indexOf(b.id) : 99;
+            return idxA - idxB;
+        });
+    }
+
+    window._cardOrderState = cards;
+    window._cardOrderProject = project;
+
+    _renderCardOrderPageHtml(project, projects);
+}
+
+function _renderCardOrderPageHtml(project, projects) {
+    let html = `
                 <div class="max-w-4xl mx-auto p-6 fade-in-up">
                     <button onclick="renderSettings()" class="mb-6 text-gray-500 hover:text-amber-600 flex items-center text-sm font-semibold transition-colors"><i class="fa-solid fa-arrow-left mr-2"></i> กลับไปหน้าตั้งค่ารวม</button>
                     
@@ -1940,21 +2040,21 @@
                 </div>
             `;
 
-            document.getElementById('mainContent').innerHTML = html;
-            _renderCardOrderRows();
-        }
+    document.getElementById('mainContent').innerHTML = html;
+    _renderCardOrderRows();
+}
 
-        function _renderCardOrderRows() {
-            const container = document.getElementById('co_list_container');
-            if (!container) return;
+function _renderCardOrderRows() {
+    const container = document.getElementById('co_list_container');
+    if (!container) return;
 
-            const cards = window._cardOrderState || [];
-            container.innerHTML = cards.map((c, idx) => {
-                const isHex = c.isHex;
-                const colorStyle = isHex ? `background-color: ${c.color}; color: white;` : '';
-                const bgClass = isHex ? '' : `bg-${c.color}-500 text-white`;
+    const cards = window._cardOrderState || [];
+    container.innerHTML = cards.map((c, idx) => {
+        const isHex = c.isHex;
+        const colorStyle = isHex ? `background-color: ${c.color}; color: white;` : '';
+        const bgClass = isHex ? '' : `bg-${c.color}-500 text-white`;
 
-                return `
+        return `
                     <div class="co-row flex items-center justify-between p-3.5 bg-[#FBFBFD] border border-gray-200/70 rounded-xl hover:border-amber-300 hover:bg-amber-50/20 transition-all select-none group"
                          draggable="true" 
                          data-idx="${idx}"
@@ -2007,145 +2107,145 @@
                         </div>
                     </div>
                 `;
-            }).join('');
+    }).join('');
+}
+
+function _moveCardOrder(idx, delta) {
+    const targetIdx = idx + delta;
+    const cards = window._cardOrderState || [];
+    if (targetIdx < 0 || targetIdx >= cards.length) return;
+
+    const item = cards.splice(idx, 1)[0];
+    cards.splice(targetIdx, 0, item);
+    _renderCardOrderRows();
+}
+
+let _coDragSrcIdx = null;
+
+function _coDragStart(e, idx) {
+    _coDragSrcIdx = idx;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', idx);
+    e.currentTarget.classList.add('opacity-40');
+}
+
+function _coDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+}
+
+function _coDragEnter(e) {
+    e.currentTarget.classList.add('border-amber-400', 'bg-amber-50/40');
+}
+
+function _coDragLeave(e) {
+    e.currentTarget.classList.remove('border-amber-400', 'bg-amber-50/40');
+}
+
+function _coDrop(e, targetIdx) {
+    e.preventDefault();
+    e.currentTarget.classList.remove('border-amber-400', 'bg-amber-50/40');
+    document.querySelectorAll('.co-row').forEach(r => r.classList.remove('opacity-40'));
+
+    if (_coDragSrcIdx === null || _coDragSrcIdx === targetIdx) return;
+    const cards = window._cardOrderState || [];
+    const item = cards.splice(_coDragSrcIdx, 1)[0];
+    cards.splice(targetIdx, 0, item);
+    _coDragSrcIdx = null;
+    _renderCardOrderRows();
+}
+
+function _toggleCardVisibility(idx) {
+    const cards = window._cardOrderState || [];
+    if (!cards[idx]) return;
+    cards[idx].hidden = !cards[idx].hidden;
+    _renderCardOrderRows();
+}
+
+function _saveCardOrder() {
+    const project = window._cardOrderProject || STATE.currentProject;
+    const cards = window._cardOrderState || [];
+    const order = cards.map(c => c.id);
+    const hiddenCards = cards.filter(c => c.hidden).map(c => c.id);
+
+    showLoading(true);
+    callApi('saveCardOrder', { project, order, hiddenCards }).then(res => {
+        showLoading(false);
+        if (res && res.success) {
+            if (!STATE.cardOrder) STATE.cardOrder = {};
+            if (!STATE.hiddenCards) STATE.hiddenCards = {};
+            STATE.cardOrder[project] = order;
+            STATE.hiddenCards[project] = hiddenCards;
+            showToast('สำเร็จ', 'บันทึกลำดับและการแสดงการ์ดเรียบร้อย', 'success');
+        } else {
+            showToast('Error', (res && res.message) || 'ไม่สามารถบันทึกได้', 'error');
         }
+    }).catch(err => {
+        showLoading(false);
+        showToast('Error', err.message, 'error');
+    });
+}
 
-        function _moveCardOrder(idx, delta) {
-            const targetIdx = idx + delta;
-            const cards = window._cardOrderState || [];
-            if (targetIdx < 0 || targetIdx >= cards.length) return;
+function _resetCardOrderDefault() {
+    const defaultOrder = ['ไม่ว่าง', 'occupied', 'total_rent', 'ห้องว่าง', 'vacant', 'ห้องจอง', 'reserved', 'ห้องตัดหนี', 'writeoff', 'ห้องออกคืนประกัน', 'refund', 'ปรับปรุง', 'repair'];
+    const cards = window._cardOrderState || [];
+    cards.sort((a, b) => {
+        if (a.id === 'all') return 1;
+        if (b.id === 'all') return -1;
+        const idxA = defaultOrder.indexOf(a.id) !== -1 ? defaultOrder.indexOf(a.id) : 99;
+        const idxB = defaultOrder.indexOf(b.id) !== -1 ? defaultOrder.indexOf(b.id) : 99;
+        return idxA - idxB;
+    });
+    _renderCardOrderRows();
+    showToast('รีเซ็ต', 'คืนค่าลำดับเริ่มต้นแล้ว (อย่าลืมกดบันทึก)', 'info');
+}
 
-            const item = cards.splice(idx, 1)[0];
-            cards.splice(targetIdx, 0, item);
-            _renderCardOrderRows();
-        }
+// =====================================================
+// FURNITURE SETTINGS
+// =====================================================
 
-        let _coDragSrcIdx = null;
+/**
+ * แสดงหน้าจัดการเฟอร์นิเจอร์
+ */
+async function renderSettingsFurniture() {
+    STATE.currentView = 'settings';
+    showLoading(true);
 
-        function _coDragStart(e, idx) {
-            _coDragSrcIdx = idx;
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', idx);
-            e.currentTarget.classList.add('opacity-40');
-        }
+    // Fetch latest furniture items
+    const res = await callApi('getFurnitureItems', { project: STATE.currentProject }, { silent: true });
+    if (res && res.success) {
+        STATE.furnitureItems = res.data || [];
+    }
 
-        function _coDragOver(e) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-        }
+    showLoading(false);
 
-        function _coDragEnter(e) {
-            e.currentTarget.classList.add('border-amber-400', 'bg-amber-50/40');
-        }
+    // Get building list
+    const buildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))]
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-        function _coDragLeave(e) {
-            e.currentTarget.classList.remove('border-amber-400', 'bg-amber-50/40');
-        }
+    // Icon options
+    const ICON_OPTIONS = [
+        { icon: 'fa-couch', label: 'โซฟา' },
+        { icon: 'fa-tv', label: 'ทีวี' },
+        { icon: 'fa-fan', label: 'พัดลม' },
+        { icon: 'fa-snowflake', label: 'แอร์' },
+        { icon: 'fa-bed', label: 'เตียง' },
+        { icon: 'fa-chair', label: 'เก้าอี้' },
+        { icon: 'fa-table', label: 'โต๊ะ' },
+        { icon: 'fa-door-closed', label: 'ตู้' },
+        { icon: 'fa-shirt', label: 'ตู้เสื้อผ้า' },
+        { icon: 'fa-sink', label: 'อ่างล้างจาน' },
+        { icon: 'fa-shower', label: 'ฝักบัว' },
+        { icon: 'fa-lightbulb', label: 'โคมไฟ' },
+        { icon: 'fa-plug', label: 'เครื่องใช้ไฟฟ้า' },
+        { icon: 'fa-blender', label: 'เครื่องปั่น' },
+        { icon: 'fa-kitchen-set', label: 'ชุดครัว' },
+        { icon: 'fa-box', label: 'อื่นๆ' },
+    ];
 
-        function _coDrop(e, targetIdx) {
-            e.preventDefault();
-            e.currentTarget.classList.remove('border-amber-400', 'bg-amber-50/40');
-            document.querySelectorAll('.co-row').forEach(r => r.classList.remove('opacity-40'));
+    const items = STATE.furnitureItems;
 
-            if (_coDragSrcIdx === null || _coDragSrcIdx === targetIdx) return;
-            const cards = window._cardOrderState || [];
-            const item = cards.splice(_coDragSrcIdx, 1)[0];
-            cards.splice(targetIdx, 0, item);
-            _coDragSrcIdx = null;
-            _renderCardOrderRows();
-        }
-
-        function _toggleCardVisibility(idx) {
-            const cards = window._cardOrderState || [];
-            if (!cards[idx]) return;
-            cards[idx].hidden = !cards[idx].hidden;
-            _renderCardOrderRows();
-        }
-
-        function _saveCardOrder() {
-            const project = window._cardOrderProject || STATE.currentProject;
-            const cards = window._cardOrderState || [];
-            const order = cards.map(c => c.id);
-            const hiddenCards = cards.filter(c => c.hidden).map(c => c.id);
-
-            showLoading(true);
-            callApi('saveCardOrder', { project, order, hiddenCards }).then(res => {
-                showLoading(false);
-                if (res && res.success) {
-                    if (!STATE.cardOrder) STATE.cardOrder = {};
-                    if (!STATE.hiddenCards) STATE.hiddenCards = {};
-                    STATE.cardOrder[project] = order;
-                    STATE.hiddenCards[project] = hiddenCards;
-                    showToast('สำเร็จ', 'บันทึกลำดับและการแสดงการ์ดเรียบร้อย', 'success');
-                } else {
-                    showToast('Error', (res && res.message) || 'ไม่สามารถบันทึกได้', 'error');
-                }
-            }).catch(err => {
-                showLoading(false);
-                showToast('Error', err.message, 'error');
-            });
-        }
-
-        function _resetCardOrderDefault() {
-            const defaultOrder = ['ไม่ว่าง', 'occupied', 'total_rent', 'ห้องว่าง', 'vacant', 'ห้องจอง', 'reserved', 'ห้องตัดหนี', 'writeoff', 'ห้องออกคืนประกัน', 'refund', 'ปรับปรุง', 'repair'];
-            const cards = window._cardOrderState || [];
-            cards.sort((a, b) => {
-                if (a.id === 'all') return 1;
-                if (b.id === 'all') return -1;
-                const idxA = defaultOrder.indexOf(a.id) !== -1 ? defaultOrder.indexOf(a.id) : 99;
-                const idxB = defaultOrder.indexOf(b.id) !== -1 ? defaultOrder.indexOf(b.id) : 99;
-                return idxA - idxB;
-            });
-            _renderCardOrderRows();
-            showToast('รีเซ็ต', 'คืนค่าลำดับเริ่มต้นแล้ว (อย่าลืมกดบันทึก)', 'info');
-        }
-
-        // =====================================================
-        // FURNITURE SETTINGS
-        // =====================================================
-
-        /**
-         * แสดงหน้าจัดการเฟอร์นิเจอร์
-         */
-        async function renderSettingsFurniture() {
-            STATE.currentView = 'settings';
-            showLoading(true);
-
-            // Fetch latest furniture items
-            const res = await callApi('getFurnitureItems', { project: STATE.currentProject }, { silent: true });
-            if (res && res.success) {
-                STATE.furnitureItems = res.data || [];
-            }
-
-            showLoading(false);
-
-            // Get building list
-            const buildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))]
-                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-            // Icon options
-            const ICON_OPTIONS = [
-                { icon: 'fa-couch', label: 'โซฟา' },
-                { icon: 'fa-tv', label: 'ทีวี' },
-                { icon: 'fa-fan', label: 'พัดลม' },
-                { icon: 'fa-snowflake', label: 'แอร์' },
-                { icon: 'fa-bed', label: 'เตียง' },
-                { icon: 'fa-chair', label: 'เก้าอี้' },
-                { icon: 'fa-table', label: 'โต๊ะ' },
-                { icon: 'fa-door-closed', label: 'ตู้' },
-                { icon: 'fa-shirt', label: 'ตู้เสื้อผ้า' },
-                { icon: 'fa-sink', label: 'อ่างล้างจาน' },
-                { icon: 'fa-shower', label: 'ฝักบัว' },
-                { icon: 'fa-lightbulb', label: 'โคมไฟ' },
-                { icon: 'fa-plug', label: 'เครื่องใช้ไฟฟ้า' },
-                { icon: 'fa-blender', label: 'เครื่องปั่น' },
-                { icon: 'fa-kitchen-set', label: 'ชุดครัว' },
-                { icon: 'fa-box', label: 'อื่นๆ' },
-            ];
-
-            const items = STATE.furnitureItems;
-
-            let html = `
+    let html = `
                 <div class="max-w-2xl mx-auto p-4 sm:p-6 fade-in-up pb-24">
                     <div class="flex items-center justify-between mb-6">
                         <div class="flex items-center">
@@ -2170,23 +2270,23 @@
                     </div>
             `;
 
-            if (items.length === 0) {
-                html += `
+    if (items.length === 0) {
+        html += `
                     <div class="bg-white rounded-2xl p-10 text-center border border-gray-100 shadow-sm">
                         <i class="fa-solid fa-couch text-5xl text-gray-200 mb-4"></i>
                         <p class="text-gray-500 text-lg">ยังไม่มีรายการเฟอร์นิเจอร์</p>
                         <p class="text-gray-300 text-sm mt-1">กดปุ่ม "เพิ่มเฟอร์ใหม่" เพื่อเริ่มต้น</p>
                     </div>
                 `;
-            } else {
-                html += `<div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">`;
-                items.forEach(item => {
-                    const assignLabel = item.assignTo?.type === 'all' ? 'ทุกตึก'
-                        : item.assignTo?.type === 'buildings' ? `ตึก: ${(item.assignTo.targets || []).join(', ')}`
-                        : item.assignTo?.type === 'rooms' ? `ห้อง: ${(item.assignTo.targets || []).slice(0, 5).join(', ')}${(item.assignTo.targets || []).length > 5 ? '...' : ''}`
+    } else {
+        html += `<div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">`;
+        items.forEach(item => {
+            const assignLabel = item.assignTo?.type === 'all' ? 'ทุกตึก'
+                : item.assignTo?.type === 'buildings' ? `ตึก: ${(item.assignTo.targets || []).join(', ')}`
+                    : item.assignTo?.type === 'rooms' ? `ห้อง: ${(item.assignTo.targets || []).slice(0, 5).join(', ')}${(item.assignTo.targets || []).length > 5 ? '...' : ''}`
                         : 'ยังไม่กำหนด';
 
-                    html += `
+            html += `
                         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center p-4 hover:bg-gray-50 transition-colors gap-3 group">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center space-x-4">
@@ -2216,47 +2316,47 @@
                             </div>
                         </div>
                     `;
-                });
-                html += `</div>`;
-            }
+        });
+        html += `</div>`;
+    }
 
-            html += `</div>`;
-            document.getElementById('mainContent').innerHTML = html;
-            updateActiveNav('settings');
-        }
+    html += `</div>`;
+    document.getElementById('mainContent').innerHTML = html;
+    updateActiveNav('settings');
+}
 
-        /**
-         * Modal เพิ่ม/แก้ไขรายการเฟอร์นิเจอร์
-         */
-        function openFurnitureItemEditor(itemId) {
-            const existingItem = itemId ? STATE.furnitureItems.find(fi => fi.id === itemId) : null;
-            const isEdit = !!existingItem;
+/**
+ * Modal เพิ่ม/แก้ไขรายการเฟอร์นิเจอร์
+ */
+function openFurnitureItemEditor(itemId) {
+    const existingItem = itemId ? STATE.furnitureItems.find(fi => fi.id === itemId) : null;
+    const isEdit = !!existingItem;
 
-            const buildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))]
-                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const buildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))]
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-            const ICON_OPTIONS = [
-                { icon: 'fa-couch', label: 'โซฟา' },
-                { icon: 'fa-tv', label: 'ทีวี' },
-                { icon: 'fa-fan', label: 'พัดลม' },
-                { icon: 'fa-snowflake', label: 'แอร์' },
-                { icon: 'fa-bed', label: 'เตียง' },
-                { icon: 'fa-chair', label: 'เก้าอี้' },
-                { icon: 'fa-table', label: 'โต๊ะ' },
-                { icon: 'fa-door-closed', label: 'ตู้' },
-                { icon: 'fa-shirt', label: 'ตู้เสื้อผ้า' },
-                { icon: 'fa-sink', label: 'อ่างล้างจาน' },
-                { icon: 'fa-shower', label: 'ฝักบัว' },
-                { icon: 'fa-lightbulb', label: 'โคมไฟ' },
-                { icon: 'fa-plug', label: 'เครื่องใช้ไฟฟ้า' },
-                { icon: 'fa-kitchen-set', label: 'ชุดครัว' },
-                { icon: 'fa-box', label: 'อื่นๆ' },
-            ];
+    const ICON_OPTIONS = [
+        { icon: 'fa-couch', label: 'โซฟา' },
+        { icon: 'fa-tv', label: 'ทีวี' },
+        { icon: 'fa-fan', label: 'พัดลม' },
+        { icon: 'fa-snowflake', label: 'แอร์' },
+        { icon: 'fa-bed', label: 'เตียง' },
+        { icon: 'fa-chair', label: 'เก้าอี้' },
+        { icon: 'fa-table', label: 'โต๊ะ' },
+        { icon: 'fa-door-closed', label: 'ตู้' },
+        { icon: 'fa-shirt', label: 'ตู้เสื้อผ้า' },
+        { icon: 'fa-sink', label: 'อ่างล้างจาน' },
+        { icon: 'fa-shower', label: 'ฝักบัว' },
+        { icon: 'fa-lightbulb', label: 'โคมไฟ' },
+        { icon: 'fa-plug', label: 'เครื่องใช้ไฟฟ้า' },
+        { icon: 'fa-kitchen-set', label: 'ชุดครัว' },
+        { icon: 'fa-box', label: 'อื่นๆ' },
+    ];
 
-            const assignType = existingItem?.assignTo?.type || 'all';
-            const assignTargets = existingItem?.assignTo?.targets || [];
+    const assignType = existingItem?.assignTo?.type || 'all';
+    const assignTargets = existingItem?.assignTo?.targets || [];
 
-            const modalHtml = `
+    const modalHtml = `
                 <div id="furnitureEditorModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[90] flex items-center justify-center p-4" onclick="if(event.target===this)this.remove()">
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-hidden" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-amber-50">
@@ -2329,23 +2429,23 @@
                 </div>
             `;
 
-            document.body.insertAdjacentHTML('beforeend', modalHtml);
-        }
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+}
 
-        function toggleFurAssignTargets() {
-            const type = document.getElementById('fur_ed_assignType').value;
-            const container = document.getElementById('fur_assign_targets');
+function toggleFurAssignTargets() {
+    const type = document.getElementById('fur_ed_assignType').value;
+    const container = document.getElementById('fur_assign_targets');
 
-            if (type === 'all') {
-                container.classList.add('hidden');
-            } else {
-                container.classList.remove('hidden');
+    if (type === 'all') {
+        container.classList.add('hidden');
+    } else {
+        container.classList.remove('hidden');
 
-                const buildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))]
-                    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        const buildings = [...new Set(STATE.data.map(r => parseRoomInfo(r.roomNo).building))]
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-                if (type === 'buildings') {
-                    container.innerHTML = `
+        if (type === 'buildings') {
+            container.innerHTML = `
                         <div class="flex flex-wrap gap-2">
                             ${buildings.map(b => `
                                 <label class="inline-flex items-center space-x-1 bg-gray-50 px-2 py-1 rounded-lg border border-gray-200 cursor-pointer hover:bg-amber-50 transition text-sm">
@@ -2355,139 +2455,139 @@
                             `).join('')}
                         </div>
                     `;
-                } else if (type === 'rooms') {
-                    container.innerHTML = `
+        } else if (type === 'rooms') {
+            container.innerHTML = `
                         <textarea id="fur_room_targets" placeholder="ใส่เลขห้อง คั่นด้วยจุลภาค เช่น A1101, A1102, B2301" rows="3" 
                                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"></textarea>
                     `;
-                }
-            }
         }
+    }
+}
 
-        async function saveFurnitureItemFromEditor(existingId) {
-            const name = document.getElementById('fur_ed_name')?.value?.trim();
-            if (!name) {
-                showToast('ข้อมูลไม่ครบ', 'กรุณาใส่ชื่อเฟอร์นิเจอร์', 'error');
-                return;
-            }
+async function saveFurnitureItemFromEditor(existingId) {
+    const name = document.getElementById('fur_ed_name')?.value?.trim();
+    if (!name) {
+        showToast('ข้อมูลไม่ครบ', 'กรุณาใส่ชื่อเฟอร์นิเจอร์', 'error');
+        return;
+    }
 
-            const category = document.getElementById('fur_ed_category')?.value?.trim() || '';
-            const icon = document.getElementById('fur_ed_icon')?.value || 'fa-couch';
-            const defaultQty = parseInt(document.getElementById('fur_ed_qty')?.value || '1');
-            const assignType = document.getElementById('fur_ed_assignType')?.value || 'all';
+    const category = document.getElementById('fur_ed_category')?.value?.trim() || '';
+    const icon = document.getElementById('fur_ed_icon')?.value || 'fa-couch';
+    const defaultQty = parseInt(document.getElementById('fur_ed_qty')?.value || '1');
+    const assignType = document.getElementById('fur_ed_assignType')?.value || 'all';
 
-            let targets = [];
-            if (assignType === 'buildings') {
-                targets = Array.from(document.querySelectorAll('input[name="fur_assign_bldg"]:checked')).map(cb => cb.value);
-            } else if (assignType === 'rooms') {
-                const raw = document.getElementById('fur_room_targets')?.value || '';
-                targets = raw.split(',').map(s => s.trim()).filter(s => s);
-            }
+    let targets = [];
+    if (assignType === 'buildings') {
+        targets = Array.from(document.querySelectorAll('input[name="fur_assign_bldg"]:checked')).map(cb => cb.value);
+    } else if (assignType === 'rooms') {
+        const raw = document.getElementById('fur_room_targets')?.value || '';
+        targets = raw.split(',').map(s => s.trim()).filter(s => s);
+    }
 
-            const item = {
-                id: existingId || undefined,
-                name, category, icon, defaultQty,
-                assignTo: { type: assignType, targets }
-            };
+    const item = {
+        id: existingId || undefined,
+        name, category, icon, defaultQty,
+        assignTo: { type: assignType, targets }
+    };
 
+    showLoading(true);
+    const res = await callApi('saveFurnitureItem', {
+        project: STATE.currentProject,
+        item
+    }, { silent: true });
+    showLoading(false);
+
+    if (res.success) {
+        document.getElementById('furnitureEditorModal')?.remove();
+        showToast('สำเร็จ', `${existingId ? 'แก้ไข' : 'เพิ่ม'}เฟอร์นิเจอร์เรียบร้อย`, 'success');
+        renderSettingsFurniture();
+    } else {
+        showToast('ผิดพลาด', res.message, 'error');
+    }
+}
+
+function deleteFurnitureItemConfirm(id, name) {
+    showConfirmModal(
+        'ลบเฟอร์นิเจอร์',
+        `ต้องการลบ "${name}" ออกจากรายการหรือไม่?`,
+        async () => {
             showLoading(true);
-            const res = await callApi('saveFurnitureItem', {
-                project: STATE.currentProject,
-                item
-            }, { silent: true });
+            const res = await callApi('deleteFurnitureItem', { itemId: id }, { silent: true });
             showLoading(false);
 
             if (res.success) {
-                document.getElementById('furnitureEditorModal')?.remove();
-                showToast('สำเร็จ', `${existingId ? 'แก้ไข' : 'เพิ่ม'}เฟอร์นิเจอร์เรียบร้อย`, 'success');
+                showToast('สำเร็จ', 'ลบเรียบร้อย', 'success');
                 renderSettingsFurniture();
             } else {
                 showToast('ผิดพลาด', res.message, 'error');
             }
-        }
+        },
+        'fa-trash',
+        'bg-red-500'
+    );
+}
 
-        function deleteFurnitureItemConfirm(id, name) {
-            showConfirmModal(
-                'ลบเฟอร์นิเจอร์',
-                `ต้องการลบ "${name}" ออกจากรายการหรือไม่?`,
-                async () => {
-                    showLoading(true);
-                    const res = await callApi('deleteFurnitureItem', { itemId: id }, { silent: true });
-                    showLoading(false);
+async function applyFurnitureToRooms(itemId) {
+    const item = STATE.furnitureItems.find(fi => fi.id === itemId);
+    if (!item) return;
 
-                    if (res.success) {
-                        showToast('สำเร็จ', 'ลบเรียบร้อย', 'success');
-                        renderSettingsFurniture();
-                    } else {
-                        showToast('ผิดพลาด', res.message, 'error');
-                    }
-                },
-                'fa-trash',
-                'bg-red-500'
+    showConfirmModal(
+        'ผูกเฟอร์เข้าห้อง',
+        `ผูก "${item.name}" (จำนวน ${item.defaultQty || 1} ชิ้น/ห้อง) เข้าห้องตามขอบเขตที่กำหนด?\n\nห้องที่มีเฟอร์อยู่แล้วจะไม่ถูกเขียนทับ`,
+        async () => {
+            showLoading(true);
+            const res = await handleApplyFurnitureAssignmentFirebase(
+                STATE.currentProject,
+                item.name,
+                item.defaultQty || 1,
+                item.assignTo
             );
-        }
+            showLoading(false);
 
-        async function applyFurnitureToRooms(itemId) {
-            const item = STATE.furnitureItems.find(fi => fi.id === itemId);
-            if (!item) return;
-
-            showConfirmModal(
-                'ผูกเฟอร์เข้าห้อง',
-                `ผูก "${item.name}" (จำนวน ${item.defaultQty || 1} ชิ้น/ห้อง) เข้าห้องตามขอบเขตที่กำหนด?\n\nห้องที่มีเฟอร์อยู่แล้วจะไม่ถูกเขียนทับ`,
-                async () => {
-                    showLoading(true);
-                    const res = await handleApplyFurnitureAssignmentFirebase(
-                        STATE.currentProject,
-                        item.name,
-                        item.defaultQty || 1,
-                        item.assignTo
-                    );
-                    showLoading(false);
-
-                    if (res.success) {
-                        showToast('สำเร็จ', res.message, 'success');
-                        fetchFurnitureData(STATE.currentProject);
-                    } else {
-                        showToast('ผิดพลาด', res.message, 'error');
-                    }
-                },
-                'fa-link',
-                'bg-emerald-500'
-            );
-        }
-
-        // =====================================================
-        // SETTINGS: BATCH ROOM & BUILDING GENERATOR (ADMIN ONLY)
-        // =====================================================
-
-        function renderSettingsBatchBuilding(initialBuilding = '') {
-            if (!STATE.user || STATE.user.role !== 'Admin') {
-                showToast('Access Denied', 'เฉพาะสิทธิ์ Admin เท่านั้นที่สามารถสร้างตึกใหม่ได้', 'error');
-                if (typeof renderSettings === 'function') renderSettings();
-                return;
+            if (res.success) {
+                showToast('สำเร็จ', res.message, 'success');
+                fetchFurnitureData(STATE.currentProject);
+            } else {
+                showToast('ผิดพลาด', res.message, 'error');
             }
+        },
+        'fa-link',
+        'bg-emerald-500'
+    );
+}
 
-            STATE.currentView = 'settings_batch_building';
+// =====================================================
+// SETTINGS: BATCH ROOM & BUILDING GENERATOR (ADMIN ONLY)
+// =====================================================
 
-            const defaultFloors = 8;
-            const defaultUniformRooms = 14;
-            const initialFloorConfigs = {};
-            for (let f = 1; f <= defaultFloors; f++) {
-                initialFloorConfigs[f] = { active: true, rooms: defaultUniformRooms };
-            }
+function renderSettingsBatchBuilding(initialBuilding = '') {
+    if (!STATE.user || STATE.user.role !== 'Admin') {
+        showToast('Access Denied', 'เฉพาะสิทธิ์ Admin เท่านั้นที่สามารถสร้างตึกใหม่ได้', 'error');
+        if (typeof renderSettings === 'function') renderSettings();
+        return;
+    }
 
-            window.batchBuildingState = {
-                project: STATE.currentProject || (PROJECTS && PROJECTS[0]) || 'กอล์ฟวิว',
-                building: (initialBuilding || '').trim().toUpperCase(),
-                floors: defaultFloors,
-                mode: 'uniform', // 'uniform' | 'custom'
-                uniformRooms: defaultUniformRooms,
-                floorConfigs: initialFloorConfigs,
-                roomType: (STATE.projectRoomTypes && STATE.projectRoomTypes[0]?.name) || 'Standard',
-                status: 'ห้องว่าง'
-            };
+    STATE.currentView = 'settings_batch_building';
 
-            const html = `
+    const defaultFloors = 8;
+    const defaultUniformRooms = 14;
+    const initialFloorConfigs = {};
+    for (let f = 1; f <= defaultFloors; f++) {
+        initialFloorConfigs[f] = { active: true, rooms: defaultUniformRooms };
+    }
+
+    window.batchBuildingState = {
+        project: STATE.currentProject || (PROJECTS && PROJECTS[0]) || 'กอล์ฟวิว',
+        building: (initialBuilding || '').trim().toUpperCase(),
+        floors: defaultFloors,
+        mode: 'uniform', // 'uniform' | 'custom'
+        uniformRooms: defaultUniformRooms,
+        floorConfigs: initialFloorConfigs,
+        roomType: (STATE.projectRoomTypes && STATE.projectRoomTypes[0]?.name) || 'Standard',
+        status: 'ห้องว่าง'
+    };
+
+    const html = `
                 <div class="max-w-4xl mx-auto p-4 sm:p-6 fade-in-up pb-24">
                     <!-- Top Navigation -->
                     <div class="flex items-center justify-between mb-4">
@@ -2693,200 +2793,200 @@
                 </div>
             `;
 
-            document.getElementById('mainContent').innerHTML = html;
-            renderBatchCustomFloorRows();
-            updateBatchBuildingPreview();
+    document.getElementById('mainContent').innerHTML = html;
+    renderBatchCustomFloorRows();
+    updateBatchBuildingPreview();
+}
+
+function generateBatchRoomList() {
+    const state = window.batchBuildingState;
+    if (!state) return [];
+    const bldg = (state.building || '').trim().toUpperCase();
+    if (!bldg) return [];
+
+    const rooms = [];
+    const maxFloors = Math.min(Math.max(parseInt(state.floors) || 1, 1), 9);
+
+    for (let f = 1; f <= maxFloors; f++) {
+        let config = state.floorConfigs ? state.floorConfigs[f] : null;
+        if (!config) {
+            config = { active: true, rooms: state.uniformRooms || 14 };
         }
+        if (!config.active) continue;
 
-        function generateBatchRoomList() {
-            const state = window.batchBuildingState;
-            if (!state) return [];
-            const bldg = (state.building || '').trim().toUpperCase();
-            if (!bldg) return [];
-
-            const rooms = [];
-            const maxFloors = Math.min(Math.max(parseInt(state.floors) || 1, 1), 9);
-
-            for (let f = 1; f <= maxFloors; f++) {
-                let config = state.floorConfigs ? state.floorConfigs[f] : null;
-                if (!config) {
-                    config = { active: true, rooms: state.uniformRooms || 14 };
-                }
-                if (!config.active) continue;
-
-                const count = Math.min(Math.max(parseInt(config.rooms) || 0, 0), 99);
-                for (let r = 1; r <= count; r++) {
-                    const paddedIdx = String(r).padStart(2, '0');
-                    const roomNo = `${bldg}${f}${paddedIdx}`;
-                    rooms.push({
-                        roomNo: roomNo,
-                        floor: f,
-                        index: paddedIdx,
-                        roomType: state.roomType || 'Standard',
-                        status: state.status || 'ห้องว่าง'
-                    });
-                }
-            }
-            return rooms;
-        }
-
-        function checkBatchDuplicates(rooms) {
-            const state = window.batchBuildingState;
-            const project = (state && state.project) || STATE.currentProject;
-
-            let currentProjectRooms = STATE.data || [];
-            if (project !== STATE.currentProject && window.projectDataCache && window.projectDataCache[project]) {
-                currentProjectRooms = window.projectDataCache[project];
-            }
-
-            const existingRoomNos = new Set(currentProjectRooms.map(r => r.roomNo));
-            const duplicates = [];
-            const newRooms = [];
-
-            rooms.forEach(r => {
-                if (existingRoomNos.has(r.roomNo)) {
-                    duplicates.push(r.roomNo);
-                } else {
-                    newRooms.push(r);
-                }
+        const count = Math.min(Math.max(parseInt(config.rooms) || 0, 0), 99);
+        for (let r = 1; r <= count; r++) {
+            const paddedIdx = String(r).padStart(2, '0');
+            const roomNo = `${bldg}${f}${paddedIdx}`;
+            rooms.push({
+                roomNo: roomNo,
+                floor: f,
+                index: paddedIdx,
+                roomType: state.roomType || 'Standard',
+                status: state.status || 'ห้องว่าง'
             });
-
-            return { duplicates, newRooms };
         }
+    }
+    return rooms;
+}
 
-        function onBatchProjectChange(val) {
-            if (!window.batchBuildingState) return;
-            window.batchBuildingState.project = val;
-            const pTypes = (STATE.allSettings || []).filter(s => s.project === val);
-            const sel = document.getElementById('batch_inp_room_type');
-            if (sel) {
-                sel.innerHTML = (pTypes.length > 0 ? pTypes : [{ name: 'Standard' }]).map(t => `
+function checkBatchDuplicates(rooms) {
+    const state = window.batchBuildingState;
+    const project = (state && state.project) || STATE.currentProject;
+
+    let currentProjectRooms = STATE.data || [];
+    if (project !== STATE.currentProject && window.projectDataCache && window.projectDataCache[project]) {
+        currentProjectRooms = window.projectDataCache[project];
+    }
+
+    const existingRoomNos = new Set(currentProjectRooms.map(r => r.roomNo));
+    const duplicates = [];
+    const newRooms = [];
+
+    rooms.forEach(r => {
+        if (existingRoomNos.has(r.roomNo)) {
+            duplicates.push(r.roomNo);
+        } else {
+            newRooms.push(r);
+        }
+    });
+
+    return { duplicates, newRooms };
+}
+
+function onBatchProjectChange(val) {
+    if (!window.batchBuildingState) return;
+    window.batchBuildingState.project = val;
+    const pTypes = (STATE.allSettings || []).filter(s => s.project === val);
+    const sel = document.getElementById('batch_inp_room_type');
+    if (sel) {
+        sel.innerHTML = (pTypes.length > 0 ? pTypes : [{ name: 'Standard' }]).map(t => `
                     <option value="${t.name}">${t.name}</option>
                 `).join('');
-                window.batchBuildingState.roomType = sel.value;
+        window.batchBuildingState.roomType = sel.value;
+    }
+    updateBatchBuildingPreview();
+}
+
+function onBatchBuildingInput(val) {
+    if (!window.batchBuildingState) return;
+    const cleanVal = (val || '').trim().toUpperCase();
+    window.batchBuildingState.building = cleanVal;
+    const inp = document.getElementById('batch_inp_building');
+    if (inp && inp.value !== cleanVal) {
+        inp.value = cleanVal;
+    }
+    updateBatchBuildingPreview();
+}
+
+function onBatchFloorsInput(val) {
+    if (!window.batchBuildingState) return;
+    let num = parseInt(val);
+    if (isNaN(num) || num < 1) num = 1;
+    if (num > 9) num = 9;
+    window.batchBuildingState.floors = num;
+
+    if (!window.batchBuildingState.floorConfigs) window.batchBuildingState.floorConfigs = {};
+    for (let f = 1; f <= num; f++) {
+        if (!window.batchBuildingState.floorConfigs[f]) {
+            window.batchBuildingState.floorConfigs[f] = { active: true, rooms: window.batchBuildingState.uniformRooms || 14 };
+        }
+    }
+
+    const lbl = document.getElementById('lbl_uniform_floors');
+    if (lbl) lbl.innerText = num;
+
+    renderBatchCustomFloorRows();
+    updateBatchBuildingPreview();
+}
+
+function setBatchRoomMode(mode) {
+    if (!window.batchBuildingState) return;
+    window.batchBuildingState.mode = mode;
+
+    const btnU = document.getElementById('btn_mode_uniform');
+    const btnC = document.getElementById('btn_mode_custom');
+    const panelU = document.getElementById('panel_mode_uniform');
+    const panelC = document.getElementById('panel_mode_custom');
+
+    if (mode === 'uniform') {
+        if (btnU) {
+            btnU.className = 'px-3 py-1.5 rounded-lg transition bg-white text-indigo-700 shadow-xs font-bold';
+        }
+        if (btnC) {
+            btnC.className = 'px-3 py-1.5 rounded-lg transition text-gray-600 hover:text-gray-900';
+        }
+        if (panelU) panelU.classList.remove('hidden');
+        if (panelC) panelC.classList.add('hidden');
+
+        const uRooms = window.batchBuildingState.uniformRooms || 14;
+        for (let f = 1; f <= window.batchBuildingState.floors; f++) {
+            if (window.batchBuildingState.floorConfigs[f]) {
+                window.batchBuildingState.floorConfigs[f].rooms = uRooms;
             }
-            updateBatchBuildingPreview();
         }
-
-        function onBatchBuildingInput(val) {
-            if (!window.batchBuildingState) return;
-            const cleanVal = (val || '').trim().toUpperCase();
-            window.batchBuildingState.building = cleanVal;
-            const inp = document.getElementById('batch_inp_building');
-            if (inp && inp.value !== cleanVal) {
-                inp.value = cleanVal;
-            }
-            updateBatchBuildingPreview();
+    } else {
+        if (btnC) {
+            btnC.className = 'px-3 py-1.5 rounded-lg transition bg-white text-indigo-700 shadow-xs font-bold';
         }
-
-        function onBatchFloorsInput(val) {
-            if (!window.batchBuildingState) return;
-            let num = parseInt(val);
-            if (isNaN(num) || num < 1) num = 1;
-            if (num > 9) num = 9;
-            window.batchBuildingState.floors = num;
-
-            if (!window.batchBuildingState.floorConfigs) window.batchBuildingState.floorConfigs = {};
-            for (let f = 1; f <= num; f++) {
-                if (!window.batchBuildingState.floorConfigs[f]) {
-                    window.batchBuildingState.floorConfigs[f] = { active: true, rooms: window.batchBuildingState.uniformRooms || 14 };
-                }
-            }
-
-            const lbl = document.getElementById('lbl_uniform_floors');
-            if (lbl) lbl.innerText = num;
-
-            renderBatchCustomFloorRows();
-            updateBatchBuildingPreview();
+        if (btnU) {
+            btnU.className = 'px-3 py-1.5 rounded-lg transition text-gray-600 hover:text-gray-900';
         }
+        if (panelC) panelC.classList.remove('hidden');
+        if (panelU) panelU.classList.add('hidden');
+        renderBatchCustomFloorRows();
+    }
 
-        function setBatchRoomMode(mode) {
-            if (!window.batchBuildingState) return;
-            window.batchBuildingState.mode = mode;
+    updateBatchBuildingPreview();
+}
 
-            const btnU = document.getElementById('btn_mode_uniform');
-            const btnC = document.getElementById('btn_mode_custom');
-            const panelU = document.getElementById('panel_mode_uniform');
-            const panelC = document.getElementById('panel_mode_custom');
+function onBatchUniformRoomsInput(val) {
+    if (!window.batchBuildingState) return;
+    let num = parseInt(val);
+    if (isNaN(num) || num < 1) num = 1;
+    if (num > 99) num = 99;
+    window.batchBuildingState.uniformRooms = num;
 
-            if (mode === 'uniform') {
-                if (btnU) {
-                    btnU.className = 'px-3 py-1.5 rounded-lg transition bg-white text-indigo-700 shadow-xs font-bold';
-                }
-                if (btnC) {
-                    btnC.className = 'px-3 py-1.5 rounded-lg transition text-gray-600 hover:text-gray-900';
-                }
-                if (panelU) panelU.classList.remove('hidden');
-                if (panelC) panelC.classList.add('hidden');
+    const inp = document.getElementById('batch_inp_uniform_rooms');
+    if (inp && parseInt(inp.value) !== num) inp.value = num;
 
-                const uRooms = window.batchBuildingState.uniformRooms || 14;
-                for (let f = 1; f <= window.batchBuildingState.floors; f++) {
-                    if (window.batchBuildingState.floorConfigs[f]) {
-                        window.batchBuildingState.floorConfigs[f].rooms = uRooms;
-                    }
-                }
-            } else {
-                if (btnC) {
-                    btnC.className = 'px-3 py-1.5 rounded-lg transition bg-white text-indigo-700 shadow-xs font-bold';
-                }
-                if (btnU) {
-                    btnU.className = 'px-3 py-1.5 rounded-lg transition text-gray-600 hover:text-gray-900';
-                }
-                if (panelC) panelC.classList.remove('hidden');
-                if (panelU) panelU.classList.add('hidden');
-                renderBatchCustomFloorRows();
-            }
-
-            updateBatchBuildingPreview();
+    for (let f = 1; f <= window.batchBuildingState.floors; f++) {
+        if (!window.batchBuildingState.floorConfigs[f]) {
+            window.batchBuildingState.floorConfigs[f] = { active: true, rooms: num };
+        } else {
+            window.batchBuildingState.floorConfigs[f].rooms = num;
         }
+    }
 
-        function onBatchUniformRoomsInput(val) {
-            if (!window.batchBuildingState) return;
-            let num = parseInt(val);
-            if (isNaN(num) || num < 1) num = 1;
-            if (num > 99) num = 99;
-            window.batchBuildingState.uniformRooms = num;
+    updateBatchBuildingPreview();
+}
 
-            const inp = document.getElementById('batch_inp_uniform_rooms');
-            if (inp && parseInt(inp.value) !== num) inp.value = num;
+function adjustUniformRooms(delta) {
+    if (!window.batchBuildingState) return;
+    let current = window.batchBuildingState.uniformRooms || 14;
+    onBatchUniformRoomsInput(current + delta);
+}
 
-            for (let f = 1; f <= window.batchBuildingState.floors; f++) {
-                if (!window.batchBuildingState.floorConfigs[f]) {
-                    window.batchBuildingState.floorConfigs[f] = { active: true, rooms: num };
-                } else {
-                    window.batchBuildingState.floorConfigs[f].rooms = num;
-                }
-            }
+function renderBatchCustomFloorRows() {
+    const state = window.batchBuildingState;
+    if (!state) return;
+    const container = document.getElementById('batch_custom_floors_list');
+    if (!container) return;
 
-            updateBatchBuildingPreview();
+    let html = '';
+    const bldg = (state.building || 'ตึก').trim().toUpperCase();
+
+    for (let f = 1; f <= state.floors; f++) {
+        if (!state.floorConfigs[f]) {
+            state.floorConfigs[f] = { active: true, rooms: state.uniformRooms || 14 };
         }
+        const cfg = state.floorConfigs[f];
+        const count = cfg.rooms || 0;
+        const rangeText = count > 0
+            ? `${bldg}${f}01 - ${bldg}${f}${String(count).padStart(2, '0')}`
+            : 'ไม่มีห้อง';
 
-        function adjustUniformRooms(delta) {
-            if (!window.batchBuildingState) return;
-            let current = window.batchBuildingState.uniformRooms || 14;
-            onBatchUniformRoomsInput(current + delta);
-        }
-
-        function renderBatchCustomFloorRows() {
-            const state = window.batchBuildingState;
-            if (!state) return;
-            const container = document.getElementById('batch_custom_floors_list');
-            if (!container) return;
-
-            let html = '';
-            const bldg = (state.building || 'ตึก').trim().toUpperCase();
-
-            for (let f = 1; f <= state.floors; f++) {
-                if (!state.floorConfigs[f]) {
-                    state.floorConfigs[f] = { active: true, rooms: state.uniformRooms || 14 };
-                }
-                const cfg = state.floorConfigs[f];
-                const count = cfg.rooms || 0;
-                const rangeText = count > 0 
-                    ? `${bldg}${f}01 - ${bldg}${f}${String(count).padStart(2, '0')}`
-                    : 'ไม่มีห้อง';
-
-                html += `
+        html += `
                     <div class="flex items-center justify-between p-3 rounded-xl border transition ${cfg.active ? 'bg-white border-gray-200 shadow-2xs' : 'bg-gray-100/60 border-dashed border-gray-300 opacity-60'}">
                         <div class="flex items-center gap-3">
                             <input type="checkbox" id="chk_floor_${f}" ${cfg.active ? 'checked' : ''} onchange="toggleBatchFloorActive(${f}, this.checked)" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer">
@@ -2908,79 +3008,79 @@
                         </div>
                     </div>
                 `;
-            }
+    }
 
-            container.innerHTML = html;
+    container.innerHTML = html;
+}
+
+function toggleBatchFloorActive(floor, checked) {
+    if (!window.batchBuildingState || !window.batchBuildingState.floorConfigs[floor]) return;
+    window.batchBuildingState.floorConfigs[floor].active = checked;
+    renderBatchCustomFloorRows();
+    updateBatchBuildingPreview();
+}
+
+function onBatchFloorRoomsChange(floor, count) {
+    if (!window.batchBuildingState || !window.batchBuildingState.floorConfigs[floor]) return;
+    let num = parseInt(count);
+    if (isNaN(num) || num < 0) num = 0;
+    if (num > 99) num = 99;
+    window.batchBuildingState.floorConfigs[floor].rooms = num;
+
+    const bldg = (window.batchBuildingState.building || 'ตึก').trim().toUpperCase();
+    const lbl = document.getElementById(`lbl_floor_range_${floor}`);
+    if (lbl) {
+        lbl.innerText = num > 0 ? `(${bldg}${floor}01 - ${bldg}${floor}${String(num).padStart(2, '0')})` : '(ไม่มีห้อง)';
+    }
+    updateBatchBuildingPreview();
+}
+
+function copyFloorRoomsToAll(sourceFloor) {
+    if (!window.batchBuildingState || !window.batchBuildingState.floorConfigs[sourceFloor]) return;
+    const targetCount = window.batchBuildingState.floorConfigs[sourceFloor].rooms || 14;
+    for (let f = 1; f <= window.batchBuildingState.floors; f++) {
+        if (window.batchBuildingState.floorConfigs[f]) {
+            window.batchBuildingState.floorConfigs[f].rooms = targetCount;
         }
+    }
+    window.batchBuildingState.uniformRooms = targetCount;
+    const inpU = document.getElementById('batch_inp_uniform_rooms');
+    if (inpU) inpU.value = targetCount;
+    renderBatchCustomFloorRows();
+    updateBatchBuildingPreview();
+    showToast('สำเร็จ', `กำหนดทุกชั้นเป็น ${targetCount} ห้องแล้ว`, 'success');
+}
 
-        function toggleBatchFloorActive(floor, checked) {
-            if (!window.batchBuildingState || !window.batchBuildingState.floorConfigs[floor]) return;
-            window.batchBuildingState.floorConfigs[floor].active = checked;
-            renderBatchCustomFloorRows();
-            updateBatchBuildingPreview();
-        }
+function updateBatchBuildingPreview() {
+    const state = window.batchBuildingState;
+    if (!state) return;
 
-        function onBatchFloorRoomsChange(floor, count) {
-            if (!window.batchBuildingState || !window.batchBuildingState.floorConfigs[floor]) return;
-            let num = parseInt(count);
-            if (isNaN(num) || num < 0) num = 0;
-            if (num > 99) num = 99;
-            window.batchBuildingState.floorConfigs[floor].rooms = num;
+    const bldg = (state.building || '').trim().toUpperCase();
+    const rooms = generateBatchRoomList();
+    const { duplicates, newRooms } = checkBatchDuplicates(rooms);
 
-            const bldg = (window.batchBuildingState.building || 'ตึก').trim().toUpperCase();
-            const lbl = document.getElementById(`lbl_floor_range_${floor}`);
-            if (lbl) {
-                lbl.innerText = num > 0 ? `(${bldg}${floor}01 - ${bldg}${floor}${String(num).padStart(2, '0')})` : '(ไม่มีห้อง)';
-            }
-            updateBatchBuildingPreview();
-        }
+    // Update labels
+    const lblBldg = document.getElementById('lbl_preview_building');
+    if (lblBldg) lblBldg.innerText = bldg || '-';
 
-        function copyFloorRoomsToAll(sourceFloor) {
-            if (!window.batchBuildingState || !window.batchBuildingState.floorConfigs[sourceFloor]) return;
-            const targetCount = window.batchBuildingState.floorConfigs[sourceFloor].rooms || 14;
-            for (let f = 1; f <= window.batchBuildingState.floors; f++) {
-                if (window.batchBuildingState.floorConfigs[f]) {
-                    window.batchBuildingState.floorConfigs[f].rooms = targetCount;
-                }
-            }
-            window.batchBuildingState.uniformRooms = targetCount;
-            const inpU = document.getElementById('batch_inp_uniform_rooms');
-            if (inpU) inpU.value = targetCount;
-            renderBatchCustomFloorRows();
-            updateBatchBuildingPreview();
-            showToast('สำเร็จ', `กำหนดทุกชั้นเป็น ${targetCount} ห้องแล้ว`, 'success');
-        }
+    const lblFloors = document.getElementById('lbl_preview_floors');
+    if (lblFloors) lblFloors.innerText = `${state.floors} ชั้น`;
 
-        function updateBatchBuildingPreview() {
-            const state = window.batchBuildingState;
-            if (!state) return;
+    const lblTotal = document.getElementById('lbl_preview_total_rooms');
+    if (lblTotal) {
+        lblTotal.innerHTML = `${rooms.length} ห้อง`;
+    }
 
-            const bldg = (state.building || '').trim().toUpperCase();
-            const rooms = generateBatchRoomList();
-            const { duplicates, newRooms } = checkBatchDuplicates(rooms);
-
-            // Update labels
-            const lblBldg = document.getElementById('lbl_preview_building');
-            if (lblBldg) lblBldg.innerText = bldg || '-';
-
-            const lblFloors = document.getElementById('lbl_preview_floors');
-            if (lblFloors) lblFloors.innerText = `${state.floors} ชั้น`;
-
-            const lblTotal = document.getElementById('lbl_preview_total_rooms');
-            if (lblTotal) {
-                lblTotal.innerHTML = `${rooms.length} ห้อง`;
-            }
-
-            // Floor summary chips
-            const chipContainer = document.getElementById('batch_floor_summary_container');
-            if (chipContainer) {
-                let chipHtml = '';
-                for (let f = 1; f <= state.floors; f++) {
-                    const cfg = state.floorConfigs ? state.floorConfigs[f] : null;
-                    if (!cfg || !cfg.active || cfg.rooms <= 0) continue;
-                    const startRoom = `${bldg || '??'}${f}01`;
-                    const endRoom = `${bldg || '??'}${f}${String(cfg.rooms).padStart(2, '0')}`;
-                    chipHtml += `
+    // Floor summary chips
+    const chipContainer = document.getElementById('batch_floor_summary_container');
+    if (chipContainer) {
+        let chipHtml = '';
+        for (let f = 1; f <= state.floors; f++) {
+            const cfg = state.floorConfigs ? state.floorConfigs[f] : null;
+            if (!cfg || !cfg.active || cfg.rooms <= 0) continue;
+            const startRoom = `${bldg || '??'}${f}01`;
+            const endRoom = `${bldg || '??'}${f}${String(cfg.rooms).padStart(2, '0')}`;
+            chipHtml += `
                         <div class="bg-white p-2.5 rounded-xl border border-gray-200/80 shadow-2xs flex flex-col">
                             <div class="flex items-center justify-between text-gray-500 mb-0.5">
                                 <span class="font-bold text-gray-800">ชั้น ${f}</span>
@@ -2989,107 +3089,107 @@
                             <span class="font-mono text-gray-600 truncate">${startRoom} - ${endRoom}</span>
                         </div>
                     `;
-                }
-                if (!chipHtml) {
-                    chipHtml = `<p class="col-span-full text-center text-gray-500 py-3">ยังไม่มีห้องที่จะถูกสร้าง (กรุณาระบุชื่อตึกและจำนวนห้อง)</p>`;
-                }
-                chipContainer.innerHTML = chipHtml;
-            }
+        }
+        if (!chipHtml) {
+            chipHtml = `<p class="col-span-full text-center text-gray-500 py-3">ยังไม่มีห้องที่จะถูกสร้าง (กรุณาระบุชื่อตึกและจำนวนห้อง)</p>`;
+        }
+        chipContainer.innerHTML = chipHtml;
+    }
 
-            // Duplicate Alert Banner
-            const alertBox = document.getElementById('batch_duplicate_alert');
-            const submitBtn = document.getElementById('btn_submit_batch');
-            const btnText = document.getElementById('lbl_submit_btn_text');
+    // Duplicate Alert Banner
+    const alertBox = document.getElementById('batch_duplicate_alert');
+    const submitBtn = document.getElementById('btn_submit_batch');
+    const btnText = document.getElementById('lbl_submit_btn_text');
 
-            if (alertBox) {
-                if (!bldg) {
-                    alertBox.innerHTML = `
+    if (alertBox) {
+        if (!bldg) {
+            alertBox.innerHTML = `
                         <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2.5 text-xs text-amber-800">
                             <i class="fa-solid fa-circle-exclamation text-amber-500 text-sm shrink-0"></i>
                             <span>กรุณาระบุ <b>ชื่อ/รหัสตึก</b> เพื่อให้ระบบสร้างเลขห้องอัตโนมัติ</span>
                         </div>
                     `;
-                    if (submitBtn) {
-                        submitBtn.disabled = true;
-                        submitBtn.style.opacity = '0.5';
-                        submitBtn.style.cursor = 'not-allowed';
-                    }
-                    if (btnText) btnText.innerText = 'กรุณาระบุชื่อตึก';
-                } else if (rooms.length === 0) {
-                    alertBox.innerHTML = `
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.style.opacity = '0.5';
+                submitBtn.style.cursor = 'not-allowed';
+            }
+            if (btnText) btnText.innerText = 'กรุณาระบุชื่อตึก';
+        } else if (rooms.length === 0) {
+            alertBox.innerHTML = `
                         <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2.5 text-xs text-amber-800">
                             <i class="fa-solid fa-circle-exclamation text-amber-500 text-sm shrink-0"></i>
                             <span>ยังไม่มีห้องที่จะถูกสร้าง กรุณาเปิดใช้งานอย่างน้อย 1 ชั้นที่มีจำนวนห้องมากกว่า 0</span>
                         </div>
                     `;
-                    if (submitBtn) {
-                        submitBtn.disabled = true;
-                        submitBtn.style.opacity = '0.5';
-                        submitBtn.style.cursor = 'not-allowed';
-                    }
-                    if (btnText) btnText.innerText = 'ไม่มีห้องให้สร้าง';
-                } else if (duplicates.length > 0) {
-                    const isAllDup = newRooms.length === 0;
-                    const dupSample = duplicates.slice(0, 5).join(', ') + (duplicates.length > 5 ? ` และอีก ${duplicates.length - 5} ห้อง` : '');
-                    alertBox.innerHTML = `
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.style.opacity = '0.5';
+                submitBtn.style.cursor = 'not-allowed';
+            }
+            if (btnText) btnText.innerText = 'ไม่มีห้องให้สร้าง';
+        } else if (duplicates.length > 0) {
+            const isAllDup = newRooms.length === 0;
+            const dupSample = duplicates.slice(0, 5).join(', ') + (duplicates.length > 5 ? ` และอีก ${duplicates.length - 5} ห้อง` : '');
+            alertBox.innerHTML = `
                         <div class="${isAllDup ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-800'} border rounded-xl p-3 text-xs space-y-1">
                             <div class="flex items-center gap-2 font-bold">
                                 <i class="fa-solid ${isAllDup ? 'fa-triangle-exclamation text-red-500' : 'fa-circle-exclamation text-amber-500'} text-sm shrink-0"></i>
                                 <span>${isAllDup ? 'ห้องทั้งหมดในชุดนี้มีอยู่ในระบบแล้ว' : `พบเลขห้องที่ซ้ำกับในระบบ ${duplicates.length} ห้อง`}</span>
                             </div>
                             <p class="text-[11px] opacity-90 pl-6">
-                                ${isAllDup 
-                                    ? `ห้องเหล่านี้ (${dupSample}) มีอยู่แล้วในโครงการ ${state.project} ไม่สามารถสร้างซ้ำได้` 
-                                    : `ระบบจะ<b>ข้ามห้องที่ซ้ำ</b>อัตโนมัติ (${dupSample}) และจะสร้างเฉพาะห้องใหม่จำนวน <b>${newRooms.length} ห้อง</b>`}
+                                ${isAllDup
+                    ? `ห้องเหล่านี้ (${dupSample}) มีอยู่แล้วในโครงการ ${state.project} ไม่สามารถสร้างซ้ำได้`
+                    : `ระบบจะ<b>ข้ามห้องที่ซ้ำ</b>อัตโนมัติ (${dupSample}) และจะสร้างเฉพาะห้องใหม่จำนวน <b>${newRooms.length} ห้อง</b>`}
                             </p>
                         </div>
                     `;
-                    if (submitBtn) {
-                        submitBtn.disabled = isAllDup;
-                        submitBtn.style.opacity = isAllDup ? '0.5' : '1';
-                        submitBtn.style.cursor = isAllDup ? 'not-allowed' : 'pointer';
-                    }
-                    if (btnText) btnText.innerText = isAllDup ? 'ห้องทั้งหมดซ้ำในระบบ' : `สร้างเฉพาะห้องใหม่ (${newRooms.length} ห้อง)`;
-                } else {
-                    alertBox.innerHTML = `
+            if (submitBtn) {
+                submitBtn.disabled = isAllDup;
+                submitBtn.style.opacity = isAllDup ? '0.5' : '1';
+                submitBtn.style.cursor = isAllDup ? 'not-allowed' : 'pointer';
+            }
+            if (btnText) btnText.innerText = isAllDup ? 'ห้องทั้งหมดซ้ำในระบบ' : `สร้างเฉพาะห้องใหม่ (${newRooms.length} ห้อง)`;
+        } else {
+            alertBox.innerHTML = `
                         <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-2.5 text-xs text-emerald-800">
                             <i class="fa-solid fa-circle-check text-emerald-500 text-sm shrink-0"></i>
                             <span>พร้อมสร้าง: ตรวจสอบแล้วไม่มีเลขห้องซ้ำในโครงการ <b>${state.project}</b> (จะสร้างใหม่ทั้งหมด <b>${rooms.length} ห้อง</b>)</span>
                         </div>
                     `;
-                    if (submitBtn) {
-                        submitBtn.disabled = false;
-                        submitBtn.style.opacity = '1';
-                        submitBtn.style.cursor = 'pointer';
-                    }
-                    if (btnText) btnText.innerText = `สร้างตึก ${bldg} (ทั้งหมด ${rooms.length} ห้อง)`;
-                }
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '1';
+                submitBtn.style.cursor = 'pointer';
             }
+            if (btnText) btnText.innerText = `สร้างตึก ${bldg} (ทั้งหมด ${rooms.length} ห้อง)`;
         }
+    }
+}
 
-        function submitBatchBuilding() {
-            const state = window.batchBuildingState;
-            if (!state) return;
+function submitBatchBuilding() {
+    const state = window.batchBuildingState;
+    if (!state) return;
 
-            const bldg = (state.building || '').trim().toUpperCase();
-            if (!bldg) {
-                showToast('แจ้งเตือน', 'กรุณาระบุชื่อ/รหัสตึก', 'error');
-                return;
-            }
+    const bldg = (state.building || '').trim().toUpperCase();
+    if (!bldg) {
+        showToast('แจ้งเตือน', 'กรุณาระบุชื่อ/รหัสตึก', 'error');
+        return;
+    }
 
-            const rooms = generateBatchRoomList();
-            if (rooms.length === 0) {
-                showToast('แจ้งเตือน', 'กรุณากำหนดจำนวนห้องอย่างน้อย 1 ห้อง', 'error');
-                return;
-            }
+    const rooms = generateBatchRoomList();
+    if (rooms.length === 0) {
+        showToast('แจ้งเตือน', 'กรุณากำหนดจำนวนห้องอย่างน้อย 1 ห้อง', 'error');
+        return;
+    }
 
-            const { duplicates, newRooms } = checkBatchDuplicates(rooms);
-            if (newRooms.length === 0) {
-                showToast('ผิดพลาด', 'ห้องทั้งหมดมีอยู่ในระบบแล้ว ไม่สามารถสร้างซ้ำได้', 'error');
-                return;
-            }
+    const { duplicates, newRooms } = checkBatchDuplicates(rooms);
+    if (newRooms.length === 0) {
+        showToast('ผิดพลาด', 'ห้องทั้งหมดมีอยู่ในระบบแล้ว ไม่สามารถสร้างซ้ำได้', 'error');
+        return;
+    }
 
-            let confirmMsg = `
+    let confirmMsg = `
                 <div class="text-left space-y-2 text-sm text-gray-700">
                     <p>ยืนยันการสร้างตึก <b>${bldg}</b> ในโครงการ <b>${state.project}</b> หรือไม่?</p>
                     <div class="bg-gray-50 p-3 rounded-lg border border-gray-200 text-xs space-y-1">
@@ -3104,65 +3204,65 @@
                 </div>
             `;
 
-            showConfirmModal(
-                'ยืนยันการสร้างตึกและห้องชุด',
-                confirmMsg,
-                async () => {
-                    showLoading(true);
-                    try {
-                        const res = await callApi('batchCreateRooms', {
-                            project: state.project,
-                            building: bldg,
-                            rooms: newRooms,
-                            user: STATE.user
-                        });
-                        showLoading(false);
+    showConfirmModal(
+        'ยืนยันการสร้างตึกและห้องชุด',
+        confirmMsg,
+        async () => {
+            showLoading(true);
+            try {
+                const res = await callApi('batchCreateRooms', {
+                    project: state.project,
+                    building: bldg,
+                    rooms: newRooms,
+                    user: STATE.user
+                });
+                showLoading(false);
 
-                        if (res.success) {
-                            showToast('สำเร็จ', res.message, 'success');
-                            // Reload data
-                            await fetchProjectData(state.project, true, true);
+                if (res.success) {
+                    showToast('สำเร็จ', res.message, 'success');
+                    // Reload data
+                    await fetchProjectData(state.project, true, true);
 
-                            // Navigate to room list of the newly created building
-                            if (typeof renderRoomList === 'function') {
-                                renderRoomList(bldg);
-                            } else if (typeof renderVisualMap === 'function') {
-                                renderVisualMap();
-                            } else {
-                                renderSettings();
-                            }
-                        } else {
-                            showToast('ผิดพลาด', res.message, 'error');
-                        }
-                    } catch (err) {
-                        showLoading(false);
-                        showToast('Error', err.message, 'error');
+                    // Navigate to room list of the newly created building
+                    if (typeof renderRoomList === 'function') {
+                        renderRoomList(bldg);
+                    } else if (typeof renderVisualMap === 'function') {
+                        renderVisualMap();
+                    } else {
+                        renderSettings();
                     }
-                },
-                'fa-city',
-                'bg-indigo-600'
-            );
-        }
-
-        // =====================================================
-        // SETTINGS: ROOM RECYCLE BIN & 30-DAY RETENTION (ADMIN)
-        // =====================================================
-
-        let currentRecycleBinRooms = [];
-        let recycleBinSearchTerm = '';
-
-        async function renderSettingsRoomRecycleBin(targetProject = null) {
-            if (!STATE.user || STATE.user.role !== 'Admin') {
-                showToast('Access Denied', 'เฉพาะสิทธิ์ Admin เท่านั้นที่สามารถจัดการถังขยะได้', 'error');
-                if (typeof renderSettings === 'function') renderSettings();
-                return;
+                } else {
+                    showToast('ผิดพลาด', res.message, 'error');
+                }
+            } catch (err) {
+                showLoading(false);
+                showToast('Error', err.message, 'error');
             }
+        },
+        'fa-city',
+        'bg-indigo-600'
+    );
+}
 
-            STATE.currentView = 'settings_recycle_bin';
-            const project = targetProject || STATE.currentProject || (PROJECTS && PROJECTS[0]) || 'กอล์ฟวิว';
-            recycleBinSearchTerm = '';
+// =====================================================
+// SETTINGS: ROOM RECYCLE BIN & 30-DAY RETENTION (ADMIN)
+// =====================================================
 
-            const html = `
+let currentRecycleBinRooms = [];
+let recycleBinSearchTerm = '';
+
+async function renderSettingsRoomRecycleBin(targetProject = null) {
+    if (!STATE.user || STATE.user.role !== 'Admin') {
+        showToast('Access Denied', 'เฉพาะสิทธิ์ Admin เท่านั้นที่สามารถจัดการถังขยะได้', 'error');
+        if (typeof renderSettings === 'function') renderSettings();
+        return;
+    }
+
+    STATE.currentView = 'settings_recycle_bin';
+    const project = targetProject || STATE.currentProject || (PROJECTS && PROJECTS[0]) || 'กอล์ฟวิว';
+    recycleBinSearchTerm = '';
+
+    const html = `
                 <div class="max-w-5xl mx-auto p-4 sm:p-6 fade-in-up pb-24">
                     <!-- Top Navigation -->
                     <div class="flex items-center justify-between mb-4">
@@ -3231,94 +3331,94 @@
                 </div>
             `;
 
-            document.getElementById('mainContent').innerHTML = html;
-            await loadRecycleBinData(project);
-        }
+    document.getElementById('mainContent').innerHTML = html;
+    await loadRecycleBinData(project);
+}
 
-        async function loadRecycleBinData(project) {
-            const container = document.getElementById('recycle_rooms_container');
-            if (!container) return;
+async function loadRecycleBinData(project) {
+    const container = document.getElementById('recycle_rooms_container');
+    if (!container) return;
 
-            container.innerHTML = `
+    container.innerHTML = `
                 <div class="text-center py-12 text-gray-500">
                     <i class="fa-solid fa-spinner fa-spin text-2xl mb-2 text-rose-500"></i>
                     <p class="text-xs">กำลังโหลดข้อมูลห้องในถังขยะ...</p>
                 </div>
             `;
 
-            try {
-                const res = await callApi('getDeletedRooms', { project: project }, { silent: true });
-                if (res.success) {
-                    currentRecycleBinRooms = res.rooms || [];
-                    if (res.purgedCount && res.purgedCount > 0) {
-                        showToast('ล้างข้อมูลอัตโนมัติ', `ระบบได้ล้างห้องที่หมดอายุเกิน 30 วันออกจากระบบถาวรแล้ว ${res.purgedCount} ห้อง`, 'info');
-                    }
-                    renderRecycleBinRoomsList();
-                } else {
-                    container.innerHTML = `
+    try {
+        const res = await callApi('getDeletedRooms', { project: project }, { silent: true });
+        if (res.success) {
+            currentRecycleBinRooms = res.rooms || [];
+            if (res.purgedCount && res.purgedCount > 0) {
+                showToast('ล้างข้อมูลอัตโนมัติ', `ระบบได้ล้างห้องที่หมดอายุเกิน 30 วันออกจากระบบถาวรแล้ว ${res.purgedCount} ห้อง`, 'info');
+            }
+            renderRecycleBinRoomsList();
+        } else {
+            container.innerHTML = `
                         <div class="p-6 text-center text-red-500">
                             <i class="fa-solid fa-circle-exclamation text-3xl mb-2"></i>
                             <p class="font-bold">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
                             <p class="text-xs text-gray-500 mt-1">${res.message}</p>
                         </div>
                     `;
-                }
-            } catch (err) {
-                container.innerHTML = `
+        }
+    } catch (err) {
+        container.innerHTML = `
                     <div class="p-6 text-center text-red-500">
                         <i class="fa-solid fa-circle-exclamation text-3xl mb-2"></i>
                         <p class="font-bold">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
                         <p class="text-xs text-gray-500 mt-1">${err.message}</p>
                     </div>
                 `;
-            }
-        }
+    }
+}
 
-        function onRecycleBinSearch(val) {
-            recycleBinSearchTerm = (val || '').trim().toLowerCase();
-            renderRecycleBinRoomsList();
-        }
+function onRecycleBinSearch(val) {
+    recycleBinSearchTerm = (val || '').trim().toLowerCase();
+    renderRecycleBinRoomsList();
+}
 
-        function formatRecycleDateTimeThai(timestampOrMillis) {
-            if (!timestampOrMillis) return '-';
-            let date;
-            if (typeof timestampOrMillis === 'number') {
-                date = new Date(timestampOrMillis);
-            } else if (timestampOrMillis.toDate) {
-                date = timestampOrMillis.toDate();
-            } else if (timestampOrMillis.seconds) {
-                date = new Date(timestampOrMillis.seconds * 1000);
-            } else {
-                date = new Date(timestampOrMillis);
-            }
-            if (isNaN(date.getTime())) return '-';
-            const day = date.getDate();
-            const monthNames = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-            const month = monthNames[date.getMonth()];
-            const year = date.getFullYear() + 543;
-            const hours = String(date.getHours()).padStart(2, '0');
-            const minutes = String(date.getMinutes()).padStart(2, '0');
-            return `${day} ${month} ${year} เวลา ${hours}:${minutes} น.`;
-        }
+function formatRecycleDateTimeThai(timestampOrMillis) {
+    if (!timestampOrMillis) return '-';
+    let date;
+    if (typeof timestampOrMillis === 'number') {
+        date = new Date(timestampOrMillis);
+    } else if (timestampOrMillis.toDate) {
+        date = timestampOrMillis.toDate();
+    } else if (timestampOrMillis.seconds) {
+        date = new Date(timestampOrMillis.seconds * 1000);
+    } else {
+        date = new Date(timestampOrMillis);
+    }
+    if (isNaN(date.getTime())) return '-';
+    const day = date.getDate();
+    const monthNames = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+    const month = monthNames[date.getMonth()];
+    const year = date.getFullYear() + 543;
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${day} ${month} ${year} เวลา ${hours}:${minutes} น.`;
+}
 
-        function renderRecycleBinRoomsList() {
-            const container = document.getElementById('recycle_rooms_container');
-            const countLbl = document.getElementById('lbl_recycle_count');
-            if (!container) return;
+function renderRecycleBinRoomsList() {
+    const container = document.getElementById('recycle_rooms_container');
+    const countLbl = document.getElementById('lbl_recycle_count');
+    if (!container) return;
 
-            let filtered = currentRecycleBinRooms;
-            if (recycleBinSearchTerm) {
-                filtered = filtered.filter(item => {
-                    const rNo = (item.roomNo || '').toLowerCase();
-                    const bldg = (item.building || '').toLowerCase();
-                    return rNo.includes(recycleBinSearchTerm) || bldg.includes(recycleBinSearchTerm);
-                });
-            }
+    let filtered = currentRecycleBinRooms;
+    if (recycleBinSearchTerm) {
+        filtered = filtered.filter(item => {
+            const rNo = (item.roomNo || '').toLowerCase();
+            const bldg = (item.building || '').toLowerCase();
+            return rNo.includes(recycleBinSearchTerm) || bldg.includes(recycleBinSearchTerm);
+        });
+    }
 
-            if (countLbl) countLbl.innerText = filtered.length;
+    if (countLbl) countLbl.innerText = filtered.length;
 
-            if (filtered.length === 0) {
-                container.innerHTML = `
+    if (filtered.length === 0) {
+        container.innerHTML = `
                     <div class="text-center py-16">
                         <div class="w-16 h-16 bg-rose-50 text-rose-300 rounded-full flex items-center justify-center text-2xl mx-auto mb-3">
                             <i class="fa-solid fa-trash-can"></i>
@@ -3329,28 +3429,28 @@
                         </p>
                     </div>
                 `;
-                return;
-            }
+        return;
+    }
 
-            const now = Date.now();
-            let html = `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
+    const now = Date.now();
+    let html = `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
 
-            filtered.forEach(item => {
-                const expMillis = item.expiresAtMillis || (item.deletedAtMillis ? item.deletedAtMillis + (30 * 86400000) : 0);
-                const remainingMillis = expMillis - now;
-                const remainingDays = Math.max(Math.ceil(remainingMillis / (24 * 60 * 60 * 1000)), 0);
-                const rData = item.roomData || {};
+    filtered.forEach(item => {
+        const expMillis = item.expiresAtMillis || (item.deletedAtMillis ? item.deletedAtMillis + (30 * 86400000) : 0);
+        const remainingMillis = expMillis - now;
+        const remainingDays = Math.max(Math.ceil(remainingMillis / (24 * 60 * 60 * 1000)), 0);
+        const rData = item.roomData || {};
 
-                let badgeHtml = '';
-                if (remainingDays > 7) {
-                    badgeHtml = `<span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-[11px]"></i> เหลือกู้คืนอีก ${remainingDays} วัน</span>`;
-                } else if (remainingDays > 0) {
-                    badgeHtml = `<span class="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-hourglass-half text-[11px]"></i> เหลือกู้คืนอีก ${remainingDays} วัน</span>`;
-                } else {
-                    badgeHtml = `<span class="px-2.5 py-1 bg-red-50 text-red-700 border border-red-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-[11px]"></i> หมดอายุวันนี้ (พร้อมลบถาวร)</span>`;
-                }
+        let badgeHtml = '';
+        if (remainingDays > 7) {
+            badgeHtml = `<span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-[11px]"></i> เหลือกู้คืนอีก ${remainingDays} วัน</span>`;
+        } else if (remainingDays > 0) {
+            badgeHtml = `<span class="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-hourglass-half text-[11px]"></i> เหลือกู้คืนอีก ${remainingDays} วัน</span>`;
+        } else {
+            badgeHtml = `<span class="px-2.5 py-1 bg-red-50 text-red-700 border border-red-200 rounded-full text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-[11px]"></i> หมดอายุวันนี้ (พร้อมลบถาวร)</span>`;
+        }
 
-                html += `
+        html += `
                     <div class="bg-white border border-gray-200 hover:border-rose-200 hover:shadow-md transition rounded-2xl p-4 flex flex-col justify-between space-y-3">
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex items-center gap-3">
@@ -3394,119 +3494,119 @@
                         </div>
                     </div>
                 `;
-            });
+    });
 
-            html += `</div>`;
-            container.innerHTML = html;
-        }
+    html += `</div>`;
+    container.innerHTML = html;
+}
 
-        function confirmRestoreRoom(project, roomNo, building) {
-            showConfirmModal(
-                'กู้คืนห้องพัก',
-                `ยืนยันการกู้คืนห้อง <b>${roomNo}</b> กลับสู่ตึก <b>${building}</b> ในโครงการ <b>${project}</b> หรือไม่?<br><br><span class="text-xs text-gray-500">ข้อมูลห้องเดิมจะถูกนำกลับเข้าตึก และแสดงในผังห้องทันที</span>`,
-                async () => {
-                    showLoading(true);
-                    try {
-                        const res = await callApi('restoreRoom', {
-                            project: project,
-                            roomNo: roomNo,
-                            user: STATE.user
-                        });
-                        showLoading(false);
-                        if (res.success) {
-                            showToast('สำเร็จ', res.message, 'success');
-                            await fetchProjectData(project, true, true);
-                            await loadRecycleBinData(project);
-                        } else {
-                            showToast('ผิดพลาด', res.message, 'error');
-                        }
-                    } catch (err) {
-                        showLoading(false);
-                        showToast('Error', err.message, 'error');
-                    }
-                },
-                'fa-rotate-left',
-                'bg-emerald-600'
-            );
-        }
-
-        function confirmPermanentDeleteRoom(project, roomNo) {
-            showConfirmModal(
-                'ลบห้องถาวร',
-                `คุณต้องการลบห้อง <b>${roomNo}</b> ออกจากระบบและถังขยะถาวรทันทีหรือไม่?<br><br><span class="text-xs text-red-600 font-bold">⚠️ คำเตือน: ข้อมูลจะถูกลบออกจาก Firebase ทันที และไม่สามารถกู้คืนได้อีก</span>`,
-                async () => {
-                    showLoading(true);
-                    try {
-                        const res = await callApi('permanentDeleteRoom', {
-                            project: project,
-                            roomNo: roomNo,
-                            user: STATE.user
-                        });
-                        showLoading(false);
-                        if (res.success) {
-                            showToast('สำเร็จ', res.message, 'success');
-                            await loadRecycleBinData(project);
-                        } else {
-                            showToast('ผิดพลาด', res.message, 'error');
-                        }
-                    } catch (err) {
-                        showLoading(false);
-                        showToast('Error', err.message, 'error');
-                    }
-                },
-                'fa-trash-can',
-                'bg-red-600'
-            );
-        }
-
-        // =====================================================
-        // ROOM CSV / EXCEL IMPORT & EXPORT (ADMIN ONLY)
-        // =====================================================
-
-        let currentCsvImportState = {
-            fileName: '',
-            parsedRows: [],
-            diffSummary: { total: 0, changed: 0, unchanged: 0, errors: 0 },
-            validatedRows: [],
-            filterMode: 'all', // 'all', 'changed', 'error'
-            selectedFields: ['roomType', 'status', 'moveInDate', 'roomPrice', 'tenantType', 'bookingDuration', 'noBookingExpiry', 'remark', 'isSampleRoom'],
-            snapshotsCache: []
-        };
-
-        const CSV_FIELD_DEFS = [
-            { key: 'roomNo', label: 'เลขห้อง', required: true, editable: false },
-            { key: 'building', label: 'ตึก (อ้างอิง)', required: false, editable: false },
-            { key: 'roomType', label: 'ประเภทห้อง', required: false, editable: true },
-            { key: 'status', label: 'สถานะ', required: false, editable: true },
-            { key: 'roomPrice', label: 'ราคาห้อง', required: false, editable: true },
-            { key: 'tenantType', label: 'ประเภทผู้พัก', required: false, editable: true },
-            { key: 'moveInDate', label: 'วันที่เข้าอยู่/ตัดหนี', required: false, editable: true },
-            { key: 'bookingDuration', label: 'ระยะการจอง(วัน)', required: false, editable: true },
-            { key: 'noBookingExpiry', label: 'ไม่กำหนดวันหมดจอง', required: false, editable: true },
-            { key: 'remark', label: 'หมายเหตุ', required: false, editable: true },
-            { key: 'isSampleRoom', label: 'ห้องตัวอย่าง', required: false, editable: true }
-        ];
-
-        function renderSettingsRoomCsv(activeTab = 'export') {
-            if (!STATE.user || STATE.user.role !== 'Admin') {
-                return showToast('Access Denied', 'ฟังก์ชันนี้สำหรับ Admin เท่านั้น', 'error');
+function confirmRestoreRoom(project, roomNo, building) {
+    showConfirmModal(
+        'กู้คืนห้องพัก',
+        `ยืนยันการกู้คืนห้อง <b>${roomNo}</b> กลับสู่ตึก <b>${building}</b> ในโครงการ <b>${project}</b> หรือไม่?<br><br><span class="text-xs text-gray-500">ข้อมูลห้องเดิมจะถูกนำกลับเข้าตึก และแสดงในผังห้องทันที</span>`,
+        async () => {
+            showLoading(true);
+            try {
+                const res = await callApi('restoreRoom', {
+                    project: project,
+                    roomNo: roomNo,
+                    user: STATE.user
+                });
+                showLoading(false);
+                if (res.success) {
+                    showToast('สำเร็จ', res.message, 'success');
+                    await fetchProjectData(project, true, true);
+                    await loadRecycleBinData(project);
+                } else {
+                    showToast('ผิดพลาด', res.message, 'error');
+                }
+            } catch (err) {
+                showLoading(false);
+                showToast('Error', err.message, 'error');
             }
-            STATE.currentView = 'settings_room_csv';
+        },
+        'fa-rotate-left',
+        'bg-emerald-600'
+    );
+}
 
-            const project = STATE.currentProject;
-            const projectRooms = STATE.data || [];
-            const buildings = [...new Set(projectRooms.map(r => parseRoomInfo(r.roomNo).building))]
-                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+function confirmPermanentDeleteRoom(project, roomNo) {
+    showConfirmModal(
+        'ลบห้องถาวร',
+        `คุณต้องการลบห้อง <b>${roomNo}</b> ออกจากระบบและถังขยะถาวรทันทีหรือไม่?<br><br><span class="text-xs text-red-600 font-bold">⚠️ คำเตือน: ข้อมูลจะถูกลบออกจาก Firebase ทันที และไม่สามารถกู้คืนได้อีก</span>`,
+        async () => {
+            showLoading(true);
+            try {
+                const res = await callApi('permanentDeleteRoom', {
+                    project: project,
+                    roomNo: roomNo,
+                    user: STATE.user
+                });
+                showLoading(false);
+                if (res.success) {
+                    showToast('สำเร็จ', res.message, 'success');
+                    await loadRecycleBinData(project);
+                } else {
+                    showToast('ผิดพลาด', res.message, 'error');
+                }
+            } catch (err) {
+                showLoading(false);
+                showToast('Error', err.message, 'error');
+            }
+        },
+        'fa-trash-can',
+        'bg-red-600'
+    );
+}
 
-            const statuses = STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0
-                ? STATE.projectRoomStatuses.map(s => s.name)
-                : ['ห้องว่าง', 'ห้องจอง', 'ไม่ว่าง', 'ปรับปรุง', 'ห้องออกคืนประกัน', 'ห้องตัดหนี'];
+// =====================================================
+// ROOM CSV / EXCEL IMPORT & EXPORT (ADMIN ONLY)
+// =====================================================
 
-            const roomTypes = STATE.projectRoomTypes && STATE.projectRoomTypes.length > 0
-                ? STATE.projectRoomTypes.map(t => t.name)
-                : ['Standard'];
+let currentCsvImportState = {
+    fileName: '',
+    parsedRows: [],
+    diffSummary: { total: 0, changed: 0, unchanged: 0, errors: 0 },
+    validatedRows: [],
+    filterMode: 'all', // 'all', 'changed', 'error'
+    selectedFields: ['roomType', 'status', 'moveInDate', 'roomPrice', 'tenantType', 'bookingDuration', 'noBookingExpiry', 'remark', 'isSampleRoom'],
+    snapshotsCache: []
+};
 
-            let html = `
+const CSV_FIELD_DEFS = [
+    { key: 'roomNo', label: 'เลขห้อง', required: true, editable: false },
+    { key: 'building', label: 'ตึก (อ้างอิง)', required: false, editable: false },
+    { key: 'roomType', label: 'ประเภทห้อง', required: false, editable: true },
+    { key: 'status', label: 'สถานะ', required: false, editable: true },
+    { key: 'roomPrice', label: 'ราคาห้อง', required: false, editable: true },
+    { key: 'tenantType', label: 'ประเภทผู้พัก', required: false, editable: true },
+    { key: 'moveInDate', label: 'วันที่เข้าอยู่/ตัดหนี', required: false, editable: true },
+    { key: 'bookingDuration', label: 'ระยะการจอง(วัน)', required: false, editable: true },
+    { key: 'noBookingExpiry', label: 'ไม่กำหนดวันหมดจอง', required: false, editable: true },
+    { key: 'remark', label: 'หมายเหตุ', required: false, editable: true },
+    { key: 'isSampleRoom', label: 'ห้องตัวอย่าง', required: false, editable: true }
+];
+
+function renderSettingsRoomCsv(activeTab = 'export') {
+    if (!STATE.user || STATE.user.role !== 'Admin') {
+        return showToast('Access Denied', 'ฟังก์ชันนี้สำหรับ Admin เท่านั้น', 'error');
+    }
+    STATE.currentView = 'settings_room_csv';
+
+    const project = STATE.currentProject;
+    const projectRooms = STATE.data || [];
+    const buildings = [...new Set(projectRooms.map(r => parseRoomInfo(r.roomNo).building))]
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+    const statuses = STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0
+        ? STATE.projectRoomStatuses.map(s => s.name)
+        : ['ห้องว่าง', 'ห้องจอง', 'ไม่ว่าง', 'ปรับปรุง', 'ห้องออกคืนประกัน', 'ห้องตัดหนี'];
+
+    const roomTypes = STATE.projectRoomTypes && STATE.projectRoomTypes.length > 0
+        ? STATE.projectRoomTypes.map(t => t.name)
+        : ['Standard'];
+
+    let html = `
                 <div class="p-4 md:p-8 max-w-5xl mx-auto fade-in-up pb-24">
                     <!-- Header -->
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -3759,593 +3859,593 @@
                 </div>
             `;
 
-            document.getElementById('mainContent').innerHTML = html;
-            updateActiveNav('settings');
-            if (activeTab === 'rollback') {
-                loadCsvRollbackHistory();
-            }
-        }
+    document.getElementById('mainContent').innerHTML = html;
+    updateActiveNav('settings');
+    if (activeTab === 'rollback') {
+        loadCsvRollbackHistory();
+    }
+}
 
-        function switchCsvTab(tab) {
-            const tabs = ['export', 'import', 'rollback'];
-            tabs.forEach(t => {
-                const btn = document.getElementById(`csvTabBtn_${t}`);
-                const panel = document.getElementById(`csvPanel_${t}`);
-                if (!btn || !panel) return;
-                if (t === tab) {
-                    const activeColor = t === 'rollback' ? 'text-amber-700' : 'text-emerald-700';
-                    btn.className = `px-3.5 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 bg-white ${activeColor} shadow-xs`;
-                    panel.classList.remove('hidden');
-                } else {
-                    btn.className = 'px-3.5 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 text-gray-600 hover:text-gray-900';
-                    panel.classList.add('hidden');
+function switchCsvTab(tab) {
+    const tabs = ['export', 'import', 'rollback'];
+    tabs.forEach(t => {
+        const btn = document.getElementById(`csvTabBtn_${t}`);
+        const panel = document.getElementById(`csvPanel_${t}`);
+        if (!btn || !panel) return;
+        if (t === tab) {
+            const activeColor = t === 'rollback' ? 'text-amber-700' : 'text-emerald-700';
+            btn.className = `px-3.5 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 bg-white ${activeColor} shadow-xs`;
+            panel.classList.remove('hidden');
+        } else {
+            btn.className = 'px-3.5 py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1.5 text-gray-600 hover:text-gray-900';
+            panel.classList.add('hidden');
+        }
+    });
+    if (tab === 'rollback') {
+        loadCsvRollbackHistory();
+    }
+}
+
+function toggleAllCsvExportCheckboxes() {
+    const checkboxes = document.querySelectorAll('input[name="csv_exp_field"]:not([disabled])');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+    checkboxes.forEach(cb => cb.checked = !allChecked);
+}
+
+// --- Export Engine ---
+function exportRoomsData(format = 'csv') {
+    const project = STATE.currentProject;
+    if (!project) return showToast('Error', 'กรุณาเลือกโครงการก่อน', 'error');
+
+    const bldgFilter = document.getElementById('csv_exp_building').value;
+    const statusFilter = document.getElementById('csv_exp_status').value;
+
+    const selectedFieldKeys = Array.from(document.querySelectorAll('input[name="csv_exp_field"]:checked')).map(cb => cb.value);
+    if (!selectedFieldKeys.includes('roomNo')) selectedFieldKeys.unshift('roomNo');
+
+    // Filter rooms
+    let rooms = (STATE.data || []).slice();
+    if (bldgFilter !== 'All') {
+        rooms = rooms.filter(r => parseRoomInfo(r.roomNo).building === bldgFilter);
+    }
+    if (statusFilter !== 'All') {
+        rooms = rooms.filter(r => (r.status || 'ห้องว่าง') === statusFilter);
+    }
+
+    if (rooms.length === 0) {
+        return showToast('Warning', 'ไม่พบข้อมูลห้องตามเงื่อนไขที่เลือก', 'warning');
+    }
+
+    // Sort rooms by building and room number
+    rooms.sort((a, b) => (a.roomNo || '').localeCompare(b.roomNo || '', undefined, { numeric: true }));
+
+    // Map rows based on selected field keys
+    const exportRows = rooms.map(r => {
+        const row = {};
+        const info = parseRoomInfo(r.roomNo);
+        const bldgName = info.building;
+        const bldgAlias = window.getBuildingAlias ? window.getBuildingAlias(bldgName) : '';
+
+        selectedFieldKeys.forEach(key => {
+            if (key === 'roomNo') row['เลขห้อง'] = r.roomNo || '';
+            else if (key === 'building') row['ตึก (อ้างอิง)'] = bldgAlias ? `${bldgName} (${bldgAlias})` : bldgName;
+            else if (key === 'roomType') row['ประเภทห้อง'] = r.roomType || 'Standard';
+            else if (key === 'status') row['สถานะ'] = r.status || 'ห้องว่าง';
+            else if (key === 'roomPrice') row['ราคาห้อง'] = r.roomPrice !== undefined && r.roomPrice !== null ? r.roomPrice : '';
+            else if (key === 'tenantType') row['ประเภทผู้พัก'] = r.tenantType || '';
+            else if (key === 'moveInDate') row['วันที่เข้าอยู่/ตัดหนี'] = r.moveInDate || '';
+            else if (key === 'bookingDuration') row['ระยะการจอง(วัน)'] = r.bookingDuration || '';
+            else if (key === 'noBookingExpiry') row['ไม่กำหนดวันหมดจอง'] = r.noBookingExpiry ? 'Y' : 'N';
+            else if (key === 'remark') row['หมายเหตุ'] = r.remark || '';
+            else if (key === 'isSampleRoom') row['ห้องตัวอย่าง'] = r.isSampleRoom ? 'Y' : 'N';
+        });
+        return row;
+    });
+
+    const dateStr = new Date().toISOString().split('T')[0];
+    const safeProj = project.replace(/[^a-zA-Z0-9_\u0E00-\u0E7F-]/g, '_');
+    const safeBldg = bldgFilter === 'All' ? 'All' : bldgFilter.replace(/[^a-zA-Z0-9_\u0E00-\u0E7F-]/g, '_');
+    const filename = `Rooms_${safeProj}_${safeBldg}_${dateStr}`;
+
+    if (format === 'xlsx') {
+        if (typeof XLSX === 'undefined') return showToast('Error', 'ไลบรารี XLSX ไม่พร้อมใช้งาน', 'error');
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(exportRows);
+        XLSX.utils.book_append_sheet(wb, ws, 'Rooms');
+        XLSX.writeFile(wb, `${filename}.xlsx`);
+        showToast('สำเร็จ', `ส่งออก ${rooms.length} ห้องเป็นไฟล์ Excel เรียบร้อยแล้ว`, 'success');
+    } else {
+        // Export CSV with UTF-8 BOM (\uFEFF)
+        const headers = Object.keys(exportRows[0]);
+        const csvLines = [headers.map(escapeCsvValue).join(',')];
+        exportRows.forEach(row => {
+            const line = headers.map(h => escapeCsvValue(row[h] !== undefined ? row[h] : '')).join(',');
+            csvLines.push(line);
+        });
+
+        const csvContent = '\uFEFF' + csvLines.join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${filename}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('สำเร็จ', `ส่งออก ${rooms.length} ห้องเป็นไฟล์ CSV เรียบร้อยแล้ว`, 'success');
+    }
+}
+
+function escapeCsvValue(val) {
+    const str = String(val === null || val === undefined ? '' : val);
+    if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+        return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+}
+
+// --- Import Engine (CSV RFC-4180 & XLSX) ---
+function handleCsvFileSelected(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    currentCsvImportState.fileName = file.name;
+    currentCsvImportState.previewLimit = 150;
+    document.getElementById('csvUploadLabel').textContent = `ไฟล์: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    showLoading(true, 'กำลังอ่านและตรวจสอบไฟล์...', file.name);
+
+    const isXlsx = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+
+    if (isXlsx) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            setTimeout(() => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+                    processRawImportedRows(jsonRows);
+                    showLoading(false);
+                } catch (err) {
+                    showLoading(false);
+                    console.error(err);
+                    showToast('Error', 'ไม่สามารถอ่านไฟล์ Excel ได้: ' + err.message, 'error');
                 }
-            });
-            if (tab === 'rollback') {
-                loadCsvRollbackHistory();
-            }
-        }
-
-        function toggleAllCsvExportCheckboxes() {
-            const checkboxes = document.querySelectorAll('input[name="csv_exp_field"]:not([disabled])');
-            const allChecked = Array.from(checkboxes).every(cb => cb.checked);
-            checkboxes.forEach(cb => cb.checked = !allChecked);
-        }
-
-        // --- Export Engine ---
-        function exportRoomsData(format = 'csv') {
-            const project = STATE.currentProject;
-            if (!project) return showToast('Error', 'กรุณาเลือกโครงการก่อน', 'error');
-
-            const bldgFilter = document.getElementById('csv_exp_building').value;
-            const statusFilter = document.getElementById('csv_exp_status').value;
-
-            const selectedFieldKeys = Array.from(document.querySelectorAll('input[name="csv_exp_field"]:checked')).map(cb => cb.value);
-            if (!selectedFieldKeys.includes('roomNo')) selectedFieldKeys.unshift('roomNo');
-
-            // Filter rooms
-            let rooms = (STATE.data || []).slice();
-            if (bldgFilter !== 'All') {
-                rooms = rooms.filter(r => parseRoomInfo(r.roomNo).building === bldgFilter);
-            }
-            if (statusFilter !== 'All') {
-                rooms = rooms.filter(r => (r.status || 'ห้องว่าง') === statusFilter);
-            }
-
-            if (rooms.length === 0) {
-                return showToast('Warning', 'ไม่พบข้อมูลห้องตามเงื่อนไขที่เลือก', 'warning');
-            }
-
-            // Sort rooms by building and room number
-            rooms.sort((a, b) => (a.roomNo || '').localeCompare(b.roomNo || '', undefined, { numeric: true }));
-
-            // Map rows based on selected field keys
-            const exportRows = rooms.map(r => {
-                const row = {};
-                const info = parseRoomInfo(r.roomNo);
-                const bldgName = info.building;
-                const bldgAlias = window.getBuildingAlias ? window.getBuildingAlias(bldgName) : '';
-
-                selectedFieldKeys.forEach(key => {
-                    if (key === 'roomNo') row['เลขห้อง'] = r.roomNo || '';
-                    else if (key === 'building') row['ตึก (อ้างอิง)'] = bldgAlias ? `${bldgName} (${bldgAlias})` : bldgName;
-                    else if (key === 'roomType') row['ประเภทห้อง'] = r.roomType || 'Standard';
-                    else if (key === 'status') row['สถานะ'] = r.status || 'ห้องว่าง';
-                    else if (key === 'roomPrice') row['ราคาห้อง'] = r.roomPrice !== undefined && r.roomPrice !== null ? r.roomPrice : '';
-                    else if (key === 'tenantType') row['ประเภทผู้พัก'] = r.tenantType || '';
-                    else if (key === 'moveInDate') row['วันที่เข้าอยู่/ตัดหนี'] = r.moveInDate || '';
-                    else if (key === 'bookingDuration') row['ระยะการจอง(วัน)'] = r.bookingDuration || '';
-                    else if (key === 'noBookingExpiry') row['ไม่กำหนดวันหมดจอง'] = r.noBookingExpiry ? 'Y' : 'N';
-                    else if (key === 'remark') row['หมายเหตุ'] = r.remark || '';
-                    else if (key === 'isSampleRoom') row['ห้องตัวอย่าง'] = r.isSampleRoom ? 'Y' : 'N';
-                });
-                return row;
-            });
-
-            const dateStr = new Date().toISOString().split('T')[0];
-            const safeProj = project.replace(/[^a-zA-Z0-9_\u0E00-\u0E7F-]/g, '_');
-            const safeBldg = bldgFilter === 'All' ? 'All' : bldgFilter.replace(/[^a-zA-Z0-9_\u0E00-\u0E7F-]/g, '_');
-            const filename = `Rooms_${safeProj}_${safeBldg}_${dateStr}`;
-
-            if (format === 'xlsx') {
-                if (typeof XLSX === 'undefined') return showToast('Error', 'ไลบรารี XLSX ไม่พร้อมใช้งาน', 'error');
-                const wb = XLSX.utils.book_new();
-                const ws = XLSX.utils.json_to_sheet(exportRows);
-                XLSX.utils.book_append_sheet(wb, ws, 'Rooms');
-                XLSX.writeFile(wb, `${filename}.xlsx`);
-                showToast('สำเร็จ', `ส่งออก ${rooms.length} ห้องเป็นไฟล์ Excel เรียบร้อยแล้ว`, 'success');
-            } else {
-                // Export CSV with UTF-8 BOM (\uFEFF)
-                const headers = Object.keys(exportRows[0]);
-                const csvLines = [headers.map(escapeCsvValue).join(',')];
-                exportRows.forEach(row => {
-                    const line = headers.map(h => escapeCsvValue(row[h] !== undefined ? row[h] : '')).join(',');
-                    csvLines.push(line);
-                });
-
-                const csvContent = '\uFEFF' + csvLines.join('\r\n');
-                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `${filename}.csv`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-                showToast('สำเร็จ', `ส่งออก ${rooms.length} ห้องเป็นไฟล์ CSV เรียบร้อยแล้ว`, 'success');
-            }
-        }
-
-        function escapeCsvValue(val) {
-            const str = String(val === null || val === undefined ? '' : val);
-            if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-                return `"${str.replace(/"/g, '""')}"`;
-            }
-            return str;
-        }
-
-        // --- Import Engine (CSV RFC-4180 & XLSX) ---
-        function handleCsvFileSelected(event) {
-            const file = event.target.files && event.target.files[0];
-            if (!file) return;
-
-            currentCsvImportState.fileName = file.name;
-            currentCsvImportState.previewLimit = 150;
-            document.getElementById('csvUploadLabel').textContent = `ไฟล์: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-            showLoading(true, 'กำลังอ่านและตรวจสอบไฟล์...', file.name);
-
-            const isXlsx = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
-
-            if (isXlsx) {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    setTimeout(() => {
-                        try {
-                            const data = new Uint8Array(e.target.result);
-                            const workbook = XLSX.read(data, { type: 'array' });
-                            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-                            const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-                            processRawImportedRows(jsonRows);
-                            showLoading(false);
-                        } catch (err) {
-                            showLoading(false);
-                            console.error(err);
-                            showToast('Error', 'ไม่สามารถอ่านไฟล์ Excel ได้: ' + err.message, 'error');
-                        }
-                    }, 30);
-                };
-                reader.readAsArrayBuffer(file);
-            } else {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    setTimeout(() => {
-                        try {
-                            const text = e.target.result;
-                            const jsonRows = parseCsvText(text);
-                            processRawImportedRows(jsonRows);
-                            showLoading(false);
-                        } catch (err) {
-                            showLoading(false);
-                            console.error(err);
-                            showToast('Error', 'ไม่สามารถแยกวิเคราะห์ไฟล์ CSV ได้: ' + err.message, 'error');
-                        }
-                    }, 30);
-                };
-                reader.readAsText(file, 'utf-8');
-            }
-        }
-
-        // Robust RFC-4180 CSV Parser (handles multi-line values & escaped quotes)
-        function parseCsvText(text) {
-            // Remove BOM if present
-            if (text.charCodeAt(0) === 0xFEFF) {
-                text = text.substring(1);
-            }
-            const rows = [];
-            let currentRow = [];
-            let currentField = '';
-            let inQuotes = false;
-
-            for (let i = 0; i < text.length; i++) {
-                const c = text[i];
-                const next = text[i + 1];
-
-                if (inQuotes) {
-                    if (c === '"') {
-                        if (next === '"') {
-                            currentField += '"';
-                            i++; // skip escaped quote
-                        } else {
-                            inQuotes = false;
-                        }
-                    } else {
-                        currentField += c;
-                    }
-                } else {
-                    if (c === '"') {
-                        inQuotes = true;
-                    } else if (c === ',') {
-                        currentRow.push(currentField);
-                        currentField = '';
-                    } else if (c === '\r') {
-                        if (next === '\n') i++;
-                        currentRow.push(currentField);
-                        rows.push(currentRow);
-                        currentRow = [];
-                        currentField = '';
-                    } else if (c === '\n') {
-                        currentRow.push(currentField);
-                        rows.push(currentRow);
-                        currentRow = [];
-                        currentField = '';
-                    } else {
-                        currentField += c;
-                    }
+            }, 30);
+        };
+        reader.readAsArrayBuffer(file);
+    } else {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            setTimeout(() => {
+                try {
+                    const text = e.target.result;
+                    const jsonRows = parseCsvText(text);
+                    processRawImportedRows(jsonRows);
+                    showLoading(false);
+                } catch (err) {
+                    showLoading(false);
+                    console.error(err);
+                    showToast('Error', 'ไม่สามารถแยกวิเคราะห์ไฟล์ CSV ได้: ' + err.message, 'error');
                 }
+            }, 30);
+        };
+        reader.readAsText(file, 'utf-8');
+    }
+}
+
+// Robust RFC-4180 CSV Parser (handles multi-line values & escaped quotes)
+function parseCsvText(text) {
+    // Remove BOM if present
+    if (text.charCodeAt(0) === 0xFEFF) {
+        text = text.substring(1);
+    }
+    const rows = [];
+    let currentRow = [];
+    let currentField = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+            if (c === '"') {
+                if (next === '"') {
+                    currentField += '"';
+                    i++; // skip escaped quote
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                currentField += c;
             }
-            if (currentField || currentRow.length > 0) {
+        } else {
+            if (c === '"') {
+                inQuotes = true;
+            } else if (c === ',') {
+                currentRow.push(currentField);
+                currentField = '';
+            } else if (c === '\r') {
+                if (next === '\n') i++;
                 currentRow.push(currentField);
                 rows.push(currentRow);
+                currentRow = [];
+                currentField = '';
+            } else if (c === '\n') {
+                currentRow.push(currentField);
+                rows.push(currentRow);
+                currentRow = [];
+                currentField = '';
+            } else {
+                currentField += c;
             }
-
-            if (rows.length < 2) return [];
-
-            const headers = rows[0].map(h => h.trim());
-            const jsonRows = [];
-            for (let r = 1; r < rows.length; r++) {
-                const row = rows[r];
-                // Skip empty lines
-                if (row.length === 1 && !row[0].trim()) continue;
-                const obj = {};
-                headers.forEach((h, idx) => {
-                    obj[h] = row[idx] !== undefined ? row[idx].trim() : '';
-                });
-                jsonRows.push(obj);
-            }
-            return jsonRows;
         }
+    }
+    if (currentField || currentRow.length > 0) {
+        currentRow.push(currentField);
+        rows.push(currentRow);
+    }
 
-        // Column Name Normalizer (Maps various English/Thai header aliases to system keys)
-        function normalizeColumnHeader(headerName) {
-            const h = String(headerName || '').trim().toLowerCase();
-            if (h === 'เลขห้อง' || h === 'roomno' || h === 'room' || h === 'ห้อง') return 'roomNo';
-            if (h.includes('ตึก') || h === 'building') return 'building';
-            if (h.includes('ประเภทห้อง') || h === 'roomtype' || h === 'type') return 'roomType';
-            if (h === 'สถานะ' || h === 'status') return 'status';
-            if (h.includes('ราคา') || h === 'price' || h === 'roomprice') return 'roomPrice';
-            if (h.includes('ผู้พัก') || h === 'tenanttype' || h === 'tenant') return 'tenantType';
-            if (h.includes('วัน') && (h.includes('เข้าอยู่') || h.includes('ตัดหนี') || h.includes('movein')) || h === 'moveindate') return 'moveInDate';
-            if (h.includes('ระยะ') && h.includes('จอง') || h === 'bookingduration') return 'bookingDuration';
-            if (h.includes('ไม่กำหนด') || h === 'nobookingexpiry') return 'noBookingExpiry';
-            if (h.includes('หมายเหตุ') || h === 'remark' || h === 'note') return 'remark';
-            if (h.includes('ตัวอย่าง') || h === 'issampleroom' || h === 'sample') return 'isSampleRoom';
-            return null;
-        }
+    if (rows.length < 2) return [];
 
-        function processRawImportedRows(rawRows) {
-            if (!rawRows || rawRows.length === 0) {
-                return showToast('Warning', 'ไม่พบข้อมูลในไฟล์ที่เลือก', 'warning');
-            }
+    const headers = rows[0].map(h => h.trim());
+    const jsonRows = [];
+    for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        // Skip empty lines
+        if (row.length === 1 && !row[0].trim()) continue;
+        const obj = {};
+        headers.forEach((h, idx) => {
+            obj[h] = row[idx] !== undefined ? row[idx].trim() : '';
+        });
+        jsonRows.push(obj);
+    }
+    return jsonRows;
+}
 
-            // Identify present fields from raw rows headers
-            const sample = rawRows[0];
-            const presentFieldMap = {}; // systemKey -> originalHeader
-            Object.keys(sample).forEach(origHeader => {
-                const key = normalizeColumnHeader(origHeader);
-                if (key) presentFieldMap[key] = origHeader;
-            });
+// Column Name Normalizer (Maps various English/Thai header aliases to system keys)
+function normalizeColumnHeader(headerName) {
+    const h = String(headerName || '').trim().toLowerCase();
+    if (h === 'เลขห้อง' || h === 'roomno' || h === 'room' || h === 'ห้อง') return 'roomNo';
+    if (h.includes('ตึก') || h === 'building') return 'building';
+    if (h.includes('ประเภทห้อง') || h === 'roomtype' || h === 'type') return 'roomType';
+    if (h === 'สถานะ' || h === 'status') return 'status';
+    if (h.includes('ราคา') || h === 'price' || h === 'roomprice') return 'roomPrice';
+    if (h.includes('ผู้พัก') || h === 'tenanttype' || h === 'tenant') return 'tenantType';
+    if (h.includes('วัน') && (h.includes('เข้าอยู่') || h.includes('ตัดหนี') || h.includes('movein')) || h === 'moveindate') return 'moveInDate';
+    if (h.includes('ระยะ') && h.includes('จอง') || h === 'bookingduration') return 'bookingDuration';
+    if (h.includes('ไม่กำหนด') || h === 'nobookingexpiry') return 'noBookingExpiry';
+    if (h.includes('หมายเหตุ') || h === 'remark' || h === 'note') return 'remark';
+    if (h.includes('ตัวอย่าง') || h === 'issampleroom' || h === 'sample') return 'isSampleRoom';
+    return null;
+}
 
-            if (!presentFieldMap['roomNo']) {
-                return showToast('Error', 'ไม่พบคอลัมน์ "เลขห้อง" ในไฟล์ กรุณาตรวจสอบหัวตาราง', 'error');
-            }
+function processRawImportedRows(rawRows) {
+    if (!rawRows || rawRows.length === 0) {
+        return showToast('Warning', 'ไม่พบข้อมูลในไฟล์ที่เลือก', 'warning');
+    }
 
-            // Map rows into standardized objects
-            const standardized = rawRows.map((raw, idx) => {
-                const item = { _rowIndex: idx + 2 };
-                Object.keys(presentFieldMap).forEach(key => {
-                    const orig = presentFieldMap[key];
-                    item[key] = raw[orig] !== undefined ? String(raw[orig]).trim() : '';
-                });
-                return item;
-            });
+    // Identify present fields from raw rows headers
+    const sample = rawRows[0];
+    const presentFieldMap = {}; // systemKey -> originalHeader
+    Object.keys(sample).forEach(origHeader => {
+        const key = normalizeColumnHeader(origHeader);
+        if (key) presentFieldMap[key] = origHeader;
+    });
 
-            currentCsvImportState.parsedRows = standardized;
+    if (!presentFieldMap['roomNo']) {
+        return showToast('Error', 'ไม่พบคอลัมน์ "เลขห้อง" ในไฟล์ กรุณาตรวจสอบหัวตาราง', 'error');
+    }
 
-            // Render field checkboxes in Step 2
-            const editableFields = CSV_FIELD_DEFS.filter(f => f.editable && presentFieldMap[f.key]);
-            currentCsvImportState.selectedFields = editableFields.map(f => f.key);
+    // Map rows into standardized objects
+    const standardized = rawRows.map((raw, idx) => {
+        const item = { _rowIndex: idx + 2 };
+        Object.keys(presentFieldMap).forEach(key => {
+            const orig = presentFieldMap[key];
+            item[key] = raw[orig] !== undefined ? String(raw[orig]).trim() : '';
+        });
+        return item;
+    });
 
-            const container = document.getElementById('csvFieldCheckboxesContainer');
-            container.innerHTML = editableFields.map(f => `
+    currentCsvImportState.parsedRows = standardized;
+
+    // Render field checkboxes in Step 2
+    const editableFields = CSV_FIELD_DEFS.filter(f => f.editable && presentFieldMap[f.key]);
+    currentCsvImportState.selectedFields = editableFields.map(f => f.key);
+
+    const container = document.getElementById('csvFieldCheckboxesContainer');
+    container.innerHTML = editableFields.map(f => `
                 <label class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-emerald-50/40 cursor-pointer transition text-xs font-medium text-gray-800">
                     <input type="checkbox" onchange="onCsvFieldSelectionChanged()" name="csv_imp_field" value="${f.key}" checked class="rounded text-emerald-600 focus:ring-emerald-500 border-gray-300">
                     <span>${f.label}</span>
                 </label>
             `).join('');
 
-            document.getElementById('csvFileRowsBadge').textContent = `พบ ${standardized.length} แถว (${editableFields.length} คอลัมน์ที่ตรวจพบ)`;
-            document.getElementById('csvFieldMappingCard').classList.remove('hidden');
+    document.getElementById('csvFileRowsBadge').textContent = `พบ ${standardized.length} แถว (${editableFields.length} คอลัมน์ที่ตรวจพบ)`;
+    document.getElementById('csvFieldMappingCard').classList.remove('hidden');
 
-            // Run validation and render preview
-            runCsvValidationAndPreview();
+    // Run validation and render preview
+    runCsvValidationAndPreview();
+}
+
+function onCsvFieldSelectionChanged() {
+    const checked = Array.from(document.querySelectorAll('input[name="csv_imp_field"]:checked')).map(cb => cb.value);
+    currentCsvImportState.selectedFields = checked;
+    runCsvValidationAndPreview();
+}
+
+// Strict Validation Engine
+function runCsvValidationAndPreview() {
+    const projectRooms = STATE.data || [];
+    const roomMap = new Map(projectRooms.map(r => [r.roomNo, r]));
+    const validStatusSet = new Set(
+        (STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0)
+            ? STATE.projectRoomStatuses.map(s => s.name)
+            : ['ห้องว่าง', 'ห้องจอง', 'ไม่ว่าง', 'ปรับปรุง', 'ห้องออกคืนประกัน', 'ห้องตัดหนี']
+    );
+    const validRoomTypeSet = new Set(
+        (STATE.projectRoomTypes && STATE.projectRoomTypes.length > 0)
+            ? STATE.projectRoomTypes.map(t => t.name)
+            : ['Standard']
+    );
+
+    const selectedFields = currentCsvImportState.selectedFields;
+    const seenRoomNos = new Set();
+    const validated = [];
+
+    let changedCount = 0;
+    let unchangedCount = 0;
+    let errorCount = 0;
+
+    currentCsvImportState.parsedRows.forEach(row => {
+        const roomNo = row.roomNo;
+        const errors = [];
+        const changes = [];
+
+        // 1. Validate roomNo
+        if (!roomNo) {
+            errors.push('ไม่มีเลขห้อง');
+        } else if (seenRoomNos.has(roomNo)) {
+            errors.push(`เลขห้องซ้ำในไฟล์ (${roomNo})`);
+        } else {
+            seenRoomNos.add(roomNo);
         }
 
-        function onCsvFieldSelectionChanged() {
-            const checked = Array.from(document.querySelectorAll('input[name="csv_imp_field"]:checked')).map(cb => cb.value);
-            currentCsvImportState.selectedFields = checked;
-            runCsvValidationAndPreview();
+        const existing = roomMap.get(roomNo);
+        if (roomNo && !existing) {
+            errors.push(`ไม่พบห้อง ${roomNo} ในโครงการ ${STATE.currentProject}`);
         }
 
-        // Strict Validation Engine
-        function runCsvValidationAndPreview() {
-            const projectRooms = STATE.data || [];
-            const roomMap = new Map(projectRooms.map(r => [r.roomNo, r]));
-            const validStatusSet = new Set(
-                (STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0)
-                    ? STATE.projectRoomStatuses.map(s => s.name)
-                    : ['ห้องว่าง', 'ห้องจอง', 'ไม่ว่าง', 'ปรับปรุง', 'ห้องออกคืนประกัน', 'ห้องตัดหนี']
-            );
-            const validRoomTypeSet = new Set(
-                (STATE.projectRoomTypes && STATE.projectRoomTypes.length > 0)
-                    ? STATE.projectRoomTypes.map(t => t.name)
-                    : ['Standard']
-            );
+        // Cleaned update payload
+        const updatePayload = { roomNo: roomNo };
 
-            const selectedFields = currentCsvImportState.selectedFields;
-            const seenRoomNos = new Set();
-            const validated = [];
-
-            let changedCount = 0;
-            let unchangedCount = 0;
-            let errorCount = 0;
-
-            currentCsvImportState.parsedRows.forEach(row => {
-                const roomNo = row.roomNo;
-                const errors = [];
-                const changes = [];
-
-                // 1. Validate roomNo
-                if (!roomNo) {
-                    errors.push('ไม่มีเลขห้อง');
-                } else if (seenRoomNos.has(roomNo)) {
-                    errors.push(`เลขห้องซ้ำในไฟล์ (${roomNo})`);
+        if (existing) {
+            // 2. Validate roomType
+            if (selectedFields.includes('roomType') && row.roomType !== undefined) {
+                const val = row.roomType.trim();
+                if (val && !validRoomTypeSet.has(val)) {
+                    errors.push(`ประเภทห้องไม่ถูกต้อง: "${val}" (ต้องเป็น: ${Array.from(validRoomTypeSet).join(', ')})`);
                 } else {
-                    seenRoomNos.add(roomNo);
-                }
-
-                const existing = roomMap.get(roomNo);
-                if (roomNo && !existing) {
-                    errors.push(`ไม่พบห้อง ${roomNo} ในโครงการ ${STATE.currentProject}`);
-                }
-
-                // Cleaned update payload
-                const updatePayload = { roomNo: roomNo };
-
-                if (existing) {
-                    // 2. Validate roomType
-                    if (selectedFields.includes('roomType') && row.roomType !== undefined) {
-                        const val = row.roomType.trim();
-                        if (val && !validRoomTypeSet.has(val)) {
-                            errors.push(`ประเภทห้องไม่ถูกต้อง: "${val}" (ต้องเป็น: ${Array.from(validRoomTypeSet).join(', ')})`);
-                        } else {
-                            const finalType = val || 'Standard';
-                            updatePayload.roomType = finalType;
-                            if (finalType !== (existing.roomType || 'Standard')) {
-                                changes.push({ field: 'ประเภทห้อง', old: existing.roomType || 'Standard', new: finalType });
-                            }
-                        }
-                    }
-
-                    // 3. Validate status
-                    if (selectedFields.includes('status') && row.status !== undefined) {
-                        let val = row.status.trim();
-                        // Auto normalize typo
-                        if (val === 'โอนกรมสิทธิ์' || val === 'ห้องโอนกรมสิทธิ์') val = 'โอนกรรมสิทธิ์';
-                        if (val === 'ว่าง') val = 'ห้องว่าง';
-                        if (val === 'จอง') val = 'ห้องจอง';
-
-                        if (val && !validStatusSet.has(val)) {
-                            errors.push(`สถานะไม่ถูกต้อง: "${val}" (ต้องเป็น: ${Array.from(validStatusSet).join(', ')})`);
-                        } else {
-                            const finalStatus = val || 'ห้องว่าง';
-                            updatePayload.status = finalStatus;
-                            if (finalStatus !== (existing.status || 'ห้องว่าง')) {
-                                changes.push({ field: 'สถานะ', old: existing.status || 'ห้องว่าง', new: finalStatus });
-                            }
-                        }
-                    }
-
-                    // 4. Validate roomPrice
-                    if (selectedFields.includes('roomPrice') && row.roomPrice !== undefined && row.roomPrice !== '') {
-                        const cleanPrice = String(row.roomPrice).replace(/,/g, '').trim();
-                        const num = parseFloat(cleanPrice);
-                        if (isNaN(num) || num < 0) {
-                            errors.push(`ราคาห้องต้องเป็นตัวเลข >= 0 (ระบุ: "${row.roomPrice}")`);
-                        } else {
-                            updatePayload.roomPrice = num;
-                            const oldPrice = parseFloat(existing.roomPrice) || 0;
-                            if (num !== oldPrice) {
-                                changes.push({ field: 'ราคาห้อง', old: `฿${oldPrice.toLocaleString()}`, new: `฿${num.toLocaleString()}` });
-                            }
-                        }
-                    }
-
-                    // 5. Validate tenantType
-                    if (selectedFields.includes('tenantType') && row.tenantType !== undefined) {
-                        const val = row.tenantType.trim();
-                        if (val && val !== 'นักศึกษา' && val !== 'บุคคลทั่วไป') {
-                            errors.push(`ประเภทผู้พักไม่ถูกต้อง: "${val}" (ต้องเป็น "นักศึกษา" หรือ "บุคคลทั่วไป" หรือว่าง)`);
-                        } else {
-                            updatePayload.tenantType = val;
-                            if (val !== (existing.tenantType || '')) {
-                                changes.push({ field: 'ประเภทผู้พัก', old: existing.tenantType || '-', new: val || '-' });
-                            }
-                        }
-                    }
-
-                    // 6. Validate moveInDate
-                    if (selectedFields.includes('moveInDate') && row.moveInDate !== undefined && row.moveInDate !== '') {
-                        const normalizedDate = normalizeDateString(row.moveInDate);
-                        if (!normalizedDate) {
-                            errors.push(`รูปแบบวันที่ไม่ถูกต้อง: "${row.moveInDate}" (ต้องเป็น YYYY-MM-DD หรือ วว/ดด/ปปปป)`);
-                        } else {
-                            updatePayload.moveInDate = normalizedDate;
-                            if (normalizedDate !== (existing.moveInDate || '')) {
-                                changes.push({ field: 'วันที่', old: existing.moveInDate || '-', new: normalizedDate });
-                            }
-                        }
-                    }
-
-                    // 7. Validate bookingDuration
-                    if (selectedFields.includes('bookingDuration') && row.bookingDuration !== undefined) {
-                        const val = String(row.bookingDuration).trim();
-                        updatePayload.bookingDuration = val;
-                        if (val !== String(existing.bookingDuration || '')) {
-                            changes.push({ field: 'ระยะการจอง', old: existing.bookingDuration ? `${existing.bookingDuration} วัน` : '-', new: val ? `${val} วัน` : '-' });
-                        }
-                    }
-
-                    // 8. Validate noBookingExpiry
-                    if (selectedFields.includes('noBookingExpiry') && row.noBookingExpiry !== undefined) {
-                        const valUpper = String(row.noBookingExpiry).trim().toUpperCase();
-                        const boolVal = valUpper === 'Y' || valUpper === 'YES' || valUpper === 'TRUE' || valUpper === '1';
-                        updatePayload.noBookingExpiry = boolVal;
-                        if (boolVal !== Boolean(existing.noBookingExpiry)) {
-                            changes.push({ field: 'ไม่กำหนดวันหมดจอง', old: existing.noBookingExpiry ? 'ใช่' : 'ไม่ใช่', new: boolVal ? 'ใช่' : 'ไม่ใช่' });
-                        }
-                    }
-
-                    // 9. Validate remark
-                    if (selectedFields.includes('remark') && row.remark !== undefined) {
-                        const val = String(row.remark).trim();
-                        updatePayload.remark = val;
-                        if (val !== String(existing.remark || '').trim()) {
-                            changes.push({ field: 'หมายเหตุ', old: existing.remark || '(ว่าง)', new: val || '(ว่าง)' });
-                        }
-                    }
-
-                    // 10. Validate isSampleRoom
-                    if (selectedFields.includes('isSampleRoom') && row.isSampleRoom !== undefined) {
-                        const valUpper = String(row.isSampleRoom).trim().toUpperCase();
-                        const boolVal = valUpper === 'Y' || valUpper === 'YES' || valUpper === 'TRUE' || valUpper === '1';
-                        updatePayload.isSampleRoom = boolVal;
-                        if (boolVal !== Boolean(existing.isSampleRoom)) {
-                            changes.push({ field: 'ห้องตัวอย่าง', old: existing.isSampleRoom ? 'ใช่' : 'ไม่ใช่', new: boolVal ? 'ใช่' : 'ไม่ใช่' });
-                        }
+                    const finalType = val || 'Standard';
+                    updatePayload.roomType = finalType;
+                    if (finalType !== (existing.roomType || 'Standard')) {
+                        changes.push({ field: 'ประเภทห้อง', old: existing.roomType || 'Standard', new: finalType });
                     }
                 }
-
-                const hasError = errors.length > 0;
-                const isChanged = !hasError && changes.length > 0;
-
-                if (hasError) errorCount++;
-                else if (isChanged) changedCount++;
-                else unchangedCount++;
-
-                validated.push({
-                    rowIndex: row._rowIndex,
-                    roomNo: roomNo,
-                    hasError: hasError,
-                    errors: errors,
-                    isChanged: isChanged,
-                    changes: changes,
-                    updatePayload: updatePayload
-                });
-            });
-
-            currentCsvImportState.validatedRows = validated;
-            currentCsvImportState.diffSummary = {
-                total: validated.length,
-                changed: changedCount,
-                unchanged: unchangedCount,
-                errors: errorCount
-            };
-
-            // Update Stats Display
-            document.getElementById('stat_total').textContent = validated.length;
-            document.getElementById('stat_changed').textContent = changedCount;
-            document.getElementById('stat_unchanged').textContent = unchangedCount;
-            document.getElementById('stat_errors').textContent = errorCount;
-
-            const errAlert = document.getElementById('csvErrorAlertBox');
-            const btnConfirm = document.getElementById('btnConfirmImportCsv');
-            const note = document.getElementById('csvCommitNote');
-
-            if (errorCount > 0) {
-                errAlert.classList.remove('hidden');
-                btnConfirm.disabled = true;
-                btnConfirm.className = 'w-full sm:w-auto px-6 py-3 bg-gray-300 text-gray-500 font-bold rounded-xl cursor-not-allowed shadow-none transition flex items-center justify-center gap-2 min-h-[46px]';
-                note.innerHTML = `<span class="text-red-600 font-bold">⚠️ บล็อกการนำเข้า: พบข้อผิดพลาด ${errorCount} แถว (ต้องแก้ไขให้ถูกต้องครบ 100%)</span>`;
-            } else if (changedCount === 0) {
-                errAlert.classList.add('hidden');
-                btnConfirm.disabled = true;
-                btnConfirm.className = 'w-full sm:w-auto px-6 py-3 bg-gray-300 text-gray-500 font-bold rounded-xl cursor-not-allowed shadow-none transition flex items-center justify-center gap-2 min-h-[46px]';
-                note.textContent = 'ข้อมูลในไฟล์ตรงกับระบบอยู่แล้ว (ไม่มีการเปลี่ยนแปลง)';
-            } else {
-                errAlert.classList.add('hidden');
-                btnConfirm.disabled = false;
-                btnConfirm.className = 'w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 min-h-[46px]';
-                note.innerHTML = `<span class="text-emerald-700 font-bold">✓ พร้อมนำเข้าข้อมูล ${changedCount} ห้อง (ปลอดภัย 100%)</span>`;
             }
 
-            document.getElementById('csvPreviewCard').classList.remove('hidden');
-            renderCsvPreviewTbody();
-        }
+            // 3. Validate status
+            if (selectedFields.includes('status') && row.status !== undefined) {
+                let val = row.status.trim();
+                // Auto normalize typo
+                if (val === 'โอนกรมสิทธิ์' || val === 'ห้องโอนกรมสิทธิ์') val = 'โอนกรรมสิทธิ์';
+                if (val === 'ว่าง') val = 'ห้องว่าง';
+                if (val === 'จอง') val = 'ห้องจอง';
 
-        function setCsvPreviewFilter(mode) {
-            currentCsvImportState.filterMode = mode;
-            ['all', 'changed', 'error'].forEach(m => {
-                const btn = document.getElementById(`btnFilter_${m}`);
-                if (m === mode) {
-                    btn.className = 'px-3 py-1.5 rounded-lg bg-white shadow-xs font-bold ' + (m === 'error' ? 'text-red-600' : m === 'changed' ? 'text-emerald-700' : 'text-gray-800');
+                if (val && !validStatusSet.has(val)) {
+                    errors.push(`สถานะไม่ถูกต้อง: "${val}" (ต้องเป็น: ${Array.from(validStatusSet).join(', ')})`);
                 } else {
-                    btn.className = 'px-3 py-1.5 rounded-lg font-medium text-gray-500 hover:text-gray-800';
+                    const finalStatus = val || 'ห้องว่าง';
+                    updatePayload.status = finalStatus;
+                    if (finalStatus !== (existing.status || 'ห้องว่าง')) {
+                        changes.push({ field: 'สถานะ', old: existing.status || 'ห้องว่าง', new: finalStatus });
+                    }
                 }
-            });
-            renderCsvPreviewTbody();
-        }
-
-        function loadMoreCsvPreviewRows() {
-            currentCsvImportState.previewLimit = (currentCsvImportState.previewLimit || 150) + 200;
-            renderCsvPreviewTbody();
-        }
-
-        function renderCsvPreviewTbody() {
-            const tbody = document.getElementById('csvPreviewTbody');
-            const mode = currentCsvImportState.filterMode;
-            let rows = currentCsvImportState.validatedRows || [];
-
-            if (mode === 'changed') rows = rows.filter(r => r.isChanged);
-            else if (mode === 'error') rows = rows.filter(r => r.hasError);
-
-            if (rows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-gray-500">ไม่พบรายการในตัวกรองนี้</td></tr>`;
-                return;
             }
 
-            const limit = currentCsvImportState.previewLimit || 150;
-            const visibleRows = rows.slice(0, limit);
-            const remaining = rows.length - visibleRows.length;
-
-            let html = visibleRows.map(r => {
-                let statusBadge = '';
-                let rowBg = '';
-                if (r.hasError) {
-                    statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700"><i class="fa-solid fa-circle-xmark"></i> ผิดพลาด</span>';
-                    rowBg = 'bg-red-50/30';
-                } else if (r.isChanged) {
-                    statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-pen"></i> แก้ไข</span>';
-                    rowBg = 'bg-emerald-50/20';
+            // 4. Validate roomPrice
+            if (selectedFields.includes('roomPrice') && row.roomPrice !== undefined && row.roomPrice !== '') {
+                const cleanPrice = String(row.roomPrice).replace(/,/g, '').trim();
+                const num = parseFloat(cleanPrice);
+                if (isNaN(num) || num < 0) {
+                    errors.push(`ราคาห้องต้องเป็นตัวเลข >= 0 (ระบุ: "${row.roomPrice}")`);
                 } else {
-                    statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600"><i class="fa-solid fa-check"></i> ไม่เปลี่ยน</span>';
+                    updatePayload.roomPrice = num;
+                    const oldPrice = parseFloat(existing.roomPrice) || 0;
+                    if (num !== oldPrice) {
+                        changes.push({ field: 'ราคาห้อง', old: `฿${oldPrice.toLocaleString()}`, new: `฿${num.toLocaleString()}` });
+                    }
                 }
+            }
 
-                let detailsHtml = '';
-                if (r.hasError) {
-                    detailsHtml = `<div class="text-red-600 font-semibold space-y-0.5">${r.errors.map(e => `<div>• ${escapeHtml(e)}</div>`).join('')}</div>`;
-                } else if (r.isChanged) {
-                    detailsHtml = `
+            // 5. Validate tenantType
+            if (selectedFields.includes('tenantType') && row.tenantType !== undefined) {
+                const val = row.tenantType.trim();
+                if (val && val !== 'นักศึกษา' && val !== 'บุคคลทั่วไป') {
+                    errors.push(`ประเภทผู้พักไม่ถูกต้อง: "${val}" (ต้องเป็น "นักศึกษา" หรือ "บุคคลทั่วไป" หรือว่าง)`);
+                } else {
+                    updatePayload.tenantType = val;
+                    if (val !== (existing.tenantType || '')) {
+                        changes.push({ field: 'ประเภทผู้พัก', old: existing.tenantType || '-', new: val || '-' });
+                    }
+                }
+            }
+
+            // 6. Validate moveInDate
+            if (selectedFields.includes('moveInDate') && row.moveInDate !== undefined && row.moveInDate !== '') {
+                const normalizedDate = normalizeDateString(row.moveInDate);
+                if (!normalizedDate) {
+                    errors.push(`รูปแบบวันที่ไม่ถูกต้อง: "${row.moveInDate}" (ต้องเป็น YYYY-MM-DD หรือ วว/ดด/ปปปป)`);
+                } else {
+                    updatePayload.moveInDate = normalizedDate;
+                    if (normalizedDate !== (existing.moveInDate || '')) {
+                        changes.push({ field: 'วันที่', old: existing.moveInDate || '-', new: normalizedDate });
+                    }
+                }
+            }
+
+            // 7. Validate bookingDuration
+            if (selectedFields.includes('bookingDuration') && row.bookingDuration !== undefined) {
+                const val = String(row.bookingDuration).trim();
+                updatePayload.bookingDuration = val;
+                if (val !== String(existing.bookingDuration || '')) {
+                    changes.push({ field: 'ระยะการจอง', old: existing.bookingDuration ? `${existing.bookingDuration} วัน` : '-', new: val ? `${val} วัน` : '-' });
+                }
+            }
+
+            // 8. Validate noBookingExpiry
+            if (selectedFields.includes('noBookingExpiry') && row.noBookingExpiry !== undefined) {
+                const valUpper = String(row.noBookingExpiry).trim().toUpperCase();
+                const boolVal = valUpper === 'Y' || valUpper === 'YES' || valUpper === 'TRUE' || valUpper === '1';
+                updatePayload.noBookingExpiry = boolVal;
+                if (boolVal !== Boolean(existing.noBookingExpiry)) {
+                    changes.push({ field: 'ไม่กำหนดวันหมดจอง', old: existing.noBookingExpiry ? 'ใช่' : 'ไม่ใช่', new: boolVal ? 'ใช่' : 'ไม่ใช่' });
+                }
+            }
+
+            // 9. Validate remark
+            if (selectedFields.includes('remark') && row.remark !== undefined) {
+                const val = String(row.remark).trim();
+                updatePayload.remark = val;
+                if (val !== String(existing.remark || '').trim()) {
+                    changes.push({ field: 'หมายเหตุ', old: existing.remark || '(ว่าง)', new: val || '(ว่าง)' });
+                }
+            }
+
+            // 10. Validate isSampleRoom
+            if (selectedFields.includes('isSampleRoom') && row.isSampleRoom !== undefined) {
+                const valUpper = String(row.isSampleRoom).trim().toUpperCase();
+                const boolVal = valUpper === 'Y' || valUpper === 'YES' || valUpper === 'TRUE' || valUpper === '1';
+                updatePayload.isSampleRoom = boolVal;
+                if (boolVal !== Boolean(existing.isSampleRoom)) {
+                    changes.push({ field: 'ห้องตัวอย่าง', old: existing.isSampleRoom ? 'ใช่' : 'ไม่ใช่', new: boolVal ? 'ใช่' : 'ไม่ใช่' });
+                }
+            }
+        }
+
+        const hasError = errors.length > 0;
+        const isChanged = !hasError && changes.length > 0;
+
+        if (hasError) errorCount++;
+        else if (isChanged) changedCount++;
+        else unchangedCount++;
+
+        validated.push({
+            rowIndex: row._rowIndex,
+            roomNo: roomNo,
+            hasError: hasError,
+            errors: errors,
+            isChanged: isChanged,
+            changes: changes,
+            updatePayload: updatePayload
+        });
+    });
+
+    currentCsvImportState.validatedRows = validated;
+    currentCsvImportState.diffSummary = {
+        total: validated.length,
+        changed: changedCount,
+        unchanged: unchangedCount,
+        errors: errorCount
+    };
+
+    // Update Stats Display
+    document.getElementById('stat_total').textContent = validated.length;
+    document.getElementById('stat_changed').textContent = changedCount;
+    document.getElementById('stat_unchanged').textContent = unchangedCount;
+    document.getElementById('stat_errors').textContent = errorCount;
+
+    const errAlert = document.getElementById('csvErrorAlertBox');
+    const btnConfirm = document.getElementById('btnConfirmImportCsv');
+    const note = document.getElementById('csvCommitNote');
+
+    if (errorCount > 0) {
+        errAlert.classList.remove('hidden');
+        btnConfirm.disabled = true;
+        btnConfirm.className = 'w-full sm:w-auto px-6 py-3 bg-gray-300 text-gray-500 font-bold rounded-xl cursor-not-allowed shadow-none transition flex items-center justify-center gap-2 min-h-[46px]';
+        note.innerHTML = `<span class="text-red-600 font-bold">⚠️ บล็อกการนำเข้า: พบข้อผิดพลาด ${errorCount} แถว (ต้องแก้ไขให้ถูกต้องครบ 100%)</span>`;
+    } else if (changedCount === 0) {
+        errAlert.classList.add('hidden');
+        btnConfirm.disabled = true;
+        btnConfirm.className = 'w-full sm:w-auto px-6 py-3 bg-gray-300 text-gray-500 font-bold rounded-xl cursor-not-allowed shadow-none transition flex items-center justify-center gap-2 min-h-[46px]';
+        note.textContent = 'ข้อมูลในไฟล์ตรงกับระบบอยู่แล้ว (ไม่มีการเปลี่ยนแปลง)';
+    } else {
+        errAlert.classList.add('hidden');
+        btnConfirm.disabled = false;
+        btnConfirm.className = 'w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 min-h-[46px]';
+        note.innerHTML = `<span class="text-emerald-700 font-bold">✓ พร้อมนำเข้าข้อมูล ${changedCount} ห้อง (ปลอดภัย 100%)</span>`;
+    }
+
+    document.getElementById('csvPreviewCard').classList.remove('hidden');
+    renderCsvPreviewTbody();
+}
+
+function setCsvPreviewFilter(mode) {
+    currentCsvImportState.filterMode = mode;
+    ['all', 'changed', 'error'].forEach(m => {
+        const btn = document.getElementById(`btnFilter_${m}`);
+        if (m === mode) {
+            btn.className = 'px-3 py-1.5 rounded-lg bg-white shadow-xs font-bold ' + (m === 'error' ? 'text-red-600' : m === 'changed' ? 'text-emerald-700' : 'text-gray-800');
+        } else {
+            btn.className = 'px-3 py-1.5 rounded-lg font-medium text-gray-500 hover:text-gray-800';
+        }
+    });
+    renderCsvPreviewTbody();
+}
+
+function loadMoreCsvPreviewRows() {
+    currentCsvImportState.previewLimit = (currentCsvImportState.previewLimit || 150) + 200;
+    renderCsvPreviewTbody();
+}
+
+function renderCsvPreviewTbody() {
+    const tbody = document.getElementById('csvPreviewTbody');
+    const mode = currentCsvImportState.filterMode;
+    let rows = currentCsvImportState.validatedRows || [];
+
+    if (mode === 'changed') rows = rows.filter(r => r.isChanged);
+    else if (mode === 'error') rows = rows.filter(r => r.hasError);
+
+    if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-gray-500">ไม่พบรายการในตัวกรองนี้</td></tr>`;
+        return;
+    }
+
+    const limit = currentCsvImportState.previewLimit || 150;
+    const visibleRows = rows.slice(0, limit);
+    const remaining = rows.length - visibleRows.length;
+
+    let html = visibleRows.map(r => {
+        let statusBadge = '';
+        let rowBg = '';
+        if (r.hasError) {
+            statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700"><i class="fa-solid fa-circle-xmark"></i> ผิดพลาด</span>';
+            rowBg = 'bg-red-50/30';
+        } else if (r.isChanged) {
+            statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-pen"></i> แก้ไข</span>';
+            rowBg = 'bg-emerald-50/20';
+        } else {
+            statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600"><i class="fa-solid fa-check"></i> ไม่เปลี่ยน</span>';
+        }
+
+        let detailsHtml = '';
+        if (r.hasError) {
+            detailsHtml = `<div class="text-red-600 font-semibold space-y-0.5">${r.errors.map(e => `<div>• ${escapeHtml(e)}</div>`).join('')}</div>`;
+        } else if (r.isChanged) {
+            detailsHtml = `
                         <div class="space-y-1">
                             ${r.changes.map(c => `
                                 <div class="flex items-center gap-1.5 text-xs">
@@ -4357,11 +4457,11 @@
                             `).join('')}
                         </div>
                     `;
-                } else {
-                    detailsHtml = '<span class="text-gray-500 italic">ข้อมูลเหมือนในระบบ</span>';
-                }
+        } else {
+            detailsHtml = '<span class="text-gray-500 italic">ข้อมูลเหมือนในระบบ</span>';
+        }
 
-                return `
+        return `
                     <tr class="${rowBg} hover:bg-gray-50/80 transition">
                         <td class="py-2.5 px-3 font-mono text-gray-500">${r.rowIndex}</td>
                         <td class="py-2.5 px-3 font-bold text-gray-900">${escapeHtml(r.roomNo || '-')}</td>
@@ -4369,10 +4469,10 @@
                         <td class="py-2.5 px-3">${detailsHtml}</td>
                     </tr>
                 `;
-            }).join('');
+    }).join('');
 
-            if (remaining > 0) {
-                html += `
+    if (remaining > 0) {
+        html += `
                     <tr class="bg-gray-50">
                         <td colspan="4" class="py-3 px-4 text-center">
                             <button type="button" onclick="loadMoreCsvPreviewRows()" class="px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition">
@@ -4381,145 +4481,145 @@
                         </td>
                     </tr>
                 `;
-            }
+    }
 
-            tbody.innerHTML = html;
-        }
+    tbody.innerHTML = html;
+}
 
-        function normalizeDateString(val) {
-            if (!val) return '';
-            const s = String(val).trim();
-            // YYYY-MM-DD
-            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-            // DD/MM/YYYY
-            const m1 = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-            if (m1) {
-                const day = m1[1].padStart(2, '0');
-                const month = m1[2].padStart(2, '0');
-                let year = parseInt(m1[3]);
-                if (year > 2400) year -= 543; // Buddhist Era conversion
-                return `${year}-${month}-${day}`;
-            }
-            // Excel serial date number
-            const num = Number(s);
-            if (!isNaN(num) && num > 20000 && num < 60000) {
-                const utcDays = Math.floor(num - 25569);
-                const utcValue = utcDays * 86400;
-                const dateInfo = new Date(utcValue * 1000);
-                return dateInfo.toISOString().split('T')[0];
-            }
-            return null;
-        }
+function normalizeDateString(val) {
+    if (!val) return '';
+    const s = String(val).trim();
+    // YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    // DD/MM/YYYY
+    const m1 = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (m1) {
+        const day = m1[1].padStart(2, '0');
+        const month = m1[2].padStart(2, '0');
+        let year = parseInt(m1[3]);
+        if (year > 2400) year -= 543; // Buddhist Era conversion
+        return `${year}-${month}-${day}`;
+    }
+    // Excel serial date number
+    const num = Number(s);
+    if (!isNaN(num) && num > 20000 && num < 60000) {
+        const utcDays = Math.floor(num - 25569);
+        const utcValue = utcDays * 86400;
+        const dateInfo = new Date(utcValue * 1000);
+        return dateInfo.toISOString().split('T')[0];
+    }
+    return null;
+}
 
-        // Execute Bulk Import
-        async function confirmExecuteImportCsv() {
-            const summary = currentCsvImportState.diffSummary;
-            if (summary.errors > 0) {
-                return showToast('Error', 'ไม่สามารถนำเข้าได้เนื่องจากยังมีข้อผิดพลาดในไฟล์', 'error');
-            }
-            if (summary.changed === 0) {
-                return showToast('Info', 'ไม่มีข้อมูลที่ต้องอัปเดต', 'info');
-            }
+// Execute Bulk Import
+async function confirmExecuteImportCsv() {
+    const summary = currentCsvImportState.diffSummary;
+    if (summary.errors > 0) {
+        return showToast('Error', 'ไม่สามารถนำเข้าได้เนื่องจากยังมีข้อผิดพลาดในไฟล์', 'error');
+    }
+    if (summary.changed === 0) {
+        return showToast('Info', 'ไม่มีข้อมูลที่ต้องอัปเดต', 'info');
+    }
 
-            const changedRows = currentCsvImportState.validatedRows.filter(r => r.isChanged);
-            const updates = changedRows.map(r => r.updatePayload);
-            const selectedFields = currentCsvImportState.selectedFields;
-            const project = STATE.currentProject;
+    const changedRows = currentCsvImportState.validatedRows.filter(r => r.isChanged);
+    const updates = changedRows.map(r => r.updatePayload);
+    const selectedFields = currentCsvImportState.selectedFields;
+    const project = STATE.currentProject;
 
-            showConfirmModal(
-                'ยืนยันนำเข้าข้อมูลห้อง',
-                `คุณต้องการอัปเดตข้อมูลห้องจำนวน <b>${updates.length} ห้อง</b> ในโครงการ <b>${escapeHtml(project)}</b> ใช่หรือไม่?<br><br>
+    showConfirmModal(
+        'ยืนยันนำเข้าข้อมูลห้อง',
+        `คุณต้องการอัปเดตข้อมูลห้องจำนวน <b>${updates.length} ห้อง</b> ในโครงการ <b>${escapeHtml(project)}</b> ใช่หรือไม่?<br><br>
                 <div class="text-xs text-gray-600 bg-gray-50 p-2.5 rounded-lg border mb-2.5">
                     <b>คอลัมน์ที่จะอัปเดต:</b> ${selectedFields.map(f => {
-                        const def = CSV_FIELD_DEFS.find(d => d.key === f);
-                        return def ? def.label : f;
-                    }).join(', ')}
+            const def = CSV_FIELD_DEFS.find(d => d.key === f);
+            return def ? def.label : f;
+        }).join(', ')}
                 </div>
                 <div class="text-xs text-emerald-800 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200">
                     <i class="fa-solid fa-shield-halved mr-1"></i> ระบบจะสร้างจุดสำรอง (Auto Snapshot) ไว้ให้อัตโนมัติ 30 วัน หากมีปัญหาสามารถกดคืนค่าได้ในแท็บ <b>ประวัติ & คืนค่า</b>
                 </div>`,
-                async () => {
-                    showLoading(true, 'กำลังเตรียมนำเข้าข้อมูล...', `ทั้งหมด ${updates.length.toLocaleString()} ห้อง`);
-                    updateLoadingProgress(2, 'กำลังเตรียมนำเข้าข้อมูล...', `ทั้งหมด ${updates.length.toLocaleString()} ห้อง`);
-                    try {
-                        const res = await handleBulkImportRoomsFirebase(
-                            project,
-                            updates,
-                            selectedFields,
-                            STATE.user,
-                            { fileName: currentCsvImportState.fileName || 'CSV/Excel Import' },
-                            (pct, text, sub) => updateLoadingProgress(pct, text, sub)
-                        );
-                        showLoading(false);
-                        if (res.success) {
-                            showToast('สำเร็จ', `อัปเดตข้อมูล ${res.updatedCount} ห้อง และบันทึกจุดสำรอง (30 วัน) เรียบร้อยแล้ว`, 'success');
-                            // Reset state & refresh view
-                            currentCsvImportState.fileName = '';
-                            currentCsvImportState.parsedRows = [];
-                            currentCsvImportState.validatedRows = [];
-                            const fileEl = document.getElementById('csvFileInput');
-                            if (fileEl) fileEl.value = '';
-                            renderSettingsRoomCsv('rollback');
-                        } else {
-                            showToast('ผิดพลาด', res.message || 'เกิดข้อผิดพลาดในการนำเข้า', 'error');
-                        }
-                    } catch (err) {
-                        showLoading(false);
-                        console.error(err);
-                        showToast('Error', err.message || 'เกิดข้อผิดพลาด', 'error');
-                    }
-                },
-                'fa-file-import',
-                'bg-emerald-600'
-            );
-        }
+        async () => {
+            showLoading(true, 'กำลังเตรียมนำเข้าข้อมูล...', `ทั้งหมด ${updates.length.toLocaleString()} ห้อง`);
+            updateLoadingProgress(2, 'กำลังเตรียมนำเข้าข้อมูล...', `ทั้งหมด ${updates.length.toLocaleString()} ห้อง`);
+            try {
+                const res = await handleBulkImportRoomsFirebase(
+                    project,
+                    updates,
+                    selectedFields,
+                    STATE.user,
+                    { fileName: currentCsvImportState.fileName || 'CSV/Excel Import' },
+                    (pct, text, sub) => updateLoadingProgress(pct, text, sub)
+                );
+                showLoading(false);
+                if (res.success) {
+                    showToast('สำเร็จ', `อัปเดตข้อมูล ${res.updatedCount} ห้อง และบันทึกจุดสำรอง (30 วัน) เรียบร้อยแล้ว`, 'success');
+                    // Reset state & refresh view
+                    currentCsvImportState.fileName = '';
+                    currentCsvImportState.parsedRows = [];
+                    currentCsvImportState.validatedRows = [];
+                    const fileEl = document.getElementById('csvFileInput');
+                    if (fileEl) fileEl.value = '';
+                    renderSettingsRoomCsv('rollback');
+                } else {
+                    showToast('ผิดพลาด', res.message || 'เกิดข้อผิดพลาดในการนำเข้า', 'error');
+                }
+            } catch (err) {
+                showLoading(false);
+                console.error(err);
+                showToast('Error', err.message || 'เกิดข้อผิดพลาด', 'error');
+            }
+        },
+        'fa-file-import',
+        'bg-emerald-600'
+    );
+}
 
-        // =====================================================
-        // ROLLBACK / SNAPSHOT HISTORY UI (ADMIN ONLY)
-        // =====================================================
+// =====================================================
+// ROLLBACK / SNAPSHOT HISTORY UI (ADMIN ONLY)
+// =====================================================
 
-        async function loadCsvRollbackHistory() {
-            const container = document.getElementById('csvRollbackListContainer');
-            if (!container) return;
+async function loadCsvRollbackHistory() {
+    const container = document.getElementById('csvRollbackListContainer');
+    if (!container) return;
 
-            const project = STATE.currentProject;
-            container.innerHTML = `
+    const project = STATE.currentProject;
+    container.innerHTML = `
                 <div class="bg-white rounded-2xl border border-gray-200 p-8 text-center text-gray-500 text-sm">
                     <i class="fa-solid fa-spinner fa-spin text-xl text-emerald-600 mb-2"></i>
                     <p>กำลังโหลดประวัติจุดสำรอง...</p>
                 </div>
             `;
 
-            const res = await handleGetImportSnapshotsFirebase(project, STATE.user);
-            if (!res.success) {
-                container.innerHTML = `
+    const res = await handleGetImportSnapshotsFirebase(project, STATE.user);
+    if (!res.success) {
+        container.innerHTML = `
                     <div class="bg-red-50 rounded-2xl border border-red-200 p-6 text-center text-red-700 text-sm">
                         <i class="fa-solid fa-triangle-exclamation text-xl mb-2"></i>
                         <p>ไม่สามารถโหลดประวัติได้: ${escapeHtml(res.message || 'Unknown error')}</p>
                     </div>
                 `;
-                return;
-            }
+        return;
+    }
 
-            currentCsvImportState.snapshotsCache = res.snapshots || [];
-            renderRollbackSnapshotsList();
-        }
+    currentCsvImportState.snapshotsCache = res.snapshots || [];
+    renderRollbackSnapshotsList();
+}
 
-        function formatFieldLabels(fieldKeys) {
-            if (!Array.isArray(fieldKeys) || fieldKeys.length === 0) return '-';
-            return fieldKeys.map(k => {
-                const def = CSV_FIELD_DEFS.find(d => d.key === k);
-                return def ? def.label : k;
-            }).join(', ');
-        }
+function formatFieldLabels(fieldKeys) {
+    if (!Array.isArray(fieldKeys) || fieldKeys.length === 0) return '-';
+    return fieldKeys.map(k => {
+        const def = CSV_FIELD_DEFS.find(d => d.key === k);
+        return def ? def.label : k;
+    }).join(', ');
+}
 
-        function renderRollbackSnapshotsList() {
-            const container = document.getElementById('csvRollbackListContainer');
-            if (!container) return;
+function renderRollbackSnapshotsList() {
+    const container = document.getElementById('csvRollbackListContainer');
+    if (!container) return;
 
-            const snapshots = currentCsvImportState.snapshotsCache || [];
-            if (snapshots.length === 0) {
-                container.innerHTML = `
+    const snapshots = currentCsvImportState.snapshotsCache || [];
+    if (snapshots.length === 0) {
+        container.innerHTML = `
                     <div class="bg-white rounded-2xl border border-gray-200 p-10 text-center text-gray-500">
                         <div class="w-14 h-14 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center mx-auto mb-3 text-2xl">
                             <i class="fa-solid fa-clock-rotate-left"></i>
@@ -4528,36 +4628,36 @@
                         <p class="text-xs text-gray-500 mt-1">เมื่อมีการนำเข้าไฟล์ CSV/Excel ระบบจะสร้างจุดสำรองอัตโนมัติที่นี่ (เก็บไว้ 30 วัน)</p>
                     </div>
                 `;
-                return;
-            }
+        return;
+    }
 
-            const nowMs = Date.now();
-            container.innerHTML = snapshots.map(snap => {
-                const createdDate = snap.createdAtMs ? new Date(snap.createdAtMs).toLocaleString('th-TH', {
-                    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-                }) : '-';
-                const daysLeft = snap.expiresAtMs ? Math.max(0, Math.ceil((snap.expiresAtMs - nowMs) / (24 * 60 * 60 * 1000))) : 30;
-                const isPreRollback = snap.type === 'pre_rollback';
-                const isRestored = snap.status === 'restored';
-                const restoredDate = snap.restoredAtMs ? new Date(snap.restoredAtMs).toLocaleString('th-TH', {
-                    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-                }) : '';
-                const lastModeText = snap.lastRestoreMode === 'full_room' ? 'คืนทั้งหมด' : snap.lastRestoreMode === 'fields_only' ? 'คืนเฉพาะคอลัมน์' : '';
-                const bldgList = Array.isArray(snap.affectedBuildings) ? snap.affectedBuildings.join(', ') : '-';
+    const nowMs = Date.now();
+    container.innerHTML = snapshots.map(snap => {
+        const createdDate = snap.createdAtMs ? new Date(snap.createdAtMs).toLocaleString('th-TH', {
+            year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        }) : '-';
+        const daysLeft = snap.expiresAtMs ? Math.max(0, Math.ceil((snap.expiresAtMs - nowMs) / (24 * 60 * 60 * 1000))) : 30;
+        const isPreRollback = snap.type === 'pre_rollback';
+        const isRestored = snap.status === 'restored';
+        const restoredDate = snap.restoredAtMs ? new Date(snap.restoredAtMs).toLocaleString('th-TH', {
+            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        }) : '';
+        const lastModeText = snap.lastRestoreMode === 'full_room' ? 'คืนทั้งหมด' : snap.lastRestoreMode === 'fields_only' ? 'คืนเฉพาะคอลัมน์' : '';
+        const bldgList = Array.isArray(snap.affectedBuildings) ? snap.affectedBuildings.join(', ') : '-';
 
-                return `
+        return `
                     <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-4 md:p-5 hover:shadow-sm transition">
                         <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
                             <div class="space-y-1.5 min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     ${isPreRollback
-                                        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"><i class="fa-solid fa-shield mr-1"></i>สำรองก่อนคืนค่า</span>'
-                                        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-file-import mr-1"></i>นำเข้า CSV/Excel</span>'
-                                    }
+                ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"><i class="fa-solid fa-shield mr-1"></i>สำรองก่อนคืนค่า</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-file-import mr-1"></i>นำเข้า CSV/Excel</span>'
+            }
                                     ${isRestored
-                                        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200"><i class="fa-solid fa-rotate-left mr-1"></i>เคยคืนค่าแล้ว (${lastModeText} • ${restoredDate})</span>`
-                                        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-700 border border-gray-200">พร้อมคืนค่า</span>'
-                                    }
+                ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200"><i class="fa-solid fa-rotate-left mr-1"></i>เคยคืนค่าแล้ว (${lastModeText} • ${restoredDate})</span>`
+                : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-700 border border-gray-200">พร้อมคืนค่า</span>'
+            }
                                     <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600">เหลือ ${daysLeft} วัน</span>
                                 </div>
 
@@ -4591,18 +4691,18 @@
                         </div>
                     </div>
                 `;
-            }).join('');
-        }
+    }).join('');
+}
 
-        function openSnapshotDetailModal(snapshotId) {
-            const snap = (currentCsvImportState.snapshotsCache || []).find(s => s.id === snapshotId);
-            if (!snap) return;
+function openSnapshotDetailModal(snapshotId) {
+    const snap = (currentCsvImportState.snapshotsCache || []).find(s => s.id === snapshotId);
+    if (!snap) return;
 
-            const existingModal = document.getElementById('snapshotDetailModal');
-            if (existingModal) existingModal.remove();
+    const existingModal = document.getElementById('snapshotDetailModal');
+    if (existingModal) existingModal.remove();
 
-            const rooms = Array.isArray(snap.previousRooms) ? snap.previousRooms : [];
-            const modalHtml = `
+    const rooms = Array.isArray(snap.previousRooms) ? snap.previousRooms : [];
+    const modalHtml = `
                 <div id="snapshotDetailModal" role="dialog" aria-modal="true" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-[95] flex items-center justify-center p-4" onclick="if(event.target===this)this.remove()">
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden fade-in-up">
                         <div class="px-5 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
@@ -4652,60 +4752,60 @@
                     </div>
                 </div>
             `;
-            document.body.insertAdjacentHTML('beforeend', modalHtml);
-        }
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+}
 
-        function downloadSnapshotCsv(snapshotId) {
-            const snap = (currentCsvImportState.snapshotsCache || []).find(s => s.id === snapshotId);
-            if (!snap || !Array.isArray(snap.previousRooms) || snap.previousRooms.length === 0) {
-                return showToast('Warning', 'ไม่พบข้อมูลห้องในจุดสำรองนี้', 'warning');
-            }
+function downloadSnapshotCsv(snapshotId) {
+    const snap = (currentCsvImportState.snapshotsCache || []).find(s => s.id === snapshotId);
+    if (!snap || !Array.isArray(snap.previousRooms) || snap.previousRooms.length === 0) {
+        return showToast('Warning', 'ไม่พบข้อมูลห้องในจุดสำรองนี้', 'warning');
+    }
 
-            const headers = ['เลขห้อง', 'ประเภทห้อง', 'สถานะ', 'ราคาห้อง', 'ประเภทผู้พัก', 'วันที่เข้าอยู่/ตัดหนี', 'ระยะการจอง(วัน)', 'ไม่กำหนดวันหมดจอง', 'หมายเหตุ', 'ห้องตัวอย่าง'];
-            const lines = [headers.map(escapeCsvValue).join(',')];
-            snap.previousRooms.forEach(r => {
-                const row = [
-                    r.roomNo || '',
-                    r.roomType || 'Standard',
-                    r.status || 'ห้องว่าง',
-                    r.roomPrice !== undefined && r.roomPrice !== null ? r.roomPrice : 0,
-                    r.tenantType || '',
-                    r.moveInDate || '',
-                    r.bookingDuration || '',
-                    r.noBookingExpiry ? 'Y' : 'N',
-                    r.remark || '',
-                    r.isSampleRoom ? 'Y' : 'N'
-                ];
-                lines.push(row.map(escapeCsvValue).join(','));
-            });
+    const headers = ['เลขห้อง', 'ประเภทห้อง', 'สถานะ', 'ราคาห้อง', 'ประเภทผู้พัก', 'วันที่เข้าอยู่/ตัดหนี', 'ระยะการจอง(วัน)', 'ไม่กำหนดวันหมดจอง', 'หมายเหตุ', 'ห้องตัวอย่าง'];
+    const lines = [headers.map(escapeCsvValue).join(',')];
+    snap.previousRooms.forEach(r => {
+        const row = [
+            r.roomNo || '',
+            r.roomType || 'Standard',
+            r.status || 'ห้องว่าง',
+            r.roomPrice !== undefined && r.roomPrice !== null ? r.roomPrice : 0,
+            r.tenantType || '',
+            r.moveInDate || '',
+            r.bookingDuration || '',
+            r.noBookingExpiry ? 'Y' : 'N',
+            r.remark || '',
+            r.isSampleRoom ? 'Y' : 'N'
+        ];
+        lines.push(row.map(escapeCsvValue).join(','));
+    });
 
-            const csvContent = '\uFEFF' + lines.join('\r\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            const dateStr = snap.createdAtMs ? new Date(snap.createdAtMs).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
-            a.href = url;
-            a.download = `Snapshot_Backup_${(snap.project || 'Project').replace(/[^a-zA-Z0-9_\u0E00-\u0E7F-]/g, '_')}_${dateStr}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('สำเร็จ', `ดาวน์โหลดไฟล์สำรอง ${snap.previousRooms.length} ห้องเรียบร้อยแล้ว`, 'success');
-        }
+    const csvContent = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateStr = snap.createdAtMs ? new Date(snap.createdAtMs).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+    a.href = url;
+    a.download = `Snapshot_Backup_${(snap.project || 'Project').replace(/[^a-zA-Z0-9_\u0E00-\u0E7F-]/g, '_')}_${dateStr}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('สำเร็จ', `ดาวน์โหลดไฟล์สำรอง ${snap.previousRooms.length} ห้องเรียบร้อยแล้ว`, 'success');
+}
 
-        function openRollbackConfirmModal(snapshotId) {
-            const snap = (currentCsvImportState.snapshotsCache || []).find(s => s.id === snapshotId);
-            if (!snap) return;
+function openRollbackConfirmModal(snapshotId) {
+    const snap = (currentCsvImportState.snapshotsCache || []).find(s => s.id === snapshotId);
+    if (!snap) return;
 
-            const existingModal = document.getElementById('rollbackConfirmModal');
-            if (existingModal) existingModal.remove();
+    const existingModal = document.getElementById('rollbackConfirmModal');
+    if (existingModal) existingModal.remove();
 
-            const createdDate = snap.createdAtMs ? new Date(snap.createdAtMs).toLocaleString('th-TH', {
-                year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-            }) : '-';
-            const fieldLabels = formatFieldLabels(snap.selectedFields);
+    const createdDate = snap.createdAtMs ? new Date(snap.createdAtMs).toLocaleString('th-TH', {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    }) : '-';
+    const fieldLabels = formatFieldLabels(snap.selectedFields);
 
-            const modalHtml = `
+    const modalHtml = `
                 <div id="rollbackConfirmModal" role="dialog" aria-modal="true" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-[95] flex items-center justify-center p-4" onclick="if(event.target===this)this.remove()">
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden fade-in-up">
                         <div class="px-5 py-4 border-b border-gray-200 bg-amber-50 flex items-center justify-between">
@@ -4767,33 +4867,33 @@
                     </div>
                 </div>
             `;
-            document.body.insertAdjacentHTML('beforeend', modalHtml);
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+}
+
+async function executeRollbackSnapshot(snapshotId) {
+    const selectedRadio = document.querySelector('input[name="rollbackMode"]:checked');
+    const mode = selectedRadio ? selectedRadio.value : 'fields_only';
+
+    const modal = document.getElementById('rollbackConfirmModal');
+    if (modal) modal.remove();
+
+    showLoading(true);
+    try {
+        const res = await handleRollbackImportSnapshotFirebase(snapshotId, STATE.user, mode);
+        showLoading(false);
+        if (res.success) {
+            const modeText = mode === 'full_room' ? 'คืนค่าข้อมูลห้องทั้งหมด 100%' : 'คืนเฉพาะคอลัมน์ที่แก้';
+            showToast('คืนค่าสำเร็จ', `${modeText} จำนวน ${res.restoredCount} ห้องเรียบร้อยแล้ว`, 'success');
+            loadCsvRollbackHistory();
+        } else {
+            showToast('ผิดพลาด', res.message || 'ไม่สามารถคืนค่าได้', 'error');
         }
-
-        async function executeRollbackSnapshot(snapshotId) {
-            const selectedRadio = document.querySelector('input[name="rollbackMode"]:checked');
-            const mode = selectedRadio ? selectedRadio.value : 'fields_only';
-
-            const modal = document.getElementById('rollbackConfirmModal');
-            if (modal) modal.remove();
-
-            showLoading(true);
-            try {
-                const res = await handleRollbackImportSnapshotFirebase(snapshotId, STATE.user, mode);
-                showLoading(false);
-                if (res.success) {
-                    const modeText = mode === 'full_room' ? 'คืนค่าข้อมูลห้องทั้งหมด 100%' : 'คืนเฉพาะคอลัมน์ที่แก้';
-                    showToast('คืนค่าสำเร็จ', `${modeText} จำนวน ${res.restoredCount} ห้องเรียบร้อยแล้ว`, 'success');
-                    loadCsvRollbackHistory();
-                } else {
-                    showToast('ผิดพลาด', res.message || 'ไม่สามารถคืนค่าได้', 'error');
-                }
-            } catch (err) {
-                showLoading(false);
-                console.error(err);
-                showToast('Error', err.message || 'เกิดข้อผิดพลาด', 'error');
-            }
-        }
+    } catch (err) {
+        showLoading(false);
+        console.error(err);
+        showToast('Error', err.message || 'เกิดข้อผิดพลาด', 'error');
+    }
+}
 
 
-
+

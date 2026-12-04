@@ -120,8 +120,8 @@
 
                 <form id="loginForm" onsubmit="handleLogin(event)">
                     <div class="mb-4">
-                        <label for="username" class="label">Username</label>
-                        <input type="text" id="username" class="input-field" required placeholder="ระบุชื่อผู้ใช้งาน" autocomplete="username">
+                        <label for="username" class="label">Username หรือ Email</label>
+                        <input type="text" id="username" class="input-field" required placeholder="ระบุชื่อผู้ใช้งาน หรือ อีเมล" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
                     </div>
                     <div class="mb-6">
                         <label for="password" class="label">Password</label>
@@ -139,7 +139,7 @@
                 <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
                     <div class="mb-4">
                         <label for="reg_username" class="label">Username (ใหม่)</label>
-                        <input type="text" id="reg_username" class="input-field" required autocomplete="username">
+                        <input type="text" id="reg_username" class="input-field" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
                     </div>
                     <div class="mb-4">
                         <label for="reg_email" class="label">Email</label>
@@ -796,18 +796,18 @@
     <datalist id="list_addr"></datalist>
 
     <!-- Firebase Data Layer (must load before inline scripts) -->
-    <script src="js/firebase-config.js?v=69"></script>
-    <script src="js/db.js?v=69"></script>
+    <script src="js/firebase-config.js?v=70"></script>
+    <script src="js/db.js?v=70"></script>
 
     <!-- Modular Views -->
-    <script src="js/utils.js?v=69"></script>
-    <script src="js/app.js?v=69"></script>
-    <script src="js/views/dashboard.js?v=69"></script>
-    <script src="js/views/map.js?v=69"></script>
-    <script src="js/views/furniture.js?v=69"></script>
-    <script src="js/views/rooms.js?v=69"></script>
-    <script src="js/views/settings.js?v=69"></script>
-    <script src="js/views/messaging.js?v=69"></script>
+    <script src="js/utils.js?v=70"></script>
+    <script src="js/app.js?v=70"></script>
+    <script src="js/views/dashboard.js?v=70"></script>
+    <script src="js/views/map.js?v=70"></script>
+    <script src="js/views/furniture.js?v=70"></script>
+    <script src="js/views/rooms.js?v=70"></script>
+    <script src="js/views/settings.js?v=70"></script>
+    <script src="js/views/messaging.js?v=70"></script>
 
     <!-- Floating Bottom-Right Chat Notification Container -->
     <div id="bottomRightChatNotifContainer" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-3 max-w-sm w-full pointer-events-none sm:max-w-md"></div>
