@@ -590,10 +590,19 @@
             document.getElementById('inp_status').disabled = false;
 
             const typeSelect = document.getElementById('inp_roomType');
-            // Populate Dynamic Types from Project Settings
-            typeSelect.innerHTML = STATE.projectRoomTypes.map(rt => `<option value="${rt.name}">${rt.name}</option>`).join('');
+            // Populate Dynamic Types from Project Settings (deduplicated by trimmed name)
+            const uniqueTypeNames = [];
+            const seenTypeNames = new Set();
+            (STATE.projectRoomTypes || []).forEach(rt => {
+                const n = String(rt && rt.name || '').trim();
+                if (n && !seenTypeNames.has(n)) {
+                    seenTypeNames.add(n);
+                    uniqueTypeNames.push(n);
+                }
+            });
+            typeSelect.innerHTML = uniqueTypeNames.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
             // Fallback if empty
-            if (STATE.projectRoomTypes.length === 0) {
+            if (uniqueTypeNames.length === 0) {
                 typeSelect.innerHTML = `<option value="Standard">Standard</option>`;
             }
 
@@ -1062,15 +1071,19 @@
             }
 
             callApi('saveSettings', { roomTypes: updatedSettings }).then(res => {
-                if (res.success) {
-                    STATE.allSettings = updatedSettings;
+                if (res && res.success) {
+                    STATE.allSettings = res.roomTypes || updatedSettings;
                     if (STATE.currentProject === project) {
-                        STATE.projectRoomTypes = updatedSettings.filter(s => s.project === project);
+                        STATE.projectRoomTypes = STATE.allSettings.filter(s => s.project === project);
                     }
                     closeRoomTypeModal();
-                    renderSettingsRoomTypes(project);
+                    renderSettingsRoomTypes(project, true);
                     showToast('สำเร็จ', isEdit ? 'อัปเดตข้อมูลประเภทห้องพักเรียบร้อย' : 'เพิ่มประเภทห้องใหม่เรียบร้อย', 'success');
+                } else {
+                    showToast('ผิดพลาด', (res && res.message) || 'ไม่สามารถบันทึกประเภทห้องพักได้', 'error');
                 }
+            }).catch(err => {
+                showToast('ผิดพลาด', err.message || 'ไม่สามารถบันทึกประเภทห้องพักได้', 'error');
             });
         }
 
@@ -1100,17 +1113,25 @@
             const modal = document.getElementById('deleteConfirmModal');
             if (modal) modal.remove();
 
-            const updatedSettings = STATE.allSettings.filter(s => !(s.project === project && s.name === name));
+            const targetProj = String(project || '').trim();
+            const targetName = String(name || '').trim();
+            const updatedSettings = (STATE.allSettings || []).filter(
+                s => !(String(s.project || '').trim() === targetProj && String(s.name || '').trim() === targetName)
+            );
             
             callApi('saveSettings', { roomTypes: updatedSettings }).then(res => {
-                if (res.success) {
-                    STATE.allSettings = updatedSettings;
-                    if (STATE.currentProject === project) {
-                        STATE.projectRoomTypes = updatedSettings.filter(s => s.project === project);
+                if (res && res.success) {
+                    STATE.allSettings = res.roomTypes || updatedSettings;
+                    if (STATE.currentProject === targetProj) {
+                        STATE.projectRoomTypes = STATE.allSettings.filter(s => s.project === targetProj);
                     }
-                    renderSettingsRoomTypes(project);
-                    showToast('ลบสำเร็จ', 'ลบประเภทห้องพักเรียบร้อย', 'success');
+                    renderSettingsRoomTypes(targetProj, true);
+                    showToast('ลบสำเร็จ', 'ลบประเภทห้องพักและล้างรายการซ้ำเรียบร้อย', 'success');
+                } else {
+                    showToast('ลบไม่สำเร็จ', (res && res.message) || 'ไม่สามารถลบประเภทห้องพักได้', 'error');
                 }
+            }).catch(err => {
+                showToast('ลบไม่สำเร็จ', err.message || 'ไม่สามารถลบประเภทห้องพักได้', 'error');
             });
         }
 

@@ -1603,53 +1603,85 @@ async function handleGetSettingsFirebase() {
             return { success: true, roomTypes: [] };
         }
 
-        const roomTypes = snapshot.docs.map(doc => {
-            const d = doc.data();
-            return {
+        const seen = new Set();
+        const roomTypes = [];
+        snapshot.docs.forEach(doc => {
+            const d = doc.data() || {};
+            const proj = String(d.project || '').trim();
+            const name = String(d.name || '').trim();
+            if (!name) return;
+            const key = `${proj}__${name}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+
+            roomTypes.push({
                 id: doc.id,
-                project: d.project,
-                name: d.name,
-                price: d.price,
-                detail: d.detail,
+                project: proj,
+                name: name,
+                price: (d.price !== undefined && d.price !== null && d.price !== '') ? d.price : 0,
+                detail: (d.detail !== undefined && d.detail !== null) ? String(d.detail) : '',
                 color: d.color || 'gray',
-                category: d.category || d.name
-            };
+                category: (d.category !== undefined && d.category !== null && String(d.category).trim()) ? String(d.category).trim() : name
+            });
         });
 
         return { success: true, roomTypes };
     } catch (error) {
+        console.error('[handleGetSettingsFirebase]', error);
         return { success: false, message: error.message };
     }
 }
 
 async function handleSaveSettingsFirebase(roomTypes) {
     try {
-        // Strategy: Delete all existing settings, then re-add
-        // (Same approach as the original code.js which clears the sheet)
-        const batch = db.batch();
-
-        // Delete existing
-        const existing = await db.collection('settings').get();
-        existing.docs.forEach(doc => batch.delete(doc.ref));
-
-        // Add new
-        if (roomTypes && roomTypes.length > 0) {
+        // Deduplicate & sanitize incoming roomTypes (prevent undefined field errors & duplicates)
+        const seen = new Set();
+        const cleanRoomTypes = [];
+        if (Array.isArray(roomTypes)) {
             roomTypes.forEach(rt => {
-                const ref = db.collection('settings').doc();
-                batch.set(ref, {
-                    project: rt.project,
-                    name: rt.name,
-                    price: rt.price,
-                    detail: rt.detail,
+                if (!rt) return;
+                const proj = String(rt.project || '').trim();
+                const name = String(rt.name || '').trim();
+                if (!name) return;
+                const key = `${proj}__${name}`;
+                if (seen.has(key)) return;
+                seen.add(key);
+
+                cleanRoomTypes.push({
+                    project: proj,
+                    name: name,
+                    price: (rt.price !== undefined && rt.price !== null && rt.price !== '') ? rt.price : 0,
+                    detail: (rt.detail !== undefined && rt.detail !== null) ? String(rt.detail) : '',
                     color: rt.color || 'gray',
-                    category: rt.category || rt.name
+                    category: (rt.category !== undefined && rt.category !== null && String(rt.category).trim()) ? String(rt.category).trim() : name
                 });
             });
         }
 
-        await batch.commit();
-        return { success: true };
+        // Helper to commit operations safely under Firestore's 500-ops/batch limit
+        const CHUNK_SIZE = 400;
+
+        // 1. Delete all existing settings docs in chunks
+        const existing = await db.collection('settings').get();
+        for (let i = 0; i < existing.docs.length; i += CHUNK_SIZE) {
+            const batch = db.batch();
+            existing.docs.slice(i, i + CHUNK_SIZE).forEach(doc => batch.delete(doc.ref));
+            await batch.commit();
+        }
+
+        // 2. Write clean deduplicated roomTypes in chunks
+        for (let i = 0; i < cleanRoomTypes.length; i += CHUNK_SIZE) {
+            const batch = db.batch();
+            cleanRoomTypes.slice(i, i + CHUNK_SIZE).forEach(rt => {
+                const ref = db.collection('settings').doc();
+                batch.set(ref, rt);
+            });
+            await batch.commit();
+        }
+
+        return { success: true, roomTypes: cleanRoomTypes };
     } catch (error) {
+        console.error('[handleSaveSettingsFirebase]', error);
         return { success: false, message: error.message };
     }
 }
