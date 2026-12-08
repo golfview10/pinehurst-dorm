@@ -34,7 +34,7 @@
     <title>ผังห้องว่าง</title>
     <!-- Font Awesome (loaded before Tailwind so .hidden / responsive display utilities win cleanly) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/tailwind.css?v=69">
+    <link rel="stylesheet" href="css/tailwind.css?v=76">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script defer src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -209,11 +209,7 @@
                             <span class="text-[11px] text-gray-500 hidden md:block uppercase tracking-widest font-medium">Management System</span>
                         </div>
                     </div>
-                    <div class="flex items-center space-x-1.5 md:space-x-3 shrink-0">
-                        <div class="text-right hidden md:block border-r border-gray-200 pr-4 mr-1">
-                            <div id="userDisplay" class="text-sm font-bold text-[#1D1D1F]"></div>
-                            <div class="text-[11px] text-emerald-600 font-semibold uppercase tracking-wide flex justify-end items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span> Active</div>
-                        </div>
+                    <div class="flex items-center space-x-1.5 md:space-x-2.5 shrink-0">
                         <!-- Dark Mode Toggle -->
                         <button type="button" id="themeToggleBtn" onclick="toggleTheme()"
                             class="theme-toggle-btn text-gray-600 hover:text-emerald-600 transition w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-xl hover:bg-emerald-50 bg-gray-100/70 md:bg-transparent"
@@ -221,19 +217,9 @@
                             <i class="fa-solid fa-moon text-base theme-icon-moon" aria-hidden="true"></i>
                             <i class="fa-solid fa-sun text-base text-amber-400 hidden theme-icon-sun" aria-hidden="true"></i>
                         </button>
-                        <!-- Messaging Button -->
-                        <div class="relative hidden md:block" id="msgNavWrapper">
-                            <button type="button" onclick="renderMessaging()"
-                                class="text-gray-600 hover:text-emerald-600 transition w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-xl hover:bg-emerald-50 relative"
-                                title="ข้อความภายใน" aria-label="ข้อความภายใน">
-                                <i class="fa-solid fa-comments text-base" aria-hidden="true"></i>
-                                <span id="msgUnreadBadge"
-                                    class="hidden absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm animate-pulse">0</span>
-                            </button>
-                        </div>
                         <!-- Notification Bell -->
                         <div class="relative" id="notifBellWrapper">
-                            <button type="button" onclick="toggleNotificationPanel()"
+                            <button type="button" onclick="if(typeof closeProfileMenu==='function') closeProfileMenu(); toggleNotificationPanel();"
                                 class="text-gray-600 hover:text-amber-500 transition w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-xl hover:bg-amber-50 bg-gray-100/70 md:bg-transparent relative"
                                 title="แจ้งเตือน" aria-label="แจ้งเตือน">
                                 <i class="fa-solid fa-bell text-base" aria-hidden="true"></i>
@@ -263,11 +249,54 @@
                             title="เปลี่ยนโครงการ" aria-label="เปลี่ยนโครงการ">
                             <i class="fa-solid fa-building text-base" aria-hidden="true"></i>
                         </button>
-                        <button type="button" onclick="logout()"
-                            class="text-gray-600 hover:text-red-500 transition w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-xl hover:bg-red-50 bg-gray-100/70 md:bg-transparent"
-                            title="ออกจากระบบ" aria-label="ออกจากระบบ">
-                            <i class="fa-solid fa-power-off text-base" aria-hidden="true"></i>
-                        </button>
+                        <!-- Circular Profile Menu -->
+                        <div class="relative" id="profileMenuWrapper">
+                            <button type="button" id="profileMenuBtn" onclick="toggleProfileMenu()"
+                                class="relative w-10 h-10 rounded-full bg-gradient-to-br from-emerald-600 to-teal-500 text-white font-extrabold text-sm flex items-center justify-center shadow-sm ring-2 ring-white hover:ring-emerald-200 transition active:scale-95"
+                                title="บัญชีผู้ใช้และเมนู" aria-label="บัญชีผู้ใช้และเมนู" aria-expanded="false">
+                                <span id="profileAvatarInitial">U</span>
+                                <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white" aria-hidden="true"></span>
+                                <span id="profileMsgBadge"
+                                    class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center shadow-sm animate-pulse">0</span>
+                            </button>
+                            <!-- Profile Dropdown -->
+                            <div id="profileDropdown"
+                                class="hidden absolute right-0 top-12 w-60 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden fade-in-up">
+                                <div class="px-4 py-3.5 bg-gray-50 border-b border-gray-200 flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-600 to-teal-500 text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                                        <span id="profileDropdownAvatar">U</span>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div id="userDisplay" class="text-sm font-bold text-[#1D1D1F] truncate">ผู้ใช้งาน</div>
+                                        <div class="text-[11px] text-emerald-600 font-semibold flex items-center gap-1.5">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                                            <span id="userRoleDisplay">Active</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="p-1.5 space-y-1">
+                                    <button type="button" onclick="closeProfileMenu(); renderMessaging();"
+                                        class="w-full px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition flex items-center justify-between">
+                                        <span class="flex items-center gap-2.5">
+                                            <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                                <i class="fa-solid fa-comments text-sm" aria-hidden="true"></i>
+                                            </span>
+                                            <span>ข้อความ / แชท</span>
+                                        </span>
+                                        <span id="msgUnreadBadge"
+                                            class="hidden bg-red-500 text-white text-[11px] font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center">0</span>
+                                    </button>
+                                    <div class="border-t border-gray-100 my-1"></div>
+                                    <button type="button" onclick="closeProfileMenu(); logout();"
+                                        class="w-full px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-red-600 hover:bg-red-50 transition flex items-center gap-2.5">
+                                        <span class="w-8 h-8 rounded-lg bg-red-50 text-red-500 flex items-center justify-center">
+                                            <i class="fa-solid fa-power-off text-sm" aria-hidden="true"></i>
+                                        </span>
+                                        <span>ออกจากระบบ</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </nav>
@@ -311,18 +340,6 @@
                                     <i class="fa-solid fa-couch w-7 text-center text-lg z-10 flex-shrink-0 text-amber-500" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ผังเฟอร์นิเจอร์</span>
-                                </a>
-                            </li>
-                            <li id="nav_messaging_desktop">
-                                <a href="javascript:void(0)" onclick="renderMessaging()"
-                                    class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item relative border-l-4 border-transparent"
-                                    data-view="messaging"
-                                    title="ข้อความ" aria-label="ข้อความ">
-                                    <i class="fa-solid fa-comments w-7 text-center text-lg z-10 flex-shrink-0 text-blue-400" aria-hidden="true"></i>
-                                    <span
-                                        class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ข้อความ</span>
-                                    <span id="sidebarMsgBadge"
-                                        class="hidden absolute right-2 top-2 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center animate-pulse z-20">0</span>
                                 </a>
                             </li>
                             <li>
@@ -779,11 +796,11 @@
 
     <!-- Firebase Data Layer (must load before inline scripts) -->
     <script src="js/firebase-config.js?v=72"></script>
-    <script src="js/db.js?v=72"></script>
+    <script src="js/db.js?v=76"></script>
 
     <!-- Modular Views -->
     <script src="js/utils.js?v=72"></script>
-    <script src="js/app.js?v=75"></script>
+    <script src="js/app.js?v=76"></script>
     <script src="js/views/dashboard.js?v=74"></script>
     <script src="js/views/map.js?v=72"></script>
     <script src="js/views/furniture.js?v=72"></script>

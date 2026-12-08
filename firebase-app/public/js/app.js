@@ -346,6 +346,13 @@ window.SafeStorage = {
             if (userDisplayEl) userDisplayEl.innerText = displayUserName;
             const userDisplayMobileEl = document.getElementById('userDisplayMobile');
             if (userDisplayMobileEl) userDisplayMobileEl.innerText = displayUserName;
+            const initialChar = displayUserName.trim().charAt(0).toUpperCase() || 'U';
+            const avatarBtnEl = document.getElementById('profileAvatarInitial');
+            if (avatarBtnEl) avatarBtnEl.innerText = initialChar;
+            const avatarDropEl = document.getElementById('profileDropdownAvatar');
+            if (avatarDropEl) avatarDropEl.innerText = initialChar;
+            const roleEl = document.getElementById('userRoleDisplay');
+            if (roleEl) roleEl.innerText = (STATE.user && STATE.user.role) ? `${STATE.user.role} • Active` : 'Active';
 
             // Check Admin Menus Access consistently on both Login & Session Restore
             const isAdmin = STATE.user && STATE.user.role === 'Admin';
@@ -1498,6 +1505,36 @@ window.SafeStorage = {
             }
         }
 
+        // --- Profile Dropdown Menu ---
+        window.toggleProfileMenu = function() {
+            const dd = document.getElementById('profileDropdown');
+            const btn = document.getElementById('profileMenuBtn');
+            if (!dd) return;
+            // Close notification panel if open
+            const notifPanel = document.getElementById('notifPanel');
+            if (notifPanel && !notifPanel.classList.contains('hidden')) {
+                notifPanel.classList.add('hidden');
+            }
+            const willOpen = dd.classList.contains('hidden');
+            dd.classList.toggle('hidden', !willOpen);
+            if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        };
+
+        window.closeProfileMenu = function() {
+            const dd = document.getElementById('profileDropdown');
+            const btn = document.getElementById('profileMenuBtn');
+            if (dd) dd.classList.add('hidden');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        };
+
+        document.addEventListener('click', (e) => {
+            const wrapper = document.getElementById('profileMenuWrapper');
+            const dd = document.getElementById('profileDropdown');
+            if (wrapper && dd && !dd.classList.contains('hidden') && !wrapper.contains(e.target)) {
+                closeProfileMenu();
+            }
+        });
+
         // --- Dark Mode Theme Management ---
         window.applyTheme = function(theme) {
             const isDark = theme === 'dark';
@@ -1542,6 +1579,12 @@ window.SafeStorage = {
             const notifPanel = document.getElementById('notifPanel');
             if (notifPanel && !notifPanel.classList.contains('hidden')) {
                 notifPanel.classList.add('hidden');
+                return;
+            }
+
+            const profileDropdown = document.getElementById('profileDropdown');
+            if (profileDropdown && !profileDropdown.classList.contains('hidden')) {
+                closeProfileMenu();
                 return;
             }
 

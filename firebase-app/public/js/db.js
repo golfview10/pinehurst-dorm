@@ -3582,6 +3582,7 @@ function updateMessagingBadges(unreadCount) {
     const count = parseInt(unreadCount) || 0;
     const badges = [
         document.getElementById('msgUnreadBadge'),
+        document.getElementById('profileMsgBadge'),
         document.getElementById('sidebarMsgBadge'),
         document.getElementById('mobileMsgBadge')
     ];
