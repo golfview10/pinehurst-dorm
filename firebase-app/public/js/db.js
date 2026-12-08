@@ -2334,6 +2334,20 @@ async function firebaseApiHandler(request) {
             case 'deleteConversation':
                 return await handleDeleteConversationFirebase(payload.conversationId, payload.user);
 
+            // =====================================================
+            // DAILY ROOM SUMMARY SHEET API
+            // =====================================================
+            case 'getDailySummary':
+                return await handleGetDailySummaryFirebase(payload.project, payload.yearMonth);
+
+            case 'saveDailySummary':
+                return await handleSaveDailySummaryFirebase(
+                    payload.project,
+                    payload.yearMonth,
+                    payload.summaryData,
+                    payload.user
+                );
+
             default:
                 throw new Error("Invalid Action: " + action);
         }
@@ -3640,6 +3654,85 @@ function stopActiveChatListener() {
     }
 }
 
-console.log('[DB] Firebase Data Layer loaded - 31 API handlers ready (Internal Messaging, Real-time Presence & Notifications active)');
+// =====================================================
+// DAILY ROOM SUMMARY SHEET HANDLERS
+// =====================================================
+
+function getDailySummaryDocId(project, yearMonth) {
+    const safeProject = String(project || '').replace(/[/\\]/g, '-');
+    return `${safeProject}_${yearMonth}`;
+}
+
+async function handleGetDailySummaryFirebase(project, yearMonth) {
+    if (!project || !yearMonth) {
+        return { success: false, message: 'กรุณาระบุโครงการและเดือน' };
+    }
+    try {
+        const docId = getDailySummaryDocId(project, yearMonth);
+        const doc = await db.collection('dailyRoomSummaries').doc(docId).get();
+        if (!doc.exists) {
+            return { success: true, data: null };
+        }
+        const raw = doc.data() || {};
+        return {
+            success: true,
+            data: {
+                project: raw.project || project,
+                yearMonth: raw.yearMonth || yearMonth,
+                days: raw.days && typeof raw.days === 'object' ? raw.days : {},
+                deduction: raw.deduction && typeof raw.deduction === 'object' ? raw.deduction : {},
+                forfeitBooking: Number(raw.forfeitBooking) || 0,
+                updatedBy: raw.updatedBy || '',
+                updatedAt: raw.updatedAt && typeof raw.updatedAt.toDate === 'function'
+                    ? raw.updatedAt.toDate().toISOString()
+                    : (raw.updatedAt || null)
+            }
+        };
+    } catch (error) {
+        console.error('[handleGetDailySummaryFirebase]', error);
+        return { success: false, message: error.message };
+    }
+}
+
+async function handleSaveDailySummaryFirebase(project, yearMonth, summaryData, userName) {
+    if (!project || !yearMonth) {
+        return { success: false, message: 'กรุณาระบุโครงการและเดือน' };
+    }
+    try {
+        const docId = getDailySummaryDocId(project, yearMonth);
+        const safeData = summaryData || {};
+        const docPayload = {
+            project,
+            yearMonth,
+            days: safeData.days && typeof safeData.days === 'object' ? safeData.days : {},
+            deduction: safeData.deduction && typeof safeData.deduction === 'object' ? safeData.deduction : {},
+            forfeitBooking: Math.max(0, parseInt(safeData.forfeitBooking, 10) || 0),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            updatedBy: userName || 'User'
+        };
+
+        await db.collection('dailyRoomSummaries').doc(docId).set(docPayload);
+
+        await logAction(
+            userName || 'User',
+            project,
+            yearMonth,
+            'สรุปยอดรายวัน',
+            `บันทึกสรุปยอดห้องประจำเดือน ${yearMonth}`,
+            'สำเร็จ'
+        );
+
+        return {
+            success: true,
+            updatedBy: docPayload.updatedBy,
+            updatedAt: new Date().toISOString()
+        };
+    } catch (error) {
+        console.error('[handleSaveDailySummaryFirebase]', error);
+        return { success: false, message: error.message };
+    }
+}
+
+console.log('[DB] Firebase Data Layer loaded - 33 API handlers ready (Internal Messaging, Real-time Presence, Daily Summary active)');
 
 

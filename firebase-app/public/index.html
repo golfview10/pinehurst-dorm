@@ -34,7 +34,7 @@
     <title>ผังห้องว่าง</title>
     <!-- Font Awesome (loaded before Tailwind so .hidden / responsive display utilities win cleanly) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/tailwind.css?v=76">
+    <link rel="stylesheet" href="css/tailwind.css?v=78">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script defer src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -343,6 +343,16 @@
                                 </a>
                             </li>
                             <li>
+                                <a href="javascript:void(0)" onclick="renderDailySummary()"
+                                    class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item relative border-l-4 border-transparent"
+                                    data-view="daily_summary"
+                                    title="สรุปยอดรายวัน" aria-label="สรุปยอดรายวัน">
+                                    <i class="fa-solid fa-table-list w-7 text-center text-lg z-10 flex-shrink-0 text-emerald-400" aria-hidden="true"></i>
+                                    <span
+                                        class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">สรุปยอดรายวัน</span>
+                                </a>
+                            </li>
+                            <li>
                                 <a href="javascript:void(0)" onclick="renderSettings()"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item relative border-l-4 border-transparent"
                                     data-view="settings"
@@ -420,6 +430,14 @@
                         <i class="fa-solid fa-couch text-lg text-amber-500" aria-hidden="true"></i>
                     </div>
                     <span class="text-[11px] leading-tight font-medium">เฟอร์ฯ</span>
+                </a>
+                <a href="javascript:void(0)" onclick="renderDailySummary()"
+                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition"
+                    data-view="daily_summary" title="สรุปยอดรายวัน" aria-label="สรุปยอดรายวัน">
+                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-table-list text-lg text-emerald-600" aria-hidden="true"></i>
+                    </div>
+                    <span class="text-[11px] leading-tight font-medium">สรุปยอด</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderMessaging()" id="nav_messaging_mobile"
                     class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition relative"
@@ -796,17 +814,18 @@
 
     <!-- Firebase Data Layer (must load before inline scripts) -->
     <script src="js/firebase-config.js?v=72"></script>
-    <script src="js/db.js?v=76"></script>
+    <script src="js/db.js?v=78"></script>
 
     <!-- Modular Views -->
     <script src="js/utils.js?v=72"></script>
-    <script src="js/app.js?v=76"></script>
+    <script src="js/app.js?v=78"></script>
     <script src="js/views/dashboard.js?v=74"></script>
     <script src="js/views/map.js?v=72"></script>
     <script src="js/views/furniture.js?v=72"></script>
     <script src="js/views/rooms.js?v=72"></script>
     <script src="js/views/settings.js?v=75"></script>
     <script src="js/views/messaging.js?v=72"></script>
+    <script src="js/views/daily-summary.js?v=78"></script>
 
     <!-- Floating Bottom-Right Chat Notification Container -->
     <div id="bottomRightChatNotifContainer" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-3 max-w-sm w-full pointer-events-none sm:max-w-md"></div>

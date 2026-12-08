@@ -571,6 +571,7 @@ window.SafeStorage = {
                     renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
                 }
                 else if (STATE.currentView === 'available_view') { /* Do nothing */ }
+                else if (STATE.currentView === 'daily_summary') { /* Do nothing */ }
                 else renderDashboard();
             };
 
