@@ -31,17 +31,6 @@ function renderSettings() {
                                 </div>
                             </button>
                             ` : ''}
-                            ${hasGolfAccess ? `
-                            <a href="https://script.google.com/macros/s/AKfycbwuKrZEc-7YxKWWKidlB7Up5aQ3ygiKMLyw7qJe7phK2bKV4gg9N0H4BzBuool-4XWpJw/exec" target="_blank" class="bg-white p-3.5 rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3 text-left active:scale-98 transition">
-                                <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
-                                    <i class="fa-solid fa-calendar-check text-base"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="font-bold text-sm text-gray-900 truncate">ใบจองกอล์ฟวิว</div>
-                                    <div class="text-[11px] text-gray-500 truncate">เปิดระบบจอง</div>
-                                </div>
-                            </a>
-                            ` : ''}
                         </div>
                     </div>
                     <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 px-1 md:hidden">ตั้งค่าระบบ</div>
@@ -2206,6 +2195,7 @@ async function renderSettingsFurniture() {
     const res = await callApi('getFurnitureItems', { project: STATE.currentProject }, { silent: true });
     if (res && res.success) {
         STATE.furnitureItems = res.data || [];
+        if (typeof updateFurnitureMenuVisibility === 'function') updateFurnitureMenuVisibility();
     }
 
     showLoading(false);

@@ -347,14 +347,11 @@ window.SafeStorage = {
             const userDisplayMobileEl = document.getElementById('userDisplayMobile');
             if (userDisplayMobileEl) userDisplayMobileEl.innerText = displayUserName;
 
-            // Check Golf View & Admin Menus Access consistently on both Login & Session Restore
+            // Check Admin Menus Access consistently on both Login & Session Restore
             const isAdmin = STATE.user && STATE.user.role === 'Admin';
-            const hasGolfAccess = isAdmin || (STATE.user && STATE.user.projects && STATE.user.projects.includes('กอล์ฟวิว'));
-            const golfDesktop = document.getElementById('nav_golf_booking_desktop');
             const navLogsD = document.getElementById('nav_admin_logs');
-
-            if (golfDesktop) golfDesktop.classList.toggle('hidden', !hasGolfAccess);
             if (navLogsD) navLogsD.classList.toggle('hidden', !isAdmin);
+            updateFurnitureMenuVisibility();
 
             if (typeof initUserPresence === "function" && STATE.user) {
                 initUserPresence(STATE.user);
@@ -518,6 +515,9 @@ window.SafeStorage = {
 
         function selectProject(p) {
             STATE.currentProject = p;
+            // Reset furniture list on project switch until loaded, hiding menu if project has no furniture
+            STATE.furnitureItems = [];
+            updateFurnitureMenuVisibility();
             // Filter Settings for this Project
             STATE.projectRoomTypes = (STATE.allSettings || []).filter(s => s.project === p);
             STATE.projectRoomStatuses = (STATE.allRoomStatuses || []).filter(s => s.project === p);
@@ -601,11 +601,26 @@ window.SafeStorage = {
             });
         }
 
+        // --- Furniture Menu Visibility (Show only if project has configured furniture items) ---
+        window.updateFurnitureMenuVisibility = function() {
+            const hasFurniture = Array.isArray(STATE.furnitureItems) && STATE.furnitureItems.length > 0;
+            const navDesk = document.getElementById('nav_furniture_desktop');
+            const navMob = document.getElementById('nav_furniture_mobile');
+            if (navDesk) navDesk.classList.toggle('hidden', !hasFurniture);
+            if (navMob) {
+                navMob.classList.toggle('hidden', !hasFurniture);
+                navMob.classList.toggle('flex', hasFurniture);
+            }
+        };
+
         // --- Furniture Data Fetching ---
         async function fetchFurnitureData(project) {
             const p1 = callApi('getFurnitureItems', { project }, { silent: true }).then(res => {
                 if (res && res.success) {
-                    STATE.furnitureItems = res.data || [];
+                    if (STATE.currentProject === project) {
+                        STATE.furnitureItems = res.data || [];
+                        updateFurnitureMenuVisibility();
+                    }
                 }
             }).catch(err => console.error('[fetchFurnitureItems] Error:', err));
 

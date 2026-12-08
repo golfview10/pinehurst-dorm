@@ -303,7 +303,7 @@
                                         / โซน</span>
                                 </a>
                             </li>
-                            <li>
+                            <li id="nav_furniture_desktop" class="hidden">
                                 <a href="javascript:void(0)" onclick="renderFurnitureMap()"
                                     class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item relative border-l-4 border-transparent"
                                     data-view="furniture"
@@ -311,18 +311,6 @@
                                     <i class="fa-solid fa-couch w-7 text-center text-lg z-10 flex-shrink-0 text-amber-500" aria-hidden="true"></i>
                                     <span
                                         class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ผังเฟอร์นิเจอร์</span>
-                                </a>
-                            </li>
-                            <li id="nav_golf_booking_desktop" class="hidden">
-                                <a href="https://script.google.com/macros/s/AKfycbwuKrZEc-7YxKWWKidlB7Up5aQ3ygiKMLyw7qJe7phK2bKV4gg9N0H4BzBuool-4XWpJw/exec"
-                                    target="_blank"
-                                    class="flex items-center py-3 px-2 rounded-lg hover:bg-gray-800 transition nav-item text-emerald-400 relative border-l-4 border-transparent"
-                                    data-view="golf_booking"
-                                    title="ใบจองกอล์ฟวิว" aria-label="ใบจองกอล์ฟวิว">
-                                    <i
-                                        class="fa-solid fa-calendar-check w-7 text-center text-lg z-10 flex-shrink-0" aria-hidden="true"></i>
-                                    <span
-                                        class="absolute left-12 opacity-0 -translate-x-2 sidebar-text transition-all duration-300 whitespace-nowrap font-medium z-0">ใบจองกอล์ฟวิว</span>
                                 </a>
                             </li>
                             <li id="nav_messaging_desktop">
@@ -408,23 +396,13 @@
                     </div>
                     <span class="text-[11px] leading-tight font-medium">ผังตึก</span>
                 </a>
-                <a href="javascript:void(0)" onclick="renderFurnitureMap()"
-                    class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition"
+                <a href="javascript:void(0)" onclick="renderFurnitureMap()" id="nav_furniture_mobile"
+                    class="hidden flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition"
                     data-view="furniture">
                     <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
                         <i class="fa-solid fa-couch text-lg text-amber-500" aria-hidden="true"></i>
                     </div>
                     <span class="text-[11px] leading-tight font-medium">เฟอร์ฯ</span>
-                </a>
-
-                <a href="https://script.google.com/macros/s/AKfycbwuKrZEc-7YxKWWKidlB7Up5aQ3ygiKMLyw7qJe7phK2bKV4gg9N0H4BzBuool-4XWpJw/exec"
-                    target="_blank" id="nav_golf_booking_mobile"
-                    class="hidden md:flex flex-col items-center justify-center flex-1 h-full py-1 text-emerald-600 nav-item-mobile transition"
-                    data-view="golf_booking">
-                    <div class="mobile-nav-pill w-12 h-7 rounded-full flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-calendar-check text-lg" aria-hidden="true"></i>
-                    </div>
-                    <span class="text-[11px] leading-tight font-medium">ใบจอง</span>
                 </a>
                 <a href="javascript:void(0)" onclick="renderMessaging()" id="nav_messaging_mobile"
                     class="flex flex-col items-center justify-center flex-1 h-full py-1 text-gray-600 nav-item-mobile group transition relative"
@@ -805,12 +783,12 @@
 
     <!-- Modular Views -->
     <script src="js/utils.js?v=72"></script>
-    <script src="js/app.js?v=72"></script>
+    <script src="js/app.js?v=75"></script>
     <script src="js/views/dashboard.js?v=74"></script>
     <script src="js/views/map.js?v=72"></script>
     <script src="js/views/furniture.js?v=72"></script>
     <script src="js/views/rooms.js?v=72"></script>
-    <script src="js/views/settings.js?v=72"></script>
+    <script src="js/views/settings.js?v=75"></script>
     <script src="js/views/messaging.js?v=72"></script>
 
     <!-- Floating Bottom-Right Chat Notification Container -->
