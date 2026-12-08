@@ -42,15 +42,6 @@ function renderSettings() {
                                 </div>
                             </a>
                             ` : ''}
-                            <a href="https://script.google.com/macros/s/AKfycbyy0ybdwRRBVeb7wc3XH0wbKvkQNfdO1K_ho50dakuRBuYbd7C3LT1uLL0IDholdJKM/exec" target="_blank" class="bg-white p-3.5 rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3 text-left active:scale-98 transition">
-                                <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center shrink-0">
-                                    <i class="fa-solid fa-store text-base"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="font-bold text-sm text-gray-900 truncate">ร้านค้า</div>
-                                    <div class="text-[11px] text-gray-500 truncate">ระบบร้านค้า</div>
-                                </div>
-                            </a>
                         </div>
                     </div>
                     <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 px-1 md:hidden">ตั้งค่าระบบ</div>
