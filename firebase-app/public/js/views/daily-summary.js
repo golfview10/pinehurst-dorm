@@ -18,6 +18,11 @@ const THAI_MONTHS_FULL = [
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
 ];
 
+const THAI_MONTHS_ABBR = [
+    'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+    'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+];
+
 const _dailySummaryState = {
     project: null,
     yearMonth: null, // "YYYY-MM"
@@ -29,6 +34,13 @@ const _dailySummaryState = {
     isDirty: false,
     isSaving: false,
     isLoading: false
+};
+
+const _dailyImportState = {
+    fileName: '',
+    sheets: [],      // [{ sheetName, detectedYearMonth, targetYearMonth, days, deduction, forfeitBooking, populatedDays }]
+    selectedIdx: 0,
+    isImporting: false
 };
 
 function getCurrentLocalYearMonth() {
@@ -85,8 +97,8 @@ function normalizeColRecord(raw) {
     return rec;
 }
 
-function computeDailySummaryTotals() {
-    const { yearAD, monthIndex } = parseYearMonthParts(_dailySummaryState.yearMonth);
+function computeSummaryTotalsFromData(yearMonth, daysMap, rawDeduction, rawForfeit) {
+    const { yearAD, monthIndex } = parseYearMonthParts(yearMonth);
     const daysCount = getDaysInMonthAD(yearAD, monthIndex);
 
     const rowTotals = {};
@@ -95,7 +107,7 @@ function computeDailySummaryTotals() {
 
     for (let day = 1; day <= daysCount; day++) {
         const dayKey = String(day);
-        const rec = normalizeColRecord(_dailySummaryState.days[dayKey]);
+        const rec = normalizeColRecord((daysMap || {})[dayKey]);
         let rSum = 0;
         DAILY_SUMMARY_COLS.forEach(col => {
             const v = rec[col.key];
@@ -106,7 +118,7 @@ function computeDailySummaryTotals() {
         grandTotal += rSum;
     }
 
-    const deduction = normalizeColRecord(_dailySummaryState.deduction);
+    const deduction = normalizeColRecord(rawDeduction);
     let deductionSum = 0;
     DAILY_SUMMARY_COLS.forEach(col => {
         deductionSum += deduction[col.key];
@@ -126,7 +138,7 @@ function computeDailySummaryTotals() {
     const moveInTotal = remaining.book + remaining.moveInDirect;
     const moveOutTotal = remaining.moveOutRefund + remaining.moveOutNoRefund + remaining.writeOff;
     const inOutDiff = moveInTotal - moveOutTotal;
-    const forfeitBooking = parseNonNegInt(_dailySummaryState.forfeitBooking);
+    const forfeitBooking = parseNonNegInt(rawForfeit);
     const netTotal = inOutDiff - forfeitBooking;
 
     return {
@@ -144,6 +156,15 @@ function computeDailySummaryTotals() {
         forfeitBooking,
         netTotal
     };
+}
+
+function computeDailySummaryTotals() {
+    return computeSummaryTotalsFromData(
+        _dailySummaryState.yearMonth,
+        _dailySummaryState.days,
+        _dailySummaryState.deduction,
+        _dailySummaryState.forfeitBooking
+    );
 }
 
 function setDailySummaryDirty(dirty) {
@@ -268,7 +289,7 @@ function paintDailySummaryView() {
     const todayDate = now.getDate();
 
     const currentYearBE = now.getFullYear() + 543;
-    const minYearBE = Math.min(currentYearBE - 3, yearBE - 1);
+    const minYearBE = Math.min(currentYearBE - 5, yearBE - 1);
     const maxYearBE = Math.max(currentYearBE + 3, yearBE + 1);
     let yearOptionsHtml = '';
     for (let y = minYearBE; y <= maxYearBE; y++) {
@@ -370,32 +391,45 @@ function paintDailySummaryView() {
 
     container.innerHTML = `
         <div class="p-3 sm:p-6 max-w-6xl mx-auto space-y-4 sm:space-y-5 fade-in-up">
-            <!-- Top Toolbar Card -->
+            <!-- Top Toolbar Card (2-tier balanced layout) -->
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
-                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
-                                <i class="fa-solid fa-table-list text-base" aria-hidden="true"></i>
-                            </div>
-                            <h2 class="text-lg sm:text-xl font-bold text-gray-900">
-                                สรุปยอดห้องประจำเดือน${escapeHtml(thaiMonthName)} ${yearBE}
-                                <span class="text-emerald-600">(${escapeHtml(project)})</span>
-                            </h2>
-                            <span id="ds_dirtyBadge" class="${_dailySummaryState.isDirty ? '' : 'hidden'} px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-                                ยังไม่บันทึก
-                            </span>
+                <!-- Row 1: Title & Primary Save Action -->
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="flex items-start sm:items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0 border border-emerald-100">
+                            <i class="fa-solid fa-table-list text-lg" aria-hidden="true"></i>
                         </div>
-                        <p class="text-xs text-gray-500 mt-1.5 flex items-center gap-2">
-                            <i class="fa-regular fa-clock" aria-hidden="true"></i>
-                            <span>${updatedInfo}</span>
-                            ${_dailySummaryState.isLoading ? '<span class="text-emerald-600 font-medium"><i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังโหลด...</span>' : ''}
-                        </p>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="text-base sm:text-xl font-bold text-gray-900 leading-snug">
+                                    สรุปยอดห้องประจำเดือน${escapeHtml(thaiMonthName)} ${yearBE}
+                                    <span class="text-emerald-600">(${escapeHtml(project)})</span>
+                                </h2>
+                                <span id="ds_dirtyBadge" class="${_dailySummaryState.isDirty ? '' : 'hidden'} px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                                    ยังไม่บันทึก
+                                </span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1 flex items-center gap-1.5 flex-wrap">
+                                <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                                <span>${updatedInfo}</span>
+                                ${_dailySummaryState.isLoading ? '<span class="text-emerald-600 font-medium"><i class="fa-solid fa-spinner fa-spin mr-1"></i>กำลังโหลด...</span>' : ''}
+                            </p>
+                        </div>
                     </div>
 
+                    <div class="flex items-center justify-end gap-2 flex-shrink-0">
+                        <button type="button" id="ds_saveBtn" onclick="saveDailySummary()"
+                            class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition ${_dailySummaryState.isDirty ? 'ring-2 ring-amber-400' : ''}">
+                            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                            <span>บันทึกข้อมูล</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Row 2: Period Stepper & Import / Export Group -->
+                <div class="border-t border-gray-100 pt-3 mt-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
                     <div class="flex flex-wrap items-center gap-2">
-                        <!-- Month Navigation -->
-                        <div class="inline-flex items-center bg-gray-50 border border-gray-200 rounded-xl p-1 gap-1">
+                        <div class="inline-flex items-center bg-gray-50 border border-gray-200 rounded-xl p-1 gap-0.5">
                             <button type="button" onclick="handleChangeDailySummaryMonth('${shiftYearMonth(_dailySummaryState.yearMonth, -1)}')"
                                 class="w-8 h-8 rounded-lg hover:bg-white text-gray-600 flex items-center justify-center transition"
                                 title="เดือนก่อนหน้า" aria-label="เดือนก่อนหน้า">
@@ -422,15 +456,18 @@ function paintDailySummaryView() {
                             class="px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs sm:text-sm font-medium text-gray-700 transition">
                             เดือนนี้
                         </button>
+                    </div>
 
-                        <button type="button" id="ds_saveBtn" onclick="saveDailySummary()"
-                            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 transition ${_dailySummaryState.isDirty ? 'ring-2 ring-amber-400' : ''}">
-                            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
-                            <span>บันทึก</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="file" id="ds_importFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleDailySummaryFileSelect(event)">
+                        <button type="button" onclick="triggerDailySummaryImport()"
+                            class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition"
+                            title="นำเข้าไฟล์ Excel/CSV ของเดือนก่อนๆ ย้อนหลัง">
+                            <i class="fa-solid fa-file-import" aria-hidden="true"></i>
+                            <span>นำเข้า Excel</span>
                         </button>
-
                         <button type="button" onclick="exportDailySummaryExcel()"
-                            class="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                            class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
                             <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
                             <span>Export Excel</span>
                         </button>
@@ -740,7 +777,7 @@ async function saveDailySummary() {
         const btn = document.getElementById('ds_saveBtn');
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>บันทึก</span>';
+            btn.innerHTML = '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>บันทึกข้อมูล</span>';
         }
     }
 }
@@ -805,6 +842,605 @@ function exportDailySummaryExcel() {
     showToast('สำเร็จ', 'ส่งออกไฟล์ Excel เรียบร้อยแล้ว', 'success');
 }
 
+// =====================================================
+// HISTORICAL EXCEL / CSV IMPORT
+// =====================================================
+
+function triggerDailySummaryImport() {
+    if (typeof XLSX === 'undefined') {
+        showToast('แจ้งเตือน', 'กำลังโหลดไลบรารี Excel กรุณาลองอีกครั้ง', 'error');
+        return;
+    }
+    const inputEl = document.getElementById('ds_importFileInput');
+    if (inputEl) {
+        inputEl.value = '';
+        inputEl.click();
+    }
+}
+
+function normalizeSpreadsheetYearAD(rawYear) {
+    const y = parseInt(rawYear, 10);
+    if (!Number.isFinite(y)) return null;
+    if (y >= 2400 && y <= 2700) return y - 543;
+    if (y >= 1950 && y <= 1999) return (2500 + (y - 1900)) - 543; // Excel parsed 2-digit BE year (e.g. 69 -> 1969 -> 2569 -> 2026)
+    if (y >= 2000 && y <= 2150) return y;
+    if (y >= 50 && y <= 99) return (2500 + y) - 543;
+    if (y >= 0 && y <= 49) return 2000 + y;
+    return null;
+}
+
+function detectThaiMonthAndYear(text) {
+    const str = String(text || '').trim();
+    if (!str) return null;
+
+    let monthNum = null;
+    for (let i = 0; i < THAI_MONTHS_FULL.length; i++) {
+        if (str.includes(THAI_MONTHS_FULL[i]) || str.includes(THAI_MONTHS_ABBR[i])) {
+            monthNum = i + 1;
+            break;
+        }
+    }
+    if (!monthNum) return null;
+
+    const nowBE = new Date().getFullYear() + 543;
+    let yearAD = nowBE - 543;
+
+    const fourDigitMatch = str.match(/(?:25\d{2}|20\d{2})/);
+    if (fourDigitMatch) {
+        yearAD = normalizeSpreadsheetYearAD(fourDigitMatch[0]) || yearAD;
+    } else {
+        const twoDigitBE = str.match(/(?:^|\D)(6\d|7\d)(?:\D|$)/);
+        if (twoDigitBE) {
+            yearAD = normalizeSpreadsheetYearAD(twoDigitBE[1]) || yearAD;
+        }
+    }
+
+    return `${yearAD}-${String(monthNum).padStart(2, '0')}`;
+}
+
+function parseDailyDateCell(cell) {
+    if (cell === null || cell === undefined || cell === '') return null;
+
+    if (cell instanceof Date && !isNaN(cell.getTime())) {
+        const yearAD = normalizeSpreadsheetYearAD(cell.getFullYear()) || cell.getFullYear();
+        return { day: cell.getDate(), monthNum: cell.getMonth() + 1, yearAD };
+    }
+
+    if (typeof cell === 'number' && cell > 20000 && typeof XLSX !== 'undefined' && XLSX.SSF && typeof XLSX.SSF.parse_date_code === 'function') {
+        const parsed = XLSX.SSF.parse_date_code(cell);
+        if (parsed && parsed.d && parsed.m && parsed.y) {
+            const yearAD = normalizeSpreadsheetYearAD(parsed.y) || parsed.y;
+            return { day: parsed.d, monthNum: parsed.m, yearAD };
+        }
+    }
+
+    const str = String(cell).trim();
+    const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s|$)/);
+    if (dmy) {
+        const p1 = parseInt(dmy[1], 10);
+        const p2 = parseInt(dmy[2], 10);
+        const rawY = parseInt(dmy[3], 10);
+        // Handle both D/M/YY (standard Thai) and fallback if p2 > 12
+        const day = p1;
+        const monthNum = p2;
+        if (day >= 1 && day <= 31 && monthNum >= 1 && monthNum <= 12) {
+            const yearAD = normalizeSpreadsheetYearAD(rawY);
+            return { day, monthNum, yearAD };
+        }
+    }
+
+    const iso = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (iso) {
+        const yearAD = normalizeSpreadsheetYearAD(iso[1]);
+        const monthNum = parseInt(iso[2], 10);
+        const day = parseInt(iso[3], 10);
+        if (day >= 1 && day <= 31 && monthNum >= 1 && monthNum <= 12) {
+            return { day, monthNum, yearAD };
+        }
+    }
+
+    return null;
+}
+
+function cleanTextForMatch(val) {
+    return String(val || '').replace(/\s+/g, '').trim();
+}
+
+function parseDailySummarySheet(ws, sheetName, fallbackYearMonth) {
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+
+    // 1. ค้นหาแถวหัวตารางภายใน 12 แถวแรก
+    let headerRowIdx = -1;
+    const colIdxMap = {
+        date: 0,
+        book: 1,
+        moveInBooked: 2,
+        moveInDirect: 3,
+        moveOutRefund: 4,
+        moveOutNoRefund: 5,
+        writeOff: 6
+    };
+
+    for (let r = 0; r < Math.min(rows.length, 12); r++) {
+        const row = rows[r] || [];
+        let matchedHeaders = 0;
+        const tempMap = {};
+
+        row.forEach((cell, cIdx) => {
+            const txt = cleanTextForMatch(cell);
+            if (!txt) return;
+            if (txt.includes('วันที่')) { tempMap.date = cIdx; matchedHeaders++; }
+            else if (txt === 'จอง') { tempMap.book = cIdx; matchedHeaders++; }
+            else if (txt.includes('เข้าจากจอง')) { tempMap.moveInBooked = cIdx; matchedHeaders++; }
+            else if (txt.includes('เข้าทันที')) { tempMap.moveInDirect = cIdx; matchedHeaders++; }
+            else if (txt.includes('ออกคืน')) { tempMap.moveOutRefund = cIdx; matchedHeaders++; }
+            else if (txt.includes('ออกไม่คืน')) { tempMap.moveOutNoRefund = cIdx; matchedHeaders++; }
+            else if (txt.includes('ตัดหนี')) { tempMap.writeOff = cIdx; matchedHeaders++; }
+        });
+
+        if (matchedHeaders >= 3) {
+            headerRowIdx = r;
+            Object.assign(colIdxMap, tempMap);
+            break;
+        }
+    }
+
+    // 2. ตรวจจับเดือน/ปีจากหัวเรื่องเหนือตารางหรือชื่อ Sheet
+    let detectedYearMonth = null;
+    const titleSearchLimit = headerRowIdx >= 0 ? headerRowIdx : Math.min(rows.length, 4);
+    for (let r = 0; r < titleSearchLimit && !detectedYearMonth; r++) {
+        const joined = (rows[r] || []).join(' ');
+        detectedYearMonth = detectThaiMonthAndYear(joined);
+    }
+    if (!detectedYearMonth) {
+        detectedYearMonth = detectThaiMonthAndYear(sheetName);
+    }
+
+    // 3. อ่านข้อมูลรายวัน + แถวสรุปล่าง
+    const days = {};
+    const deduction = createEmptyColRecord();
+    let forfeitBooking = 0;
+    let firstDateDetected = null;
+    let populatedDays = 0;
+
+    const dataStartRow = headerRowIdx >= 0 ? headerRowIdx + 1 : 0;
+
+    for (let r = dataStartRow; r < rows.length; r++) {
+        const row = rows[r] || [];
+        const firstCellTxt = cleanTextForMatch(row[colIdxMap.date]);
+        const rowJoinedTxt = row.map(cleanTextForMatch).join(' ');
+
+        // ตรวจจับแถว หักยึดจอง (มักอยู่คอลัมน์ G แล้วค่าอยู่คอลัมน์ H ถัดไปทางขวา)
+        let foundForfeitInRow = false;
+        for (let c = 0; c < row.length - 1; c++) {
+            if (cleanTextForMatch(row[c]).includes('หักยึดจอง')) {
+                forfeitBooking = parseNonNegInt(row[c + 1]);
+                foundForfeitInRow = true;
+                break;
+            }
+        }
+        if (foundForfeitInRow) continue;
+
+        // ตรวจจับแถว ร้านค้าและเปลี่ยนสัญญา
+        if (firstCellTxt.includes('ร้านค้า') || firstCellTxt.includes('เปลี่ยนสัญญา') || rowJoinedTxt.includes('ร้านค้าและเปลี่ยนสัญญา')) {
+            DAILY_SUMMARY_COLS.forEach(col => {
+                deduction[col.key] = parseNonNegInt(row[colIdxMap[col.key]]);
+            });
+            continue;
+        }
+
+        // หยุดเมื่อเจอแถวสรุปที่ไม่ใช่รายวัน (เช่น "รวม", "เหลือ", "เข้า-ออก")
+        if (firstCellTxt === 'รวม' || firstCellTxt === 'เหลือ' || firstCellTxt.startsWith('เข้า')) {
+            continue;
+        }
+
+        // ตรวจจับแถววันที่ (1..31 หรือ D/M/YY)
+        let dayNum = null;
+        const dateCell = row[colIdxMap.date];
+        if (typeof dateCell === 'number' && dateCell >= 1 && dateCell <= 31 && Number.isInteger(dateCell)) {
+            dayNum = dateCell;
+        } else {
+            const parsedDate = parseDailyDateCell(dateCell);
+            if (parsedDate) {
+                dayNum = parsedDate.day;
+                if (!firstDateDetected && parsedDate.yearAD && parsedDate.monthNum) {
+                    firstDateDetected = `${parsedDate.yearAD}-${String(parsedDate.monthNum).padStart(2, '0')}`;
+                }
+            } else if (/^\d{1,2}$/.test(firstCellTxt)) {
+                const n = parseInt(firstCellTxt, 10);
+                if (n >= 1 && n <= 31) dayNum = n;
+            }
+        }
+
+        if (!dayNum || dayNum < 1 || dayNum > 31) continue;
+
+        const rec = createEmptyColRecord();
+        let hasValue = false;
+        DAILY_SUMMARY_COLS.forEach(col => {
+            const v = parseNonNegInt(row[colIdxMap[col.key]]);
+            rec[col.key] = v;
+            if (v > 0) hasValue = true;
+        });
+
+        if (hasValue) {
+            days[String(dayNum)] = rec;
+            populatedDays++;
+        }
+    }
+
+    const finalDetectedMonth = detectedYearMonth || firstDateDetected || null;
+    const targetYearMonth = finalDetectedMonth || fallbackYearMonth || getCurrentLocalYearMonth();
+
+    // กรณีทั้งชีตไม่มีตัวเลขเลยและไม่เจอ header ให้ข้าม
+    if (headerRowIdx < 0 && populatedDays === 0) {
+        return null;
+    }
+
+    return {
+        sheetName: String(sheetName || 'Sheet1'),
+        detectedYearMonth: finalDetectedMonth,
+        targetYearMonth,
+        days,
+        deduction,
+        forfeitBooking,
+        populatedDays
+    };
+}
+
+function handleDailySummaryFileSelect(event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+
+            const parsedSheets = [];
+            (workbook.SheetNames || []).forEach(sheetName => {
+                const ws = workbook.Sheets[sheetName];
+                const parsed = parseDailySummarySheet(ws, sheetName, _dailySummaryState.yearMonth);
+                if (parsed) {
+                    parsedSheets.push(parsed);
+                }
+            });
+
+            if (parsedSheets.length === 0) {
+                showToast('ไม่พบข้อมูล', 'ไม่พบโครงสร้างตารางสรุปยอดรายวันในไฟล์ที่เลือก', 'error');
+                return;
+            }
+
+            _dailyImportState.fileName = file.name;
+            _dailyImportState.sheets = parsedSheets;
+            _dailyImportState.selectedIdx = 0;
+            _dailyImportState.isImporting = false;
+
+            openDailySummaryImportModal();
+        } catch (err) {
+            console.error('[handleDailySummaryFileSelect]', err);
+            showToast('ข้อผิดพลาด', 'ไม่สามารถอ่านไฟล์ได้: ' + (err.message || 'ไฟล์ไม่ถูกต้อง'), 'error');
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function ensureDailySummaryImportModal() {
+    let modal = document.getElementById('ds_importModal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'ds_importModal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'ds_importModalTitle');
+    modal.className = 'fixed inset-0 bg-gray-900/60 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm';
+    modal.addEventListener('click', (ev) => {
+        if (ev.target === modal && !_dailyImportState.isImporting) {
+            closeDailySummaryImportModal();
+        }
+    });
+    modal.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden border border-gray-200 fade-in-up">
+            <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 border border-blue-100">
+                        <i class="fa-solid fa-file-import" aria-hidden="true"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="ds_importModalTitle" class="text-base font-bold text-gray-900 truncate">นำเข้าข้อมูลสรุปยอดรายวัน</h3>
+                        <p id="ds_importFileName" class="text-xs text-gray-500 truncate"></p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeDailySummaryImportModal()"
+                    class="w-8 h-8 rounded-lg hover:bg-gray-200 text-gray-500 flex items-center justify-center transition"
+                    aria-label="ปิดหน้าต่าง">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div id="ds_importModalBody" class="p-5 overflow-y-auto space-y-4"></div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    return modal;
+}
+
+function openDailySummaryImportModal() {
+    ensureDailySummaryImportModal();
+    renderDailySummaryImportModalBody();
+    const modal = document.getElementById('ds_importModal');
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeDailySummaryImportModal() {
+    if (_dailyImportState.isImporting) return;
+    const modal = document.getElementById('ds_importModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+function onDailyImportSheetChange(idx) {
+    _dailyImportState.selectedIdx = parseInt(idx, 10) || 0;
+    renderDailySummaryImportModalBody();
+}
+
+function onDailyImportMonthDropdownChange() {
+    const item = _dailyImportState.sheets[_dailyImportState.selectedIdx];
+    const mEl = document.getElementById('ds_impMonth');
+    const yEl = document.getElementById('ds_impYear');
+    if (!item || !mEl || !yEl) return;
+    const yearAD = parseInt(yEl.value, 10) - 543;
+    const monthStr = String(parseInt(mEl.value, 10)).padStart(2, '0');
+    item.targetYearMonth = `${yearAD}-${monthStr}`;
+    renderDailySummaryImportModalBody();
+}
+
+function renderDailySummaryImportModalBody() {
+    const fileEl = document.getElementById('ds_importFileName');
+    const bodyEl = document.getElementById('ds_importModalBody');
+    if (!bodyEl) return;
+
+    if (fileEl) fileEl.textContent = _dailyImportState.fileName;
+
+    const item = _dailyImportState.sheets[_dailyImportState.selectedIdx] || _dailyImportState.sheets[0];
+    if (!item) return;
+
+    const { monthIndex, yearBE } = parseYearMonthParts(item.targetYearMonth);
+    const totals = computeSummaryTotalsFromData(
+        item.targetYearMonth,
+        item.days,
+        item.deduction,
+        item.forfeitBooking
+    );
+
+    const nowBE = new Date().getFullYear() + 543;
+    const minBE = Math.min(nowBE - 6, yearBE - 1);
+    const maxBE = Math.max(nowBE + 2, yearBE + 1);
+    let yearOpts = '';
+    for (let y = minBE; y <= maxBE; y++) {
+        yearOpts += `<option value="${y}" ${y === yearBE ? 'selected' : ''}>พ.ศ. ${y}</option>`;
+    }
+    const monthOpts = THAI_MONTHS_FULL.map((m, idx) =>
+        `<option value="${idx + 1}" ${idx === monthIndex ? 'selected' : ''}>${m}</option>`
+    ).join('');
+
+    const sheetSelectHtml = _dailyImportState.sheets.length > 1 ? `
+        <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">เลือกแผ่นงาน (Sheet) จากไฟล์ (${_dailyImportState.sheets.length} ชีต)</label>
+            <select onchange="onDailyImportSheetChange(this.value)"
+                class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                ${_dailyImportState.sheets.map((s, idx) => {
+                    const p = s.detectedYearMonth ? parseYearMonthParts(s.targetYearMonth) : null;
+                    const monthBadge = p ? `${THAI_MONTHS_ABBR[p.monthIndex]} ${p.yearBE}` : 'ไม่ระบุเดือน';
+                    return `<option value="${idx}" ${idx === _dailyImportState.selectedIdx ? 'selected' : ''}>${escapeHtml(s.sheetName)} (${monthBadge} • ${s.populatedDays} วัน)</option>`;
+                }).join('')}
+            </select>
+        </div>
+    ` : '';
+
+    const multiReadySheets = _dailyImportState.sheets.filter(s => s.detectedYearMonth && s.populatedDays > 0);
+    const inOutColor = totals.inOutDiff >= 0 ? 'text-emerald-700' : 'text-red-600';
+    const netColor = totals.netTotal >= 0 ? 'text-emerald-700' : 'text-red-600';
+
+    bodyEl.innerHTML = `
+        ${sheetSelectHtml}
+
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-semibold text-gray-700">บันทึกเข้าเดือน / ปีของโครงการ <span class="text-emerald-600">${escapeHtml(STATE.currentProject || '')}</span></label>
+                ${item.detectedYearMonth
+                    ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">ตรวจจับเดือนอัตโนมัติ</span>'
+                    : '<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">โปรดยืนยันเดือน</span>'}
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <select id="ds_impMonth" onchange="onDailyImportMonthDropdownChange()"
+                    class="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    ${monthOpts}
+                </select>
+                <select id="ds_impYear" onchange="onDailyImportMonthDropdownChange()"
+                    class="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    ${yearOpts}
+                </select>
+            </div>
+        </div>
+
+        <!-- Preview Summary -->
+        <div class="border border-gray-200 rounded-xl p-3.5 space-y-3 bg-white">
+            <div class="flex items-center justify-between text-xs text-gray-600">
+                <span>พบข้อมูลรายวัน: <strong class="text-gray-900">${item.populatedDays} วัน</strong> (ยอดรวมทุกช่อง ${totals.grandTotal})</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                <div class="bg-gray-50 rounded-lg p-2 border border-gray-100">
+                    <div class="text-[11px] text-gray-500">ยอดเข้า</div>
+                    <div class="text-base font-bold text-gray-900">${totals.moveInTotal}</div>
+                </div>
+                <div class="bg-gray-50 rounded-lg p-2 border border-gray-100">
+                    <div class="text-[11px] text-gray-500">ยอดออก</div>
+                    <div class="text-base font-bold text-red-600">${totals.moveOutTotal}</div>
+                </div>
+                <div class="bg-gray-50 rounded-lg p-2 border border-gray-100">
+                    <div class="text-[11px] text-gray-500">เข้า - ออก</div>
+                    <div class="text-base font-bold ${inOutColor}">${totals.inOutDiff}</div>
+                </div>
+                <div class="bg-gray-50 rounded-lg p-2 border border-gray-100">
+                    <div class="text-[11px] text-gray-500">รวมสุทธิ</div>
+                    <div class="text-base font-bold ${netColor}">${totals.netTotal}</div>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 pt-1 border-t border-gray-100">
+                <span>หักร้านค้าและเปลี่ยนสัญญา: <strong class="text-gray-800">${totals.deductionSum}</strong></span>
+                <span>หักยึดจอง: <strong class="text-gray-800">${totals.forfeitBooking}</strong></span>
+            </div>
+        </div>
+
+        <div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 flex items-start gap-2">
+            <i class="fa-solid fa-circle-info mt-0.5 flex-shrink-0" aria-hidden="true"></i>
+            <span>การบันทึกจะเขียนทับข้อมูลเดิมของเดือนเป้าหมายที่เลือก (แนะนำให้กด "ใส่ลงตาราง" หากต้องการตรวจสอบตัวเลขก่อนบันทึก)</span>
+        </div>
+
+        <div class="flex flex-col gap-2 pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" onclick="applyImportedSheetToEditor()"
+                    class="px-4 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-sm font-semibold transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                    <span>ใส่ลงตาราง (ตรวจก่อน)</span>
+                </button>
+                <button type="button" id="ds_impSaveOneBtn" onclick="saveImportedSheetDirectly()"
+                    class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+                    <span>นำเข้าและบันทึกทันที</span>
+                </button>
+            </div>
+            ${multiReadySheets.length >= 2 ? `
+                <button type="button" id="ds_impSaveAllBtn" onclick="saveAllImportedSheetsDirectly()"
+                    class="w-full px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                    <span>นำเข้าและบันทึกทั้งหมด (${multiReadySheets.length} เดือนพร้อมกัน)</span>
+                </button>
+            ` : ''}
+        </div>
+    `;
+}
+
+function applyImportedSheetToEditor() {
+    const item = _dailyImportState.sheets[_dailyImportState.selectedIdx];
+    if (!item || !STATE.currentProject) return;
+
+    const targetMonth = item.targetYearMonth;
+    const { daysCount } = parseYearMonthParts(targetMonth);
+    const maxDay = getDaysInMonthAD(parseYearMonthParts(targetMonth).yearAD, parseYearMonthParts(targetMonth).monthIndex);
+
+    const filteredDays = {};
+    Object.keys(item.days || {}).forEach(k => {
+        const d = parseInt(k, 10);
+        if (d >= 1 && d <= maxDay) {
+            filteredDays[String(d)] = normalizeColRecord(item.days[k]);
+        }
+    });
+
+    _dailySummaryState.project = STATE.currentProject;
+    _dailySummaryState.yearMonth = targetMonth;
+    _dailySummaryState.days = filteredDays;
+    _dailySummaryState.deduction = normalizeColRecord(item.deduction);
+    _dailySummaryState.forfeitBooking = parseNonNegInt(item.forfeitBooking);
+    _dailySummaryState.isDirty = true;
+
+    closeDailySummaryImportModal();
+    paintDailySummaryView();
+    showToast('นำเข้าลงตารางแล้ว', 'ตรวจสอบความถูกต้องแล้วกด "บันทึกข้อมูล" เพื่อจัดเก็บ', 'success');
+}
+
+async function saveImportedSheetDirectly() {
+    const item = _dailyImportState.sheets[_dailyImportState.selectedIdx];
+    if (!item || !STATE.currentProject || _dailyImportState.isImporting) return;
+
+    _dailyImportState.isImporting = true;
+    const btn = document.getElementById('ds_impSaveOneBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>กำลังบันทึก...</span>';
+    }
+
+    try {
+        const userName = (STATE.user && (STATE.user.name || STATE.user.username)) || 'User';
+        const res = await callApi('saveDailySummary', {
+            project: STATE.currentProject,
+            yearMonth: item.targetYearMonth,
+            summaryData: {
+                days: item.days || {},
+                deduction: item.deduction || {},
+                forfeitBooking: parseNonNegInt(item.forfeitBooking)
+            },
+            user: userName
+        }, { silent: true });
+
+        if (res && res.success) {
+            _dailyImportState.isImporting = false;
+            closeDailySummaryImportModal();
+            showToast('สำเร็จ', `นำเข้าและบันทึกเดือน ${item.targetYearMonth} เรียบร้อยแล้ว`, 'success');
+            await renderDailySummary(item.targetYearMonth);
+        } else {
+            showToast('ข้อผิดพลาด', (res && res.message) || 'นำเข้าไม่สำเร็จ', 'error');
+        }
+    } catch (e) {
+        console.error('[saveImportedSheetDirectly]', e);
+        showToast('ข้อผิดพลาด', e.message || 'นำเข้าไม่สำเร็จ', 'error');
+    } finally {
+        _dailyImportState.isImporting = false;
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i><span>นำเข้าและบันทึกทันที</span>';
+        }
+    }
+}
+
+async function saveAllImportedSheetsDirectly() {
+    if (!STATE.currentProject || _dailyImportState.isImporting) return;
+    const targets = _dailyImportState.sheets.filter(s => s.detectedYearMonth && s.populatedDays > 0);
+    if (targets.length === 0) return;
+
+    _dailyImportState.isImporting = true;
+    const btn = document.getElementById('ds_impSaveAllBtn');
+    const userName = (STATE.user && (STATE.user.name || STATE.user.username)) || 'User';
+    let savedCount = 0;
+    let lastMonth = _dailySummaryState.yearMonth;
+
+    try {
+        for (let i = 0; i < targets.length; i++) {
+            const item = targets[i];
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>กำลังบันทึก (${i + 1}/${targets.length})...</span>`;
+            }
+            const res = await callApi('saveDailySummary', {
+                project: STATE.currentProject,
+                yearMonth: item.targetYearMonth,
+                summaryData: {
+                    days: item.days || {},
+                    deduction: item.deduction || {},
+                    forfeitBooking: parseNonNegInt(item.forfeitBooking)
+                },
+                user: userName
+            }, { silent: true });
+
+            if (res && res.success) {
+                savedCount++;
+                lastMonth = item.targetYearMonth;
+            }
+        }
+
+        _dailyImportState.isImporting = false;
+        closeDailySummaryImportModal();
+        showToast('สำเร็จ', `นำเข้าและบันทึกข้อมูลทั้งหมด ${savedCount}/${targets.length} เดือนเรียบร้อยแล้ว`, 'success');
+        await renderDailySummary(lastMonth);
+    } catch (e) {
+        console.error('[saveAllImportedSheetsDirectly]', e);
+        showToast('ข้อผิดพลาด', e.message || 'เกิดข้อผิดพลาดระหว่างนำเข้า', 'error');
+    } finally {
+        _dailyImportState.isImporting = false;
+    }
+}
+
 window.renderDailySummary = renderDailySummary;
 window.handleChangeDailySummaryMonth = handleChangeDailySummaryMonth;
 window.handleDailySummaryDropdownChange = handleDailySummaryDropdownChange;
@@ -815,3 +1451,11 @@ window.onDailySummaryCellBlur = onDailySummaryCellBlur;
 window.onDailySummaryKeyDown = onDailySummaryKeyDown;
 window.saveDailySummary = saveDailySummary;
 window.exportDailySummaryExcel = exportDailySummaryExcel;
+window.triggerDailySummaryImport = triggerDailySummaryImport;
+window.handleDailySummaryFileSelect = handleDailySummaryFileSelect;
+window.closeDailySummaryImportModal = closeDailySummaryImportModal;
+window.onDailyImportSheetChange = onDailyImportSheetChange;
+window.onDailyImportMonthDropdownChange = onDailyImportMonthDropdownChange;
+window.applyImportedSheetToEditor = applyImportedSheetToEditor;
+window.saveImportedSheetDirectly = saveImportedSheetDirectly;
+window.saveAllImportedSheetsDirectly = saveAllImportedSheetsDirectly;
