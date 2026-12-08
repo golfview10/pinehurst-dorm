@@ -288,12 +288,10 @@
                 `;
             }
 
-            // Show only room types that actually exist on rooms in this project
-            const allTypeNames = [...new Set(
-                (STATE.data || [])
-                    .map(item => (item.roomType ? item.roomType.toString().trim() : 'Standard'))
-                    .filter(Boolean)
-            )].sort();
+            const definedTypes = STATE.projectRoomTypes || [];
+            const definedNames = definedTypes.map(rt => String(rt.name || '').trim()).filter(Boolean);
+            const dataNames = [...new Set((STATE.data || []).map(item => (item.roomType ? item.roomType.toString().trim() : 'Standard')).filter(Boolean))];
+            const allTypeNames = [...new Set([...definedNames, ...dataNames])].sort();
 
             // Build category groups
             const categoryMap = new Map(); // category -> [{name, price, detail, count}]
@@ -352,9 +350,9 @@
                             </div>
                         </div>`;
                     } else {
-                        // Multi-type category — grouped card
+                        // Multi-type category — grouped card (auto height to display all room types without clipping)
                         typeHtml += `
-                        <div class="bg-white p-4 md:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:border-indigo-200 transition-all duration-300 h-full md:min-h-[220px] md:max-h-[280px] relative overflow-hidden group">
+                        <div class="bg-white p-4 md:p-5 rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-gray-100 flex flex-col hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:border-indigo-200 transition-all duration-300 h-full relative overflow-hidden group">
                             <div class="absolute -right-12 -top-12 w-40 h-40 bg-indigo-500 opacity-[0.03] group-hover:opacity-[0.08] rounded-full blur-2xl transition-opacity duration-500 pointer-events-none"></div>
                             
                             <div class="flex justify-between items-center mb-3 z-10 relative shrink-0 pb-2.5 border-b border-gray-100">
@@ -373,7 +371,7 @@
                                 </div>
                             </div>
                             
-                            <div class="flex-1 md:overflow-y-auto md:pr-1 space-y-2 scrollbar-hide z-10 relative">
+                            <div class="flex-1 space-y-2 z-10 relative">
                                 ${types.map(t => `
                                 <div onclick="renderAvailableRoomsByType('${t.name.replace(/'/g, "\\'")}')" class="cursor-pointer p-2.5 rounded-xl bg-gray-50/80 border border-gray-100 hover:border-indigo-200 hover:bg-indigo-50/40 transition-all group/sub flex items-center justify-between gap-2">
                                     <div class="min-w-0 flex-1">
