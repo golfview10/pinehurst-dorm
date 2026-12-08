@@ -288,17 +288,22 @@
                 `;
             }
 
-            const definedTypes = STATE.projectRoomTypes;
-            const definedNames = definedTypes.map(rt => rt.name);
-            const dataNames = [...new Set(STATE.data.map(item => item.roomType || 'Standard'))];
-            const allTypeNames = [...new Set([...definedNames, ...dataNames])].sort();
+            // Show only room types that actually exist on rooms in this project
+            const allTypeNames = [...new Set(
+                (STATE.data || [])
+                    .map(item => (item.roomType ? item.roomType.toString().trim() : 'Standard'))
+                    .filter(Boolean)
+            )].sort();
 
             // Build category groups
             const categoryMap = new Map(); // category -> [{name, price, detail, count}]
             allTypeNames.forEach(t => {
-                const meta = STATE.projectRoomTypes.find(rt => rt.name === t) || { price: '-', detail: '', color: 'gray', category: t };
+                const meta = (STATE.projectRoomTypes || []).find(rt => String(rt.name || '').trim() === t) || { price: '-', detail: '', color: 'gray', category: t };
                 const cat = meta.category || t;
-                const count = STATE.data.filter(r => (r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status) && (r.roomType || 'Standard') === t).length;
+                const count = (STATE.data || []).filter(r =>
+                    (r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status) &&
+                    ((r.roomType ? r.roomType.toString().trim() : 'Standard') === t)
+                ).length;
                 if (!categoryMap.has(cat)) categoryMap.set(cat, []);
                 categoryMap.get(cat).push({ name: t, price: meta.price, detail: meta.detail, color: meta.color, count });
             });
