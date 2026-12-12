@@ -184,13 +184,7 @@ function formatThaiTimestamp(isoStr) {
     if (!isoStr) return '';
     const d = new Date(isoStr);
     if (isNaN(d.getTime())) return '';
-    return d.toLocaleString('th-TH', {
-        day: 'numeric',
-        month: 'short',
-        year: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit'
-    });
+    return formatThaiShortDateTime(d);
 }
 
 async function renderDailySummary(yearMonth = null) {

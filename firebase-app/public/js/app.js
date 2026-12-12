@@ -745,8 +745,7 @@ window.SafeStorage = {
             }
 
             container.innerHTML = log.map(n => {
-                const date = new Date(n.timestamp);
-                const timeStr = `${date.toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: '2-digit' })} ${date.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
+                const timeStr = formatThaiShortDateTime(n.timestamp);
                 return `
                     <div class="px-4 py-3 ${n.read ? 'bg-white' : 'bg-orange-50'} hover:bg-gray-50 transition cursor-pointer" onclick="const idx='${STATE.data.find(r=>r.roomNo===n.roomNo)?.rowIndex}'; if(idx && idx!=='undefined') openModal(idx); else showToast('Error', 'ไม่พบข้อมูลห้องนี้ (อาจถูกลบไปแล้ว)', 'error');">
                         <div class="flex items-start gap-3">
@@ -1313,6 +1312,7 @@ window.SafeStorage = {
                 </div>
             `;
             document.getElementById('mainContent').innerHTML = html;
+            if (typeof initThaiDateInputs === 'function') initThaiDateInputs(document.getElementById('mainContent'));
             fetchAndRenderLogs();
         }
 

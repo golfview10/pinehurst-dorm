@@ -3373,13 +3373,10 @@ function formatRecycleDateTimeThai(timestampOrMillis) {
         date = new Date(timestampOrMillis);
     }
     if (isNaN(date.getTime())) return '-';
-    const day = date.getDate();
-    const monthNames = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-    const month = monthNames[date.getMonth()];
-    const year = date.getFullYear() + 543;
+    const datePart = formatThaiShortDate(date);
     const hours = String(date.getHours()).padStart(2, '0');
     const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${day} ${month} ${year} เวลา ${hours}:${minutes} น.`;
+    return `${datePart} เวลา ${hours}:${minutes} น.`;
 }
 
 function renderRecycleBinRoomsList() {
@@ -4273,7 +4270,7 @@ function runCsvValidationAndPreview() {
                 } else {
                     updatePayload.moveInDate = normalizedDate;
                     if (normalizedDate !== (existing.moveInDate || '')) {
-                        changes.push({ field: 'วันที่', old: existing.moveInDate || '-', new: normalizedDate });
+                        changes.push({ field: 'วันที่', old: existing.moveInDate ? formatThaiShortDate(existing.moveInDate) : '-', new: formatThaiShortDate(normalizedDate) });
                     }
                 }
             }
@@ -4614,15 +4611,11 @@ function renderRollbackSnapshotsList() {
 
     const nowMs = Date.now();
     container.innerHTML = snapshots.map(snap => {
-        const createdDate = snap.createdAtMs ? new Date(snap.createdAtMs).toLocaleString('th-TH', {
-            year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-        }) : '-';
+        const createdDate = snap.createdAtMs ? formatThaiShortDateTime(snap.createdAtMs) : '-';
         const daysLeft = snap.expiresAtMs ? Math.max(0, Math.ceil((snap.expiresAtMs - nowMs) / (24 * 60 * 60 * 1000))) : 30;
         const isPreRollback = snap.type === 'pre_rollback';
         const isRestored = snap.status === 'restored';
-        const restoredDate = snap.restoredAtMs ? new Date(snap.restoredAtMs).toLocaleString('th-TH', {
-            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-        }) : '';
+        const restoredDate = snap.restoredAtMs ? formatThaiShortDateTime(snap.restoredAtMs) : '';
         const lastModeText = snap.lastRestoreMode === 'full_room' ? 'คืนทั้งหมด' : snap.lastRestoreMode === 'fields_only' ? 'คืนเฉพาะคอลัมน์' : '';
         const bldgList = Array.isArray(snap.affectedBuildings) ? snap.affectedBuildings.join(', ') : '-';
 
@@ -4781,9 +4774,7 @@ function openRollbackConfirmModal(snapshotId) {
     const existingModal = document.getElementById('rollbackConfirmModal');
     if (existingModal) existingModal.remove();
 
-    const createdDate = snap.createdAtMs ? new Date(snap.createdAtMs).toLocaleString('th-TH', {
-        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-    }) : '-';
+    const createdDate = snap.createdAtMs ? formatThaiShortDateTime(snap.createdAtMs) : '-';
     const fieldLabels = formatFieldLabels(snap.selectedFields);
 
     const modalHtml = `

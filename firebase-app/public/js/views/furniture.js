@@ -269,6 +269,7 @@
             `;
             cleanupModals();
             document.body.insertAdjacentHTML('beforeend', modalHtml);
+            if (typeof initThaiDateInputs === 'function') initThaiDateInputs(document.getElementById('returnedInStockReportModal'));
         }
 
         window.retStockReportData = [];
@@ -354,8 +355,7 @@
             document.getElementById('ret_stock_export_btns').classList.remove('hidden');
 
             const tbody = filteredLogs.map(l => {
-                const date = new Date(l.timestamp);
-                const dateStr = date.toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+                const dateStr = formatThaiShortDateTime(l.timestamp);
                 const remarkHistoryCount = (l.remarkHistory && Array.isArray(l.remarkHistory)) ? l.remarkHistory.length : 0;
                 const hasRemark = Boolean(l.remark && l.remark.trim());
                 return `
@@ -420,8 +420,7 @@
             if (type === 'excel') {
                 const headers = ['วันที่-เวลา', 'ห้อง/ตึก', 'รายการเฟอร์นิเจอร์', 'จำนวน', 'ผู้ดำเนินการ', 'หมายเหตุ'];
                 const rows = window.retStockReportData.map(l => {
-                    const date = new Date(l.timestamp);
-                    const dateStr = date.toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+                    const dateStr = formatThaiShortDateTime(l.timestamp);
                     return [
                         dateStr,
                         l.roomNo || l.building || '-',
@@ -441,7 +440,7 @@
                 let content = `
                 <div id="pdf-container" style="padding: 15px; font-family: 'Sarabun', sans-serif; background: white; width: 100%; box-sizing: border-box;">
                     <h2 style="text-align:center; font-size: 20px; font-weight: bold; margin:0; padding:0;">รายงานยอดคืนเครื่องใช้ไฟฟ้า (${modeText})</h2>
-                    <p style="text-align:center; font-size: 13px; color: #4b5563; margin: 10px 0 20px 0;">โครงการ: ${STATE.currentProject} &nbsp;|&nbsp; วันที่ออกรายงาน: ${new Date().toLocaleDateString('th-TH')}</p>
+                    <p style="text-align:center; font-size: 13px; color: #4b5563; margin: 10px 0 20px 0;">โครงการ: ${STATE.currentProject} &nbsp;|&nbsp; วันที่ออกรายงาน: ${formatThaiShortDate(new Date())}</p>
                     <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
                         <thead style="display: table-header-group;">
                             <tr style="background-color: #f3f4f6;">
@@ -457,8 +456,7 @@
 
                 window.retStockReportData.forEach((l, index) => {
                     const bg = index % 2 === 0 ? '#ffffff' : '#f9fafb';
-                    const date = new Date(l.timestamp);
-                    const dateStr = date.toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+                    const dateStr = formatThaiShortDateTime(l.timestamp);
                     
                     content += `<tr style="background-color: ${bg}; page-break-inside: avoid;">
                         <td style="border: 1px solid #d1d5db; padding: 6px 8px; text-align: center;">${dateStr}</td>
@@ -556,7 +554,7 @@
 
             const tbody = logs.map(l => {
                 const date = new Date(l.timestamp);
-                const datePart = date.toLocaleDateString('th-TH', { year: '2-digit', month: 'short', day: 'numeric' });
+                const datePart = formatThaiShortDate(date);
                 const timePart = date.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
                 const qtyToDisplay = l.displayQuantity !== undefined ? l.displayQuantity : (l.quantity || 1);
                 
@@ -815,7 +813,7 @@
 
                 const historyReversed = [...history].reverse();
                 const timelineHtml = historyReversed.map((h, i) => {
-                    const dateStr = h.editedAt ? new Date(h.editedAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+                    const dateStr = h.editedAt ? formatThaiShortDateTime(h.editedAt) : '-';
                     const revisionNum = history.length - i;
                     return `
                         <div class="relative pl-6 pb-6 border-l-2 border-indigo-200 last:border-l-0 last:pb-0">

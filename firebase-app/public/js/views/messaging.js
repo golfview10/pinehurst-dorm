@@ -1107,9 +1107,7 @@ function formatMessageTimestamp(timestamp) {
         return `เมื่อวาน`;
     }
 
-    const d = date.getDate();
-    const m = date.getMonth() + 1;
-    return `${d}/${m}`;
+    return formatThaiShortDate(date);
 }
 
 /**
@@ -1133,8 +1131,7 @@ function formatMessageDateGroup(timestamp) {
     yesterday.setDate(now.getDate() - 1);
     if (date.toDateString() === yesterday.toDateString()) return 'เมื่อวาน';
 
-    const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    return `${date.getDate()} ${thaiMonths[date.getMonth()]} ${date.getFullYear() + 543}`;
+    return formatThaiShortDate(date);
 }
 
 /**

@@ -1210,7 +1210,7 @@
                 } else {
                     contentHtml = `<div class="space-y-3 p-4">`;
                     history.forEach(item => {
-                        const dateStr = item.timestamp ? new Date(item.timestamp).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+                        const dateStr = item.timestamp ? formatThaiShortDateTime(item.timestamp) : '-';
                         const isAdd = item.action === 'add';
                         const iconClass = isAdd ? 'fa-plus' : 'fa-arrow-right-from-bracket';
                         const colorClass = isAdd ? 'emerald' : 'red';

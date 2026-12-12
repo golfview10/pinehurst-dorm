@@ -909,3 +909,106 @@ html.dark .type-standard {
     background: #334155;
     color: #cbd5e1;
 }
+
+/* Thai Short Date Input Overlay (DD-ธ.ค.-YYYY display while preserving native ISO YYYY-MM-DD value & calendar picker) */
+.thai-date-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 160px;
+    max-width: 100%;
+}
+
+.thai-date-wrap.thai-date-full {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
+
+input[type="date"].thai-date-input,
+html.dark .thai-date-wrap input[type="date"].thai-date-input,
+html.dark .thai-date-wrap > input[type="date"].thai-date-input[data-thai-date-enhanced="1"] {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    min-width: 160px;
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    caret-color: transparent !important;
+    cursor: pointer;
+}
+
+.thai-date-wrap.thai-date-full input[type="date"].thai-date-input,
+html.dark .thai-date-wrap.thai-date-full input[type="date"].thai-date-input {
+    min-width: 0;
+}
+
+html.dark input[type="date"].thai-date-input {
+    color-scheme: dark;
+}
+
+input[type="date"].thai-date-input::-webkit-datetime-edit,
+input[type="date"].thai-date-input::-webkit-datetime-edit-fields-wrapper,
+input[type="date"].thai-date-input::-webkit-datetime-edit-text,
+input[type="date"].thai-date-input::-webkit-datetime-edit-month-field,
+input[type="date"].thai-date-input::-webkit-datetime-edit-day-field,
+input[type="date"].thai-date-input::-webkit-datetime-edit-year-field {
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    user-select: none;
+}
+
+input[type="date"].thai-date-input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.thai-date-display {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.thai-date-display-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.thai-date-display.is-empty .thai-date-display-text {
+    color: #94a3b8;
+}
+
+.thai-date-display-icon {
+    flex-shrink: 0;
+    font-size: 0.875rem;
+    color: #64748b;
+}
+
+html.dark .thai-date-display {
+    color: var(--text-main) !important;
+}
+
+html.dark .thai-date-display.is-empty .thai-date-display-text {
+    color: #64748b !important;
+}
+
+html.dark .thai-date-display-icon {
+    color: #94a3b8 !important;
+}

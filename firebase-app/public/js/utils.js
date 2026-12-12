@@ -72,14 +72,175 @@ function parseRoomInfo(roomNo) {
 }
 
 // --- Helpers ---
-function formatDateThai(dateStr) {
-    if (!dateStr || dateStr === '-') return '-';
-    const parts = dateStr.split('-');
-    if (parts.length === 3) {
-        const year = parseInt(parts[0]) + 543;
-        return `${parts[2]}/${parts[1]}/${year}`;
+const THAI_SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+function isDateObject(val) {
+    return Object.prototype.toString.call(val) === '[object Date]';
+}
+
+function parseDateValue(val) {
+    if (val === null || val === undefined || val === '' || val === '-') return null;
+    if (isDateObject(val)) {
+        return isNaN(val.getTime()) ? null : val;
     }
-    return dateStr;
+    if (typeof val === 'number') {
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof val === 'object') {
+        if (typeof val.toDate === 'function') {
+            const d = val.toDate();
+            return isNaN(d.getTime()) ? null : d;
+        }
+        if (typeof val.seconds === 'number') {
+            const d = new Date(val.seconds * 1000);
+            return isNaN(d.getTime()) ? null : d;
+        }
+    }
+    if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (!trimmed || trimmed === '-') return null;
+        // Exact YYYY-MM-DD: parse as local date parts to avoid UTC timezone shift
+        const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+        if (isoDateMatch) {
+            const year = parseInt(isoDateMatch[1], 10);
+            const month = parseInt(isoDateMatch[2], 10);
+            const day = parseInt(isoDateMatch[3], 10);
+            if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                return { year, month, day, hasTime: false };
+            }
+            return null;
+        }
+        const d = new Date(trimmed);
+        return isNaN(d.getTime()) ? null : d;
+    }
+    return null;
+}
+
+function formatThaiShortDate(val) {
+    if (val === null || val === undefined || val === '' || val === '-') return '-';
+    const parsed = parseDateValue(val);
+    if (!parsed) return typeof val === 'string' ? val : '-';
+    if (isDateObject(parsed)) {
+        const dd = String(parsed.getDate()).padStart(2, '0');
+        const mm = THAI_SHORT_MONTHS[parsed.getMonth()];
+        const yyyy = parsed.getFullYear();
+        return `${dd}-${mm}-${yyyy}`;
+    }
+    const dd = String(parsed.day).padStart(2, '0');
+    const mm = THAI_SHORT_MONTHS[parsed.month - 1];
+    return `${dd}-${mm}-${parsed.year}`;
+}
+
+function formatThaiShortDateTime(val) {
+    if (val === null || val === undefined || val === '' || val === '-') return '-';
+    const parsed = parseDateValue(val);
+    if (!parsed) return typeof val === 'string' ? val : '-';
+    if (isDateObject(parsed)) {
+        const datePart = formatThaiShortDate(parsed);
+        const hh = String(parsed.getHours()).padStart(2, '0');
+        const min = String(parsed.getMinutes()).padStart(2, '0');
+        return `${datePart} ${hh}:${min}`;
+    }
+    return formatThaiShortDate(val);
+}
+
+function formatDateThai(dateStr) {
+    return formatThaiShortDate(dateStr);
+}
+
+function syncThaiDateDisplay(input) {
+    if (!input) return;
+    const wrap = input.closest('.thai-date-wrap');
+    if (!wrap) return;
+    const displayEl = wrap.querySelector('.thai-date-display');
+    const textEl = wrap.querySelector('.thai-date-display-text');
+    if (!displayEl || !textEl) return;
+    const val = input.value;
+    if (val) {
+        textEl.textContent = formatThaiShortDate(val);
+        displayEl.classList.remove('is-empty');
+    } else {
+        textEl.textContent = input.dataset.placeholder || 'วว-ดดด-ปปปป';
+        displayEl.classList.add('is-empty');
+    }
+}
+
+function enhanceThaiDateInput(input) {
+    if (!input || input.tagName !== 'INPUT' || input.type !== 'date') return;
+    if (input.dataset.thaiDateEnhanced === '1') {
+        syncThaiDateDisplay(input);
+        return;
+    }
+    input.dataset.thaiDateEnhanced = '1';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'thai-date-wrap';
+    if (input.classList.contains('w-full') || input.classList.contains('input-field')) {
+        wrap.classList.add('thai-date-full');
+    }
+
+    input.classList.add('thai-date-input');
+    const parent = input.parentNode;
+    if (parent) {
+        parent.insertBefore(wrap, input);
+        wrap.appendChild(input);
+    }
+
+    const display = document.createElement('span');
+    display.className = 'thai-date-display';
+    display.setAttribute('aria-hidden', 'true');
+    display.innerHTML = '<span class="thai-date-display-text"></span><i class="fa-regular fa-calendar thai-date-display-icon"></i>';
+    wrap.appendChild(display);
+
+    // Intercept programmatic .value = '...' assignments so visual display stays in sync
+    const valueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    if (valueDesc && valueDesc.get && valueDesc.set) {
+        Object.defineProperty(input, 'value', {
+            configurable: true,
+            get() {
+                return valueDesc.get.call(this);
+            },
+            set(newVal) {
+                valueDesc.set.call(this, newVal);
+                syncThaiDateDisplay(this);
+            }
+        });
+    }
+
+    input.addEventListener('input', () => syncThaiDateDisplay(input));
+    input.addEventListener('change', () => syncThaiDateDisplay(input));
+
+    if (/firefox/i.test(navigator.userAgent) && typeof input.showPicker === 'function') {
+        input.addEventListener('click', () => {
+            try { input.showPicker(); } catch (_) {}
+        });
+    }
+
+    syncThaiDateDisplay(input);
+}
+
+function initThaiDateInputs(root = document) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('input[type="date"]').forEach(enhanceThaiDateInput);
+}
+
+function syncThaiDateInput(elOrId) {
+    const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+    if (el) syncThaiDateDisplay(el);
+}
+
+window.formatThaiShortDate = formatThaiShortDate;
+window.formatThaiShortDateTime = formatThaiShortDateTime;
+window.initThaiDateInputs = initThaiDateInputs;
+window.syncThaiDateInput = syncThaiDateInput;
+
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => initThaiDateInputs(document));
+    } else {
+        initThaiDateInputs(document);
+    }
 }
 
 function showLoading(l, text = 'กำลังประมวลผล...', subText = '') {
@@ -393,7 +554,7 @@ function exportPDFFile(data, bldg, statusFilters, dateSub = '') {
     if (dateSub) {
         subtitle += ` &nbsp;|&nbsp; ${dateSub}`;
     }
-    subtitle += ` &nbsp;|&nbsp; วันที่ออกรายงาน: ${new Date().toLocaleDateString('th-TH')}`;
+    subtitle += ` &nbsp;|&nbsp; วันที่ออกรายงาน: ${formatThaiShortDate(new Date())}`;
 
     let content = `
             <div id="pdf-container" style="padding: 15px; font-family: 'Sarabun', sans-serif; background: white; width: 100%; box-sizing: border-box;">
