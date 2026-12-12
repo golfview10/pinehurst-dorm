@@ -235,6 +235,45 @@ window.formatThaiShortDateTime = formatThaiShortDateTime;
 window.initThaiDateInputs = initThaiDateInputs;
 window.syncThaiDateInput = syncThaiDateInput;
 
+// --- Linked Room Group Helpers ---
+function isLinkedRoom(room) {
+    return Boolean(room && room.linkGroupId && Array.isArray(room.linkMembers) && room.linkMembers.length >= 2);
+}
+
+function isSecondaryLinkedRoom(room) {
+    return Boolean(isLinkedRoom(room) && room.linkRole === 'secondary');
+}
+
+function getCountableRooms(rooms) {
+    const list = Array.isArray(rooms) ? rooms : (typeof STATE !== 'undefined' && Array.isArray(STATE.data) ? STATE.data : []);
+    return list.filter(r => !isSecondaryLinkedRoom(r));
+}
+
+function getRoomDisplayLabel(room, sep = ' + ') {
+    if (!room) return '';
+    if (isLinkedRoom(room)) {
+        return room.linkMembers.join(sep);
+    }
+    return room.roomNo || '';
+}
+
+function getCanonicalRoomNo(roomNo, rooms) {
+    if (!roomNo) return roomNo;
+    const list = Array.isArray(rooms) ? rooms : (typeof STATE !== 'undefined' && Array.isArray(STATE.data) ? STATE.data : []);
+    const target = list.find(r => r && r.roomNo === roomNo);
+    if (!target || !isLinkedRoom(target)) return roomNo;
+    if (target.linkRole === 'primary') return target.roomNo;
+    const primary = list.find(r => r && r.linkGroupId === target.linkGroupId && r.linkRole === 'primary');
+    if (primary && primary.roomNo) return primary.roomNo;
+    return target.linkMembers[0] || roomNo;
+}
+
+window.isLinkedRoom = isLinkedRoom;
+window.isSecondaryLinkedRoom = isSecondaryLinkedRoom;
+window.getCountableRooms = getCountableRooms;
+window.getRoomDisplayLabel = getRoomDisplayLabel;
+window.getCanonicalRoomNo = getCanonicalRoomNo;
+
 if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => initThaiDateInputs(document));
@@ -362,7 +401,7 @@ function confirmExport(type) {
     const floorFilter = document.getElementById('rpt_floor').value;
     const dateMode = document.getElementById('rpt_date_mode') ? document.getElementById('rpt_date_mode').value : 'all';
 
-    let filtered = STATE.data.filter(item => {
+    let filtered = getCountableRooms(STATE.data).filter(item => {
         let s = item.status || 'ห้องว่าง';
         if (s === 'ว่าง') s = 'ห้องว่าง';
         let t = item.roomType || 'Standard';
@@ -516,7 +555,7 @@ function exportExcelFile(data, bldg, statusFilters, dateSub = '') {
     const exportData = data.map((d, idx) => {
         const row = {
             "ลำดับ": idx + 1,
-            "เลขห้อง": d.roomNo,
+            "เลขห้อง": getRoomDisplayLabel(d),
             "ประเภท": d.roomType,
             "สถานะ": d.status
         };
@@ -577,7 +616,7 @@ function exportPDFFile(data, bldg, statusFilters, dateSub = '') {
         const bg = index % 2 === 0 ? '#ffffff' : '#f9fafb';
         content += `<tr style="background-color: ${bg}; page-break-inside: avoid;">
                     <td style="border: 1px solid #d1d5db; padding: 6px 8px; text-align: center;">${index + 1}</td>
-                    <td style="border: 1px solid #d1d5db; padding: 6px 8px; font-weight: bold;">${d.roomNo}</td>
+                    <td style="border: 1px solid #d1d5db; padding: 6px 8px; font-weight: bold;">${getRoomDisplayLabel(d)}</td>
                     <td style="border: 1px solid #d1d5db; padding: 6px 8px;">${d.roomType || 'Standard'}</td>
                     <td style="border: 1px solid #d1d5db; padding: 6px 8px; text-align: center;">${d.status}</td>
                     ${config.showDate ? `<td style="border: 1px solid #d1d5db; padding: 6px 8px; text-align: center;">${formatDateThai((d.status === 'ห้องจอง' && d.bookingDate) ? d.bookingDate : d.moveInDate)}</td>` : ''}

@@ -18,6 +18,28 @@
             renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
         };
 
+        // --- Linked Room Helpers (fallbacks if utils.js helpers unavailable) ---
+        function _roomsIsLinked(room) {
+            if (typeof isLinkedRoom === 'function') return isLinkedRoom(room);
+            return !!(room && room.linkGroupId && Array.isArray(room.linkMembers) && room.linkMembers.length >= 2);
+        }
+
+        function _roomsGetCountable(rooms) {
+            if (typeof getCountableRooms === 'function') return getCountableRooms(rooms);
+            return (rooms || []).filter(r => !(r && r.linkGroupId && r.linkRole === 'secondary'));
+        }
+
+        function _roomsGetDisplayLabel(room, sep = ' + ') {
+            if (typeof getRoomDisplayLabel === 'function') return getRoomDisplayLabel(room, sep);
+            if (_roomsIsLinked(room)) return room.linkMembers.join(sep);
+            return (room && room.roomNo) ? room.roomNo : '';
+        }
+
+        function _roomsGetCanonicalNo(roomNo) {
+            if (typeof getCanonicalRoomNo === 'function') return getCanonicalRoomNo(roomNo, STATE.data);
+            return roomNo;
+        }
+
         function getNormalizedRoomStatusLabel(item) {
             if (!item) return 'ว่าง';
             if ((item.status === 'ห้องจอง' || item.status === 'จอง') && typeof isBookingExpired === 'function' && isBookingExpired(item)) {
@@ -60,9 +82,10 @@
             if (!activeFloor || !floorSet.has(parseInt(activeFloor))) activeFloor = sortedFloors[0] || 1;
             STATE.currentFloor = activeFloor;
 
-            // Count statuses across the building for mobile filter pills
-            const statusCounts = { ALL: displayData.length };
-            displayData.forEach(r => {
+            // Count statuses across the building for mobile filter pills (linked groups count as 1 room)
+            const countableDisplayData = _roomsGetCountable(displayData);
+            const statusCounts = { ALL: countableDisplayData.length };
+            countableDisplayData.forEach(r => {
                 const lbl = getNormalizedRoomStatusLabel(r);
                 statusCounts[lbl] = (statusCounts[lbl] || 0) + 1;
             });
@@ -144,7 +167,7 @@
                                             <span>ตั้งชื่อกำกับ</span>
                                         </button>
                                     `) : ''}
-                                    <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">ว่าง ${statusCounts['ว่าง'] || 0}/${displayData.length}</span>
+                                    <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">ว่าง ${statusCounts['ว่าง'] || 0}/${countableDisplayData.length}</span>
                                 </div>
                             </div>
                         </div>
@@ -162,7 +185,7 @@
                         <!-- Row 1: Status Filter Pills + View Mode Toggle -->
                         <div class="flex items-center justify-between gap-2">
                             <div class="mobile-pill-scroll gap-1.5 flex-1 pr-1">
-                                <button type="button" onclick="setMobileRoomStatusFilter('ALL')" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${STATE.mobileRoomStatusFilter === 'ALL' ? 'bg-gray-900 text-white shadow-2xs' : 'bg-gray-100 text-gray-600'}">ทั้งหมด (${displayData.length})</button>
+                                <button type="button" onclick="setMobileRoomStatusFilter('ALL')" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${STATE.mobileRoomStatusFilter === 'ALL' ? 'bg-gray-900 text-white shadow-2xs' : 'bg-gray-100 text-gray-600'}">ทั้งหมด (${countableDisplayData.length})</button>
                                 ${availableStatusFilters.map(st => {
                                     const active = STATE.mobileRoomStatusFilter === st;
                                     const colorMap = { 'ว่าง': 'emerald', 'ไม่ว่าง': 'red', 'จอง': 'amber', 'หลุดจอง': 'orange', 'ซ่อม': 'gray', 'คืนประกัน': 'cyan', 'ตัดหนี': 'purple' };
@@ -185,7 +208,7 @@
                             <button type="button" onclick="setMobileRoomFloorFilter('ALL')" class="shrink-0 px-3 py-1 rounded-xl text-xs font-extrabold transition ${STATE.mobileRoomFloorFilter === 'ALL' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-gray-100 text-gray-600'}">ทุกชั้น</button>
                             ${sortedFloors.map(f => {
                                 const fRooms = floorRoomsMap.get(f) || [];
-                                const vacantOnFloor = fRooms.filter(r => getNormalizedRoomStatusLabel(r) === 'ว่าง').length;
+                                const vacantOnFloor = _roomsGetCountable(fRooms).filter(r => getNormalizedRoomStatusLabel(r) === 'ว่าง').length;
                                 const isSel = String(STATE.mobileRoomFloorFilter) === String(f);
                                 return `
                                     <button type="button" onclick="setMobileRoomFloorFilter(${f})" class="shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1 ${isSel ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-gray-100 text-gray-700'}">
@@ -213,7 +236,8 @@
                 if (filteredFloorRooms.length === 0) return;
                 mobileRenderedAny = true;
 
-                const vacantOnFloor = rawFloorRooms.filter(r => getNormalizedRoomStatusLabel(r) === 'ว่าง').length;
+                const countableRawFloorRooms = _roomsGetCountable(rawFloorRooms);
+                const vacantOnFloor = countableRawFloorRooms.filter(r => getNormalizedRoomStatusLabel(r) === 'ว่าง').length;
                 const layoutTemplate = filterBuilding ? getFloorLayout(filterBuilding, f) : null;
                 let topEmoji = layoutTemplate ? (layoutTemplate.topEmoji || '') : '';
                 let bottomEmoji = layoutTemplate ? (layoutTemplate.bottomEmoji || '') : '';
@@ -253,7 +277,7 @@
                             <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-gray-100">
                                 <div class="flex items-center gap-2">
                                     <span class="bg-gray-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">ชั้น ${f}</span>
-                                    <span class="text-xs text-gray-500 font-semibold">${rawFloorRooms.length} ห้อง</span>
+                                    <span class="text-xs text-gray-500 font-semibold">${countableRawFloorRooms.length} ห้อง</span>
                                 </div>
                                 <span class="text-[11px] font-bold text-gray-500"><i class="fa-solid fa-arrows-left-right mr-1"></i>เลื่อนซ้าย-ขวาเพื่อดูผัง</span>
                             </div>
@@ -276,7 +300,7 @@
                             <div class="flex items-center justify-between mb-2.5 pb-1.5 border-b border-gray-100">
                                 <div class="flex items-center gap-2">
                                     <span class="bg-gray-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">ชั้น ${f}</span>
-                                    <span class="text-xs text-gray-500 font-medium">แสดง ${filteredFloorRooms.length} ห้อง</span>
+                                    <span class="text-xs text-gray-500 font-medium">แสดง ${_roomsGetCountable(filteredFloorRooms).length} ห้อง</span>
                                 </div>
                                 <span class="text-xs font-bold ${vacantOnFloor > 0 ? 'text-emerald-600 bg-emerald-50 border border-emerald-200' : 'text-gray-500 bg-gray-50'} px-2 py-0.5 rounded-full">ว่าง ${vacantOnFloor} ห้อง</span>
                             </div>
@@ -349,17 +373,61 @@
 
                     const gridStyle = `grid-template-columns: repeat(${half}, minmax(0, 1fr)) !important; width: 100%;`;
 
-                    const renderRowHtml = (items) => items.map(r => {
-                        const spanClass = r._isSuite ? `grid-column: span 2;` : '';
-                        if (r._isSpecial) {
-                            const spClr = r._specialType === 'store' ? 'bg-orange-100 text-orange-600' : r._specialType === 'lounge' ? 'bg-teal-100 text-teal-600' : r._specialType === 'custom' ? 'bg-blue-100 text-blue-600' : 'bg-gray-200 text-gray-500';
-                            return `<div class="${spClr} rounded shadow-sm flex flex-col items-center justify-center ${cardHeightClass}" style="${spanClass}" title="${r._specialLabel}">
-                                <i class="fa-solid ${r._specialIcon} text-sm"></i>
-                                <span class="text-[8px] mt-0.5">${r._specialLabel}</span>
-                            </div>`;
-                        }
-                        return `<div style="${spanClass}">${generateCompactCardHtml(r, cardHeightClass, fontSizeClass)}</div>`;
-                    }).join('');
+                    const buildRowColMap = (items) => {
+                        const byCol = [];
+                        const itemCols = [];
+                        let col = 0;
+                        items.forEach((r, idx) => {
+                            const span = r && r._isSuite ? 2 : 1;
+                            itemCols[idx] = { colStart: col, colEnd: col + span - 1 };
+                            for (let c = col; c < col + span; c++) byCol[c] = r;
+                            col += span;
+                        });
+                        return { byCol, itemCols };
+                    };
+                    const row1Map = buildRowColMap(row1);
+                    const row2Map = buildRowColMap(row2);
+
+                    const renderRowHtml = (items, rowIdx) => {
+                        const myMap = rowIdx === 0 ? row1Map : row2Map;
+                        const oppMap = rowIdx === 0 ? row2Map : row1Map;
+                        return items.map((r, idx) => {
+                            const spanClass = r._isSuite ? `grid-column: span 2;` : '';
+                            if (r._isSpecial) {
+                                const spClr = r._specialType === 'store' ? 'bg-orange-100 text-orange-600' : r._specialType === 'lounge' ? 'bg-teal-100 text-teal-600' : r._specialType === 'custom' ? 'bg-blue-100 text-blue-600' : 'bg-gray-200 text-gray-500';
+                                return `<div class="${spClr} rounded shadow-sm flex flex-col items-center justify-center ${cardHeightClass}" style="${spanClass}" title="${r._specialLabel}">
+                                    <i class="fa-solid ${r._specialIcon} text-sm"></i>
+                                    <span class="text-[8px] mt-0.5">${r._specialLabel}</span>
+                                </div>`;
+                            }
+                            let linkConn = null;
+                            if (!r.isDummy && _roomsIsLinked(r)) {
+                                const gid = r.linkGroupId;
+                                const leftItem = idx > 0 ? items[idx - 1] : null;
+                                const rightItem = idx < items.length - 1 ? items[idx + 1] : null;
+                                const connectLeft = !!(leftItem && !leftItem._isSpecial && !leftItem.isDummy && _roomsIsLinked(leftItem) && leftItem.linkGroupId === gid);
+                                const connectRight = !!(rightItem && !rightItem._isSpecial && !rightItem.isDummy && _roomsIsLinked(rightItem) && rightItem.linkGroupId === gid);
+                                let connectOpp = false;
+                                const range = myMap.itemCols[idx];
+                                if (range) {
+                                    for (let c = range.colStart; c <= range.colEnd; c++) {
+                                        const opp = oppMap.byCol[c];
+                                        if (opp && !opp._isSpecial && !opp.isDummy && _roomsIsLinked(opp) && opp.linkGroupId === gid) {
+                                            connectOpp = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                linkConn = {
+                                    top: rowIdx === 1 && connectOpp,
+                                    bottom: rowIdx === 0 && connectOpp,
+                                    left: connectLeft,
+                                    right: connectRight
+                                };
+                            }
+                            return `<div style="${spanClass}">${generateCompactCardHtml(r, cardHeightClass, fontSizeClass, linkConn)}</div>`;
+                        }).join('');
+                    };
 
                     html += `
                         <div class="flex items-center space-x-2 border-b border-gray-100 pb-1 last:border-0 relative">
@@ -373,10 +441,10 @@
                                 </div>
                                 ` : ''}
                                 <div class="grid gap-1 mb-0.5" style="${gridStyle}">
-                                    ${renderRowHtml(row1)}
+                                    ${renderRowHtml(row1, 0)}
                                 </div>
                                 <div class="grid gap-1" style="${gridStyle}">
-                                    ${renderRowHtml(row2)}
+                                    ${renderRowHtml(row2, 1)}
                                 </div>
                                 ${bottomEmoji ? `
                                 <div class="flex items-center justify-center py-0.5 mt-1 text-xs select-none">
@@ -453,11 +521,21 @@
                 ? `<div class="absolute top-1 left-1 bg-yellow-300 text-yellow-950 text-[8px] font-black px-1 rounded shadow-2xs z-20" title="ห้องตัวอย่าง">★</div>`
                 : '';
 
+            const isLinked = _roomsIsLinked(item);
+            const partners = isLinked ? item.linkMembers.filter(m => m !== item.roomNo) : [];
+            let linkHtml = '';
+            if (isLinked) {
+                const partnerLabel = partners.length === 1 ? partners[0] : `+${partners.length}`;
+                const leftPos = item.isSampleRoom ? 'left-5' : 'left-1';
+                linkHtml = `<div class="absolute top-1 ${leftPos} bg-black/25 backdrop-blur-2xs text-white text-[8px] font-bold px-1 rounded flex items-center gap-0.5 z-20 max-w-[55%] truncate" title="พ่วงกับ: ${escapeHtml(partners.join(', '))}"><i class="fa-solid fa-link text-[7px] shrink-0" aria-hidden="true"></i><span class="truncate">${escapeHtml(partnerLabel)}</span></div>`;
+            }
+
             let furHtml = '';
             if (typeof parseRoomInfo === 'function' && STATE.roomFurniture) {
-                const bldgInfo = parseRoomInfo(item.roomNo);
+                const canonicalRoomNo = _roomsGetCanonicalNo(item.roomNo);
+                const bldgInfo = parseRoomInfo(canonicalRoomNo);
                 const buildingFurniture = STATE.roomFurniture[bldgInfo.building] || {};
-                const roomFur = buildingFurniture[item.roomNo] || {};
+                const roomFur = buildingFurniture[canonicalRoomNo] || {};
                 let totalFur = 0;
                 for (const qty of Object.values(roomFur)) {
                     if (qty > 0) totalFur += qty;
@@ -470,9 +548,14 @@
                 }
             }
 
+            const mobileTitle = isLinked
+                ? `ห้อง ${item.roomNo} (พ่วงกับ: ${partners.join(', ')})`
+                : `ห้อง ${item.roomNo}`;
+
             return `
-                <div class="${bgClass} relative overflow-hidden rounded-xl shadow-xs cursor-pointer active:scale-95 transition flex flex-col items-center justify-center text-white h-14 px-1 select-none" ${styleAttr} onclick="openModal('${item.rowIndex}')">
+                <div class="${bgClass} relative overflow-hidden rounded-xl shadow-xs cursor-pointer active:scale-95 transition flex flex-col items-center justify-center text-white h-14 px-1 select-none" ${styleAttr} onclick="openModal('${item.rowIndex}')" title="${escapeHtml(mobileTitle)}">
                     ${sampleHtml}
+                    ${linkHtml}
                     ${furHtml}
                     <span class="font-black text-sm leading-tight tracking-tight z-10 mt-1">${item.roomNo}</span>
                     <span class="text-[10px] font-bold opacity-90 leading-none mt-0.5 z-10">${statusText}</span>
@@ -480,7 +563,7 @@
             `;
         }
 
-        function generateCompactCardHtml(item, heightClass = 'h-8', fontSizeClass = 'text-[12px]') {
+        function generateCompactCardHtml(item, heightClass = 'h-8', fontSizeClass = 'text-[12px]', linkConn = null) {
             if (item.isDummy) return ``;
 
             let statusConfig = getStatusConfig(item.status);
@@ -513,12 +596,50 @@
 
             let sampleHtml = item.isSampleRoom ? `<div class="absolute top-0 right-0 w-3 h-3 bg-gradient-to-tr from-yellow-300 to-yellow-500 shadow-sm rounded-bl-full z-20" title="ห้องตัวอย่าง"></div>` : '';
 
-            // Calculate Furniture Count
+            // Linked room visual merge & badge
+            const isLinked = _roomsIsLinked(item);
+            const partners = isLinked ? item.linkMembers.filter(m => m !== item.roomNo) : [];
+            const connTop = !!(linkConn && linkConn.top);
+            const connBottom = !!(linkConn && linkConn.bottom);
+            const connLeft = !!(linkConn && linkConn.left);
+            const connRight = !!(linkConn && linkConn.right);
+            const hasConn = connTop || connBottom || connLeft || connRight;
+
+            let roundedClass = 'rounded';
+            if (hasConn) {
+                const corners = [];
+                if (!connTop && !connLeft) corners.push('rounded-tl');
+                if (!connTop && !connRight) corners.push('rounded-tr');
+                if (!connBottom && !connLeft) corners.push('rounded-bl');
+                if (!connBottom && !connRight) corners.push('rounded-br');
+                roundedClass = corners.length > 0 ? corners.join(' ') : 'rounded-none';
+            }
+
+            let bridgeHtml = '';
+            if (connBottom) {
+                const rightExt = connRight ? '-right-1' : 'right-0';
+                bridgeHtml += `<span class="pointer-events-none absolute left-0 ${rightExt} -bottom-1 h-1.5 ${bgClass} z-10" ${styleAttr} aria-hidden="true"></span>`;
+            }
+            if (connRight) {
+                bridgeHtml += `<span class="pointer-events-none absolute top-0 bottom-0 -right-1 w-1.5 ${bgClass} z-10" ${styleAttr} aria-hidden="true"></span>`;
+            }
+
+            let linkHtml = '';
+            if (isLinked) {
+                if (hasConn) {
+                    linkHtml = `<span class="absolute top-0.5 left-0.5 text-white/90 text-[8px] leading-none z-20 pointer-events-none" aria-hidden="true"><i class="fa-solid fa-link"></i></span>`;
+                } else {
+                    linkHtml = `<span class="absolute top-0.5 left-0.5 bg-black/25 text-white text-[7px] font-bold px-1 py-[1px] rounded flex items-center z-20 pointer-events-none" aria-hidden="true"><i class="fa-solid fa-link"></i></span>`;
+                }
+            }
+
+            // Calculate Furniture Count (using canonical primary room for linked groups)
             let furHtml = '';
             if (typeof parseRoomInfo === 'function' && STATE.roomFurniture) {
-                const bldgInfo = parseRoomInfo(item.roomNo);
+                const canonicalRoomNo = _roomsGetCanonicalNo(item.roomNo);
+                const bldgInfo = parseRoomInfo(canonicalRoomNo);
                 const buildingFurniture = STATE.roomFurniture[bldgInfo.building] || {};
-                const roomFur = buildingFurniture[item.roomNo] || {};
+                const roomFur = buildingFurniture[canonicalRoomNo] || {};
                 let totalFur = 0;
                 for (const qty of Object.values(roomFur)) {
                     if (qty > 0) totalFur += qty;
@@ -532,12 +653,19 @@
                 }
             }
 
+            const overflowClass = hasConn ? 'overflow-visible z-10 hover:z-20' : 'overflow-hidden';
+            const cardTitle = isLinked
+                ? `ห้อง ${item.roomNo} (พ่วงกับ: ${partners.join(', ')}) — ${item.status || 'ห้องว่าง'}`
+                : `ห้อง ${item.roomNo} (${item.status || 'ห้องว่าง'})`;
+
             // Ultra Compact Card
             return `
-                <div class="${bgClass} relative overflow-hidden rounded shadow-sm cursor-pointer hover:brightness-110 transition flex flex-col items-center justify-center text-white ${heightClass}" ${styleAttr} onclick="openModal('${item.rowIndex}')" title="ห้อง ${item.roomNo} (${item.status || 'ห้องว่าง'})">
+                <div class="${bgClass} relative ${overflowClass} ${roundedClass} shadow-sm cursor-pointer hover:brightness-110 transition flex flex-col items-center justify-center text-white ${heightClass}" ${styleAttr} onclick="openModal('${item.rowIndex}')" title="${escapeHtml(cardTitle)}">
+                    ${bridgeHtml}
                     ${sampleHtml}
+                    ${linkHtml}
                     ${furHtml}
-                    <span class="font-extrabold ${fontSizeClass} leading-none text-center px-0.5 tracking-tight z-10">${item.roomNo}</span>
+                    <span class="font-extrabold ${fontSizeClass} leading-none text-center px-0.5 tracking-tight z-20">${item.roomNo}</span>
                 </div>
             `;
         }
@@ -622,9 +750,14 @@
             }
 
             const modal = document.getElementById('roomModal');
+            let currentModalItem = null;
             if (rowIndex) {
                 const item = STATE.data.find(r => r.rowIndex === rowIndex);
-                document.getElementById('modalTitle').innerText = `ห้อง ${item.roomNo} `;
+                currentModalItem = item || null;
+                const linked = _roomsIsLinked(item);
+                document.getElementById('modalTitle').innerText = linked
+                    ? `ห้อง ${_roomsGetDisplayLabel(item)}`
+                    : `ห้อง ${item.roomNo} `;
                 document.getElementById('editRowIndex').value = rowIndex;
                 document.getElementById('inp_roomNo').value = item.roomNo;
 
@@ -720,10 +853,43 @@
                 }
             }
 
+            const linkBanner = document.getElementById('roomLinkBanner');
+            const isLinkedItem = !!(currentModalItem && _roomsIsLinked(currentModalItem));
+            if (linkBanner) {
+                if (isLinkedItem) {
+                    linkBanner.classList.remove('hidden');
+                    const titleEl = document.getElementById('roomLinkBannerTitle');
+                    if (titleEl) {
+                        titleEl.textContent = `ห้องพ่วง ${currentModalItem.linkMembers.length} ห้อง: ${_roomsGetDisplayLabel(currentModalItem)} (นับเป็น 1 ห้อง / 1 ราคา)`;
+                    }
+                } else {
+                    linkBanner.classList.add('hidden');
+                }
+            }
+
+            const adminLinkSection = document.getElementById('adminLinkRoomSection');
+            if (adminLinkSection) {
+                if (rowIndex && currentModalItem && STATE.user && STATE.user.role === 'Admin') {
+                    adminLinkSection.classList.remove('hidden');
+                    renderAdminLinkRoomSection(currentModalItem);
+                } else {
+                    adminLinkSection.classList.add('hidden');
+                }
+            }
+
             const delBtn = document.getElementById('btn_delete_room_modal');
             if (delBtn) {
                 if (rowIndex && STATE.user && STATE.user.role === 'Admin') {
                     delBtn.classList.remove('hidden');
+                    if (isLinkedItem) {
+                        delBtn.disabled = true;
+                        delBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                        delBtn.title = 'ห้องนี้ถูกพ่วงอยู่ กรุณายกเลิกการพ่วงก่อนลบ';
+                    } else {
+                        delBtn.disabled = false;
+                        delBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                        delBtn.title = 'ย้ายห้องนี้ไปถังขยะ';
+                    }
                 } else {
                     delBtn.classList.add('hidden');
                 }
@@ -745,6 +911,10 @@
             }
 
             const item = STATE.data.find(r => r.roomNo === roomNo);
+            if (item && _roomsIsLinked(item)) {
+                showToast('ไม่สามารถลบได้', 'ห้องนี้ถูกพ่วงอยู่ กรุณายกเลิกการพ่วงก่อนลบ', 'error');
+                return;
+            }
             const bldgInfo = parseRoomInfo(roomNo);
             const statusText = item ? (item.status || 'ห้องว่าง') : '';
 
@@ -832,7 +1002,28 @@
             if (rowIndex) {
                 const idx = STATE.data.findIndex(r => r.rowIndex == rowIndex);
                 if (idx !== -1) {
-                    STATE.data[idx] = { ...STATE.data[idx], ...formPayload };
+                    const targetRoom = STATE.data[idx];
+                    if (_roomsIsLinked(targetRoom)) {
+                        const sharedFields = {
+                            roomType: formPayload.roomType,
+                            status: formPayload.status,
+                            moveInDate: formPayload.moveInDate,
+                            remark: formPayload.remark,
+                            isSampleRoom: formPayload.isSampleRoom,
+                            bookingDuration: formPayload.bookingDuration,
+                            noBookingExpiry: formPayload.noBookingExpiry,
+                            roomPrice: formPayload.roomPrice,
+                            tenantType: formPayload.tenantType
+                        };
+                        const memberSet = new Set(targetRoom.linkMembers);
+                        STATE.data.forEach((r, i) => {
+                            if (memberSet.has(r.roomNo)) {
+                                STATE.data[i] = { ...r, ...sharedFields };
+                            }
+                        });
+                    } else {
+                        STATE.data[idx] = { ...STATE.data[idx], ...formPayload };
+                    }
                     if (STATE.currentView === 'dashboard') renderDashboard();
                     else if (STATE.currentView === 'visual_map') renderVisualMap();
                     else if (STATE.currentView === 'room_list') renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
@@ -1142,11 +1333,12 @@
             const container = document.getElementById('roomModalFurnitureList');
             if (!container) return;
 
-            const bldgInfo = parseRoomInfo(roomNo);
+            const canonicalRoomNo = _roomsGetCanonicalNo(roomNo);
+            const bldgInfo = parseRoomInfo(canonicalRoomNo);
             const building = bldgInfo.building;
             
-            const buildingFurniture = STATE.roomFurniture[building] || {};
-            const roomFur = buildingFurniture[roomNo] || {};
+            const buildingFurniture = (STATE.roomFurniture && STATE.roomFurniture[building]) || {};
+            const roomFur = buildingFurniture[canonicalRoomNo] || {};
 
             if (Object.keys(roomFur).length === 0) {
                 container.innerHTML = '<p class="text-xs text-gray-500 text-center py-2">ไม่มีเฟอร์นิเจอร์ในห้องนี้</p>';
@@ -1196,10 +1388,14 @@
 
         async function openRoomFurnitureHistoryModal(roomNo) {
             if (!roomNo) return;
+
+            const canonicalRoomNo = _roomsGetCanonicalNo(roomNo);
+            const roomObj = (STATE.data || []).find(r => r.roomNo === roomNo) || (STATE.data || []).find(r => r.roomNo === canonicalRoomNo);
+            const displayRoomLabel = roomObj ? _roomsGetDisplayLabel(roomObj) : canonicalRoomNo;
             
             showLoading(true);
             try {
-                const res = await callApi('getRoomFurnitureHistory', { project: STATE.currentProject, roomNo });
+                const res = await callApi('getRoomFurnitureHistory', { project: STATE.currentProject, roomNo: canonicalRoomNo });
                 if (!res.success) throw new Error(res.message);
                 
                 const history = res.data || [];
@@ -1228,7 +1424,7 @@
                                     </div>
                                     <div class="text-xs text-gray-600 flex items-center justify-between mb-1.5">
                                         <span><i class="fa-regular fa-user mr-1 text-gray-500"></i> ${escapeHtml(item.userName || '-')}</span>
-                                        <button type="button" onclick="openEditFurnitureRemarkModal('${item.id}', '${escapeHtml(item.furnitureName)}', 'ห้อง ${escapeHtml(roomNo)}', '${escapeHtml(item.userName || '')}', '${escapeHtml(item.remark || '')}', 'room', '${roomNo}')" class="text-[11px] text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded transition font-medium cursor-pointer">
+                                        <button type="button" onclick="openEditFurnitureRemarkModal('${item.id}', '${escapeHtml(item.furnitureName)}', 'ห้อง ${escapeHtml(displayRoomLabel)}', '${escapeHtml(item.userName || '')}', '${escapeHtml(item.remark || '')}', 'room', '${escapeHtml(canonicalRoomNo)}')" class="text-[11px] text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded transition font-medium cursor-pointer">
                                             <i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไขหมายเหตุ
                                         </button>
                                     </div>
@@ -1257,7 +1453,7 @@
                         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col" onclick="event.stopPropagation()">
                             <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-indigo-50 rounded-t-2xl shrink-0">
                                 <div>
-                                    <h3 class="font-bold text-lg text-indigo-800"><i class="fa-solid fa-clock-rotate-left mr-2 text-indigo-600"></i>ประวัติเฟอร์นิเจอร์ ห้อง ${roomNo}</h3>
+                                    <h3 class="font-bold text-lg text-indigo-800"><i class="fa-solid fa-clock-rotate-left mr-2 text-indigo-600"></i>ประวัติเฟอร์นิเจอร์ ห้อง ${escapeHtml(displayRoomLabel)}</h3>
                                 </div>
                                 <button onclick="document.getElementById('roomFurnitureHistoryModal').remove()" class="text-gray-500 hover:text-gray-600 transition w-8 h-8 flex justify-center items-center rounded-full hover:bg-white/50"><i class="fa-solid fa-xmark text-xl"></i></button>
                             </div>
@@ -1279,4 +1475,234 @@
                 showLoading(false);
             }
         }
+
+        // ==========================================
+        // Admin Linked Room Group Management (Modal)
+        // ==========================================
+        let _adminLinkModalTargetRoomNo = null;
+        let _adminLinkSelectedMembers = new Set();
+
+        function renderAdminLinkRoomSection(item) {
+            if (!item) return;
+            _adminLinkModalTargetRoomNo = item.roomNo;
+            const linked = _roomsIsLinked(item);
+            const primaryRoomNo = linked ? _roomsGetCanonicalNo(item.roomNo) : item.roomNo;
+            _adminLinkSelectedMembers = new Set(linked ? item.linkMembers : [item.roomNo]);
+
+            const chipsEl = document.getElementById('adminLinkRoomChips');
+            const unlinkBtn = document.getElementById('btnUnlinkRoomGroup');
+            const toggleLabel = document.getElementById('btnToggleLinkRoomPickerLabel');
+            const pickerEl = document.getElementById('adminLinkRoomPicker');
+            const searchEl = document.getElementById('adminLinkRoomSearch');
+
+            if (chipsEl) {
+                if (linked) {
+                    chipsEl.innerHTML = item.linkMembers.map(m => {
+                        const isPrimary = m === primaryRoomNo;
+                        return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${isPrimary ? 'bg-indigo-600 text-white shadow-2xs' : 'bg-white text-indigo-700 border border-indigo-200'}">
+                            <i class="fa-solid ${isPrimary ? 'fa-star text-[10px] text-amber-300' : 'fa-door-open text-[10px] opacity-70'}" aria-hidden="true"></i>
+                            <span>${escapeHtml(m)}</span>
+                            ${isPrimary ? '<span class="text-[9px] bg-white/20 px-1 rounded">หลัก</span>' : ''}
+                        </span>`;
+                    }).join('');
+                } else {
+                    chipsEl.innerHTML = `<span class="text-xs text-gray-500">ยังไม่ได้พ่วงกับห้องอื่น</span>`;
+                }
+            }
+
+            if (unlinkBtn) {
+                if (linked) unlinkBtn.classList.remove('hidden');
+                else unlinkBtn.classList.add('hidden');
+            }
+
+            if (toggleLabel) {
+                toggleLabel.textContent = linked ? 'แก้ไขห้องที่พ่วง' : 'พ่วงห้อง';
+            }
+
+            if (pickerEl) pickerEl.classList.add('hidden');
+            if (searchEl) searchEl.value = '';
+        }
+
+        window.toggleAdminLinkRoomPicker = function(forceState) {
+            const pickerEl = document.getElementById('adminLinkRoomPicker');
+            if (!pickerEl) return;
+            const shouldOpen = typeof forceState === 'boolean' ? forceState : pickerEl.classList.contains('hidden');
+            if (shouldOpen) {
+                pickerEl.classList.remove('hidden');
+                const searchEl = document.getElementById('adminLinkRoomSearch');
+                if (searchEl) searchEl.value = '';
+                renderAdminLinkRoomPickerList();
+            } else {
+                pickerEl.classList.add('hidden');
+            }
+        };
+
+        window.filterAdminLinkRoomPicker = function() {
+            renderAdminLinkRoomPickerList();
+        };
+
+        function updateAdminLinkPickerSummary() {
+            const summaryEl = document.getElementById('adminLinkRoomSelectedSummary');
+            const saveBtn = document.getElementById('btnSaveLinkRoomGroup');
+            const count = _adminLinkSelectedMembers.size;
+            if (summaryEl) {
+                summaryEl.textContent = `เลือก ${count} ห้อง`;
+            }
+            if (saveBtn) {
+                saveBtn.disabled = count < 2;
+            }
+        }
+
+        function renderAdminLinkRoomPickerList() {
+            const listEl = document.getElementById('adminLinkRoomCheckboxList');
+            if (!listEl || !_adminLinkModalTargetRoomNo) return;
+
+            const item = (STATE.data || []).find(r => r.roomNo === _adminLinkModalTargetRoomNo);
+            if (!item) return;
+
+            const linked = _roomsIsLinked(item);
+            const primaryRoomNo = linked ? _roomsGetCanonicalNo(item.roomNo) : item.roomNo;
+            const targetBldg = parseRoomInfo(item.roomNo).building;
+            const query = (document.getElementById('adminLinkRoomSearch')?.value || '').trim().toLowerCase();
+
+            // Gather unique rooms in same building, excluding rooms belonging to ANOTHER link group
+            const roomMap = new Map();
+            (STATE.data || []).forEach(r => {
+                if (!r || !r.roomNo) return;
+                if (parseRoomInfo(r.roomNo).building !== targetBldg) return;
+                if (r.linkGroupId && r.linkGroupId !== item.linkGroupId) return;
+                if (!roomMap.has(r.roomNo)) roomMap.set(r.roomNo, r);
+            });
+
+            let candidates = Array.from(roomMap.values()).sort((a, b) => {
+                const ia = parseRoomInfo(a.roomNo);
+                const ib = parseRoomInfo(b.roomNo);
+                if (ia.floor !== ib.floor) return ia.floor - ib.floor;
+                return (parseInt(ia.roomIndex, 10) || 0) - (parseInt(ib.roomIndex, 10) || 0);
+            });
+
+            if (query) {
+                candidates = candidates.filter(r => r.roomNo.toLowerCase().includes(query));
+            }
+
+            if (candidates.length === 0) {
+                listEl.innerHTML = `<div class="col-span-full text-center text-xs text-gray-500 py-4">ไม่พบห้องว่างสำหรับพ่วงในตึก ${escapeHtml(targetBldg)}</div>`;
+                updateAdminLinkPickerSummary();
+                return;
+            }
+
+            listEl.innerHTML = candidates.map(r => {
+                const isPrimary = r.roomNo === primaryRoomNo;
+                const isChecked = isPrimary || _adminLinkSelectedMembers.has(r.roomNo);
+                const safeRoomJs = String(r.roomNo).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                const stLabel = getNormalizedRoomStatusLabel(r);
+                return `
+                    <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition ${isChecked ? 'bg-indigo-50 border-indigo-300 text-indigo-900 font-bold' : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100'} ${isPrimary ? 'opacity-90 cursor-default' : ''}">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} ${isPrimary ? 'disabled' : ''}
+                            onchange="toggleAdminLinkMemberCheckbox('${safeRoomJs}', this.checked)"
+                            class="w-3.5 h-3.5 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 shrink-0">
+                        <span class="truncate flex-1">${escapeHtml(r.roomNo)}${isPrimary ? ' (หลัก)' : ''}</span>
+                        <span class="text-[10px] font-medium text-gray-500 shrink-0">${escapeHtml(stLabel)}</span>
+                    </label>
+                `;
+            }).join('');
+
+            updateAdminLinkPickerSummary();
+        }
+
+        window.toggleAdminLinkMemberCheckbox = function(roomNo, isChecked) {
+            if (!roomNo) return;
+            if (isChecked) _adminLinkSelectedMembers.add(roomNo);
+            else _adminLinkSelectedMembers.delete(roomNo);
+            renderAdminLinkRoomPickerList();
+        };
+
+        window.handleSaveRoomLinkGroupFromModal = async function() {
+            if (!STATE.user || STATE.user.role !== 'Admin') {
+                showToast('Access Denied', 'สำหรับ Admin เท่านั้น', 'error');
+                return;
+            }
+            const item = (STATE.data || []).find(r => r.roomNo === _adminLinkModalTargetRoomNo);
+            if (!item) return;
+
+            const primaryRoomNo = _roomsIsLinked(item) ? _roomsGetCanonicalNo(item.roomNo) : item.roomNo;
+            _adminLinkSelectedMembers.add(primaryRoomNo);
+            const memberRoomNos = Array.from(_adminLinkSelectedMembers);
+
+            if (memberRoomNos.length < 2) {
+                showToast('เลือกไม่ครบ', 'กรุณาเลือกอย่างน้อย 2 ห้องเพื่อพ่วงห้อง', 'error');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                const res = await callApi('setRoomLinkGroup', {
+                    project: STATE.currentProject,
+                    primaryRoomNo,
+                    memberRoomNos,
+                    user: STATE.user
+                });
+                if (!res || !res.success) {
+                    showToast('ผิดพลาด', (res && res.message) || 'ไม่สามารถบันทึกการพ่วงห้องได้', 'error');
+                    return;
+                }
+                showToast('สำเร็จ', res.message || 'บันทึกการพ่วงห้องเรียบร้อย', 'success');
+                closeModal();
+                await fetchProjectData(STATE.currentProject, true, true);
+                if (typeof fetchFurnitureData === 'function') {
+                    await fetchFurnitureData(STATE.currentProject);
+                }
+                if (STATE.currentView === 'room_list') {
+                    renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
+                }
+            } catch (err) {
+                showToast('Error', err.message || 'ไม่สามารถบันทึกการพ่วงห้องได้', 'error');
+            } finally {
+                showLoading(false);
+            }
+        };
+
+        window.handleUnlinkRoomGroupFromModal = function() {
+            if (!STATE.user || STATE.user.role !== 'Admin') {
+                showToast('Access Denied', 'สำหรับ Admin เท่านั้น', 'error');
+                return;
+            }
+            const item = (STATE.data || []).find(r => r.roomNo === _adminLinkModalTargetRoomNo);
+            if (!item || !item.linkGroupId) return;
+
+            const groupLabel = _roomsGetDisplayLabel(item);
+            showConfirmModal(
+                'ยกเลิกการพ่วงห้องทั้งหมด',
+                `คุณต้องการยกเลิกการพ่วงกลุ่มห้อง <b>${escapeHtml(groupLabel)}</b> ใช่หรือไม่?<br><br><span class="text-xs text-gray-500">• ทุกห้องในกลุ่มจะกลับมานับเป็นห้องเดี่ยวแยกกัน<br>• เฟอร์นิเจอร์ที่รวมไว้จะยังคงอยู่ที่ห้องหลัก (${escapeHtml(_roomsGetCanonicalNo(item.roomNo))})</span>`,
+                async () => {
+                    showLoading(true);
+                    try {
+                        const res = await callApi('unlinkRoomGroup', {
+                            project: STATE.currentProject,
+                            linkGroupId: item.linkGroupId,
+                            user: STATE.user
+                        });
+                        if (!res || !res.success) {
+                            showToast('ผิดพลาด', (res && res.message) || 'ไม่สามารถยกเลิกการพ่วงห้องได้', 'error');
+                            return;
+                        }
+                        showToast('สำเร็จ', res.message || 'ยกเลิกการพ่วงห้องเรียบร้อย', 'success');
+                        closeModal();
+                        await fetchProjectData(STATE.currentProject, true, true);
+                        if (typeof fetchFurnitureData === 'function') {
+                            await fetchFurnitureData(STATE.currentProject);
+                        }
+                        if (STATE.currentView === 'room_list') {
+                            renderRoomList(STATE.currentBuildingFilter, STATE.currentFloor);
+                        }
+                    } catch (err) {
+                        showToast('Error', err.message || 'ไม่สามารถยกเลิกการพ่วงห้องได้', 'error');
+                    } finally {
+                        showLoading(false);
+                    }
+                },
+                'fa-link-slash',
+                'bg-red-500'
+            );
+        };
 

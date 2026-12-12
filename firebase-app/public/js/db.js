@@ -592,7 +592,7 @@ async function handleSaveRoomDataFirebase(project, rowIndex, data, userName) {
         const docId = getBuildingDocId(project, building);
         const buildingRef = db.collection('buildingRooms').doc(docId);
 
-        let finalStatus = data.status;
+        let logRoomLabel = data.roomNo;
 
         await db.runTransaction(async (transaction) => {
             const doc = await transaction.get(buildingRef);
@@ -611,22 +611,42 @@ async function handleSaveRoomDataFirebase(project, rowIndex, data, userName) {
                 existingRoomIndex = rooms.findIndex(r => r.roomNo === data.roomNo);
             }
 
+            const existingRoom = existingRoomIndex >= 0 ? rooms[existingRoomIndex] : null;
+            const isLinked = Boolean(existingRoom && existingRoom.linkGroupId && Array.isArray(existingRoom.linkMembers) && existingRoom.linkMembers.length >= 2);
+
+            // If linked across multiple buildings, fetch all other member building docs BEFORE any writes
+            const otherBuildingDocs = {};
+            const otherBuildingRefs = {};
+            if (isLinked) {
+                const memberBuildings = new Set();
+                existingRoom.linkMembers.forEach(mRoomNo => {
+                    const mBldg = parseRoomInfoForDb(mRoomNo).building;
+                    if (mBldg && mBldg !== building) {
+                        memberBuildings.add(mBldg);
+                    }
+                });
+                for (const mBldg of memberBuildings) {
+                    const mRef = db.collection('buildingRooms').doc(getBuildingDocId(project, mBldg));
+                    otherBuildingRefs[mBldg] = mRef;
+                    otherBuildingDocs[mBldg] = await transaction.get(mRef);
+                }
+            }
+
             let bookingDate = '';
             if (data.status === 'ห้องจอง') {
-                if (existingRoomIndex >= 0 && rooms[existingRoomIndex].bookingDate) {
-                    bookingDate = rooms[existingRoomIndex].bookingDate;
+                if (existingRoom && existingRoom.bookingDate) {
+                    bookingDate = existingRoom.bookingDate;
                 } else {
                     bookingDate = new Date().toISOString().split('T')[0];
                 }
             }
 
-            const existingRoomPrice = (existingRoomIndex >= 0 && rooms[existingRoomIndex].roomPrice !== undefined) ? rooms[existingRoomIndex].roomPrice : 0;
+            const existingRoomPrice = (existingRoom && existingRoom.roomPrice !== undefined) ? existingRoom.roomPrice : 0;
             const finalRoomPrice = data.roomPrice !== undefined ? (parseFloat(data.roomPrice) || 0) : existingRoomPrice;
-            const existingTenantType = (existingRoomIndex >= 0 && rooms[existingRoomIndex].tenantType !== undefined) ? rooms[existingRoomIndex].tenantType : '';
+            const existingTenantType = (existingRoom && existingRoom.tenantType !== undefined) ? existingRoom.tenantType : '';
             const finalTenantType = data.tenantType !== undefined ? (data.tenantType || '') : existingTenantType;
 
-            const roomData = {
-                roomNo: data.roomNo,
+            const sharedFields = {
                 status: data.status,
                 moveInDate: data.moveInDate || '',
                 roomType: data.roomType || 'Standard',
@@ -636,39 +656,381 @@ async function handleSaveRoomDataFirebase(project, rowIndex, data, userName) {
                 bookingDuration: data.bookingDuration || '',
                 noBookingExpiry: data.noBookingExpiry || false,
                 roomPrice: finalRoomPrice,
-                tenantType: finalTenantType,
-                oldDocId: rowIndex || null // preserve old reference if any
+                tenantType: finalTenantType
             };
 
-            if (existingRoomIndex >= 0) {
-                // Update
-                rooms[existingRoomIndex] = { ...rooms[existingRoomIndex], ...roomData };
-            } else {
-                // Extra check: ensure roomNo isn't already in rooms before pushing
-                const matchIndex = rooms.findIndex(r => r.roomNo === data.roomNo);
-                if (matchIndex >= 0) {
-                    rooms[matchIndex] = { ...rooms[matchIndex], ...roomData };
-                } else {
-                    rooms.push(roomData);
-                }
-            }
+            if (isLinked) {
+                const groupId = existingRoom.linkGroupId;
+                const memberSet = new Set(existingRoom.linkMembers);
+                logRoomLabel = existingRoom.linkMembers.join(' + ');
 
-            transaction.set(buildingRef, {
-                project: project,
-                building: building,
-                rooms: rooms,
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            }, { merge: true });
+                // Update all members in current building (preserving roomNo, oldDocId, linkGroupId, linkRole, linkMembers)
+                for (let i = 0; i < rooms.length; i++) {
+                    if (memberSet.has(rooms[i].roomNo) || rooms[i].linkGroupId === groupId) {
+                        rooms[i] = { ...rooms[i], ...sharedFields };
+                    }
+                }
+
+                transaction.set(buildingRef, {
+                    project: project,
+                    building: building,
+                    rooms: rooms,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+
+                // Update members in any other buildings
+                for (const mBldg of Object.keys(otherBuildingRefs)) {
+                    const mDoc = otherBuildingDocs[mBldg];
+                    if (!mDoc || !mDoc.exists || !Array.isArray(mDoc.data().rooms)) continue;
+                    const mRooms = [...mDoc.data().rooms];
+                    let changed = false;
+                    for (let i = 0; i < mRooms.length; i++) {
+                        if (memberSet.has(mRooms[i].roomNo) || mRooms[i].linkGroupId === groupId) {
+                            mRooms[i] = { ...mRooms[i], ...sharedFields };
+                            changed = true;
+                        }
+                    }
+                    if (changed) {
+                        transaction.set(otherBuildingRefs[mBldg], {
+                            project: project,
+                            building: mBldg,
+                            rooms: mRooms,
+                            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                        }, { merge: true });
+                    }
+                }
+            } else {
+                const roomData = {
+                    roomNo: data.roomNo,
+                    ...sharedFields,
+                    oldDocId: rowIndex || null // preserve old reference if any
+                };
+
+                if (existingRoomIndex >= 0) {
+                    rooms[existingRoomIndex] = { ...rooms[existingRoomIndex], ...roomData };
+                } else {
+                    const matchIndex = rooms.findIndex(r => r.roomNo === data.roomNo);
+                    if (matchIndex >= 0) {
+                        rooms[matchIndex] = { ...rooms[matchIndex], ...roomData };
+                    } else {
+                        rooms.push(roomData);
+                    }
+                }
+
+                transaction.set(buildingRef, {
+                    project: project,
+                    building: building,
+                    rooms: rooms,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+            }
         });
 
-        // We also need to update the projectSummary! (But for simplicity, we can recount it via a cloud function or let dashboard aggregate later. For now, we update it in a separate block)
-        // In a real robust system, we would transaction the summary too. For now, since summary is less critical for data integrity than the room itself, we can skip or do it separately.
-        
         // Log action
-        await logAction(userName, project, data.roomNo, rowIndex ? 'Edit' : 'Add', 'Update Status/Date/Remark', data.status);
+        await logAction(userName, project, logRoomLabel, rowIndex ? 'Edit' : 'Add', 'Update Status/Date/Remark', data.status);
 
         return { success: true };
     } catch (error) {
+        return { success: false, message: error.message };
+    }
+}
+
+/**
+ * สร้างหรือแก้ไขกลุ่มห้องพ่วง (Admin Only)
+ * - รองรับพ่วง 2, 3, ... N ห้อง
+ * - คัดลอกข้อมูลสถานะ/ราคา/วันที่/หมายเหตุจากห้องหลักไปยังทุกห้องในกลุ่ม
+ * - รวมยอดเฟอร์นิเจอร์ของห้องรองเข้าห้องหลัก และลบ key ห้องรองใน roomFurniture เพื่อไม่ให้นับซ้ำ
+ */
+async function handleSetRoomLinkGroupFirebase(project, primaryRoomNo, memberRoomNos, user) {
+    try {
+        if (!auth.currentUser) {
+            return { success: false, message: "กรุณาเข้าสู่ระบบก่อนทำรายการ" };
+        }
+        if (!user || user.role !== 'Admin') {
+            return { success: false, message: "สิทธิ์การเข้าถึงถูกปฏิเสธ (Admin เท่านั้น)" };
+        }
+        if (!project || !primaryRoomNo || !Array.isArray(memberRoomNos)) {
+            return { success: false, message: "ข้อมูลไม่ครบถ้วนสำหรับการพ่วงห้อง" };
+        }
+
+        const cleanPrimary = String(primaryRoomNo).trim();
+        const uniqueSet = new Set([cleanPrimary]);
+        memberRoomNos.forEach(r => {
+            const cleaned = String(r || '').trim();
+            if (cleaned) uniqueSet.add(cleaned);
+        });
+        const uniqueMembers = Array.from(uniqueSet).sort((a, b) =>
+            a.localeCompare(b, undefined, { numeric: true })
+        );
+
+        if (uniqueMembers.length < 2) {
+            return { success: false, message: "ต้องเลือกอย่างน้อย 2 ห้องเพื่อพ่วงห้อง" };
+        }
+
+        // Pre-read primary building doc to discover any previously linked members that may be removed
+        const primaryBldg = parseRoomInfoForDb(cleanPrimary).building;
+        const prePrimaryDoc = await db.collection('buildingRooms').doc(getBuildingDocId(project, primaryBldg)).get();
+        const preRooms = (prePrimaryDoc.exists && Array.isArray(prePrimaryDoc.data().rooms)) ? prePrimaryDoc.data().rooms : [];
+        const prePrimaryRoom = preRooms.find(r => r.roomNo === cleanPrimary);
+        const preOldMembers = (prePrimaryRoom && prePrimaryRoom.linkGroupId && Array.isArray(prePrimaryRoom.linkMembers))
+            ? prePrimaryRoom.linkMembers
+            : [];
+
+        const affectedBuildings = new Set();
+        [...uniqueMembers, ...preOldMembers].forEach(rNo => {
+            const b = parseRoomInfoForDb(rNo).building;
+            if (b) affectedBuildings.add(b);
+        });
+
+        let finalGroupId = '';
+
+        await db.runTransaction(async (transaction) => {
+            const bldgRefs = {};
+            const bldgRoomsMap = {};
+            const furRefs = {};
+            const furDocsMap = {};
+            const furRoomsMap = {};
+
+            // 1. Read ALL buildingRooms & roomFurniture docs before any writes
+            for (const bldg of affectedBuildings) {
+                const bRef = db.collection('buildingRooms').doc(getBuildingDocId(project, bldg));
+                bldgRefs[bldg] = bRef;
+                const bDoc = await transaction.get(bRef);
+                bldgRoomsMap[bldg] = (bDoc.exists && Array.isArray(bDoc.data().rooms)) ? [...bDoc.data().rooms] : [];
+
+                const fRef = db.collection('roomFurniture').doc(getBuildingDocId(project, bldg));
+                furRefs[bldg] = fRef;
+                const fDoc = await transaction.get(fRef);
+                furDocsMap[bldg] = fDoc.exists ? fDoc.data() : null;
+                furRoomsMap[bldg] = (fDoc.exists && fDoc.data().rooms) ? JSON.parse(JSON.stringify(fDoc.data().rooms)) : {};
+            }
+
+            // 2. Locate primary room
+            const primaryList = bldgRoomsMap[primaryBldg] || [];
+            const primaryRoom = primaryList.find(r => r.roomNo === cleanPrimary);
+            if (!primaryRoom) {
+                throw new Error(`ไม่พบห้องหลัก ${cleanPrimary} ในระบบ`);
+            }
+
+            const existingGroupId = primaryRoom.linkGroupId || null;
+            const oldMembers = (existingGroupId && Array.isArray(primaryRoom.linkMembers)) ? primaryRoom.linkMembers : [];
+            const groupId = existingGroupId || `lg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            finalGroupId = groupId;
+
+            // 3. Validate all target members
+            for (const mRoomNo of uniqueMembers) {
+                const mBldg = parseRoomInfoForDb(mRoomNo).building;
+                const mList = bldgRoomsMap[mBldg] || [];
+                const mRoom = mList.find(r => r.roomNo === mRoomNo);
+                if (!mRoom) {
+                    throw new Error(`ไม่พบห้อง ${mRoomNo} ในระบบ`);
+                }
+                if (mRoom.linkGroupId && mRoom.linkGroupId !== existingGroupId) {
+                    throw new Error(`ห้อง ${mRoomNo} ถูกพ่วงอยู่ในกลุ่มอื่นแล้ว กรุณายกเลิกกลุ่มเดิมก่อน`);
+                }
+            }
+
+            // 4. Shared fields copied from Primary room so all members start in sync
+            const sharedFields = {
+                status: primaryRoom.status || 'ห้องว่าง',
+                moveInDate: primaryRoom.moveInDate || '',
+                roomType: primaryRoom.roomType || 'Standard',
+                remark: primaryRoom.remark || '',
+                isSampleRoom: !!primaryRoom.isSampleRoom,
+                bookingDate: primaryRoom.bookingDate || '',
+                bookingDuration: primaryRoom.bookingDuration || '',
+                noBookingExpiry: !!primaryRoom.noBookingExpiry,
+                roomPrice: primaryRoom.roomPrice !== undefined ? (parseFloat(primaryRoom.roomPrice) || 0) : 0,
+                tenantType: primaryRoom.tenantType || ''
+            };
+
+            const dirtyBuildings = new Set();
+
+            // 5. Clear link metadata from any removed members
+            const removedMembers = oldMembers.filter(rNo => !uniqueSet.has(rNo));
+            for (const remRoomNo of removedMembers) {
+                const remBldg = parseRoomInfoForDb(remRoomNo).building;
+                const remList = bldgRoomsMap[remBldg] || [];
+                const idx = remList.findIndex(r => r.roomNo === remRoomNo);
+                if (idx >= 0) {
+                    const updated = { ...remList[idx] };
+                    delete updated.linkGroupId;
+                    delete updated.linkRole;
+                    delete updated.linkMembers;
+                    remList[idx] = updated;
+                    dirtyBuildings.add(remBldg);
+                }
+            }
+
+            // 6. Apply link metadata + shared fields to all current members
+            for (const mRoomNo of uniqueMembers) {
+                const mBldg = parseRoomInfoForDb(mRoomNo).building;
+                const mList = bldgRoomsMap[mBldg] || [];
+                const idx = mList.findIndex(r => r.roomNo === mRoomNo);
+                if (idx >= 0) {
+                    mList[idx] = {
+                        ...mList[idx],
+                        ...sharedFields,
+                        linkGroupId: groupId,
+                        linkRole: mRoomNo === cleanPrimary ? 'primary' : 'secondary',
+                        linkMembers: uniqueMembers
+                    };
+                    dirtyBuildings.add(mBldg);
+                }
+            }
+
+            // 7. Combined Furniture Merge: fold secondary roomFurniture quantities into Primary & delete secondary key
+            const dirtyFurBuildings = new Set();
+            for (const secRoomNo of uniqueMembers) {
+                if (secRoomNo === cleanPrimary) continue;
+                const secBldg = parseRoomInfoForDb(secRoomNo).building;
+                const secFurMap = furRoomsMap[secBldg];
+                if (secFurMap && Object.prototype.hasOwnProperty.call(secFurMap, secRoomNo)) {
+                    const secItems = secFurMap[secRoomNo];
+                    if (secItems && typeof secItems === 'object') {
+                        Object.entries(secItems).forEach(([itemName, qty]) => {
+                            const q = Number(qty) || 0;
+                            if (q > 0) {
+                                if (!furRoomsMap[primaryBldg][cleanPrimary]) {
+                                    furRoomsMap[primaryBldg][cleanPrimary] = {};
+                                }
+                                furRoomsMap[primaryBldg][cleanPrimary][itemName] =
+                                    (Number(furRoomsMap[primaryBldg][cleanPrimary][itemName]) || 0) + q;
+                                dirtyFurBuildings.add(primaryBldg);
+                            }
+                        });
+                    }
+                    delete secFurMap[secRoomNo];
+                    dirtyFurBuildings.add(secBldg);
+                }
+            }
+
+            // 8. Commit all buildingRooms writes
+            for (const bldg of dirtyBuildings) {
+                transaction.set(bldgRefs[bldg], {
+                    project: project,
+                    building: bldg,
+                    rooms: bldgRoomsMap[bldg],
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+            }
+
+            // 9. Commit all roomFurniture writes (full document set so deleted secondary keys are removed)
+            for (const bldg of dirtyFurBuildings) {
+                const baseDoc = furDocsMap[bldg] || {};
+                transaction.set(furRefs[bldg], {
+                    ...baseDoc,
+                    project: project,
+                    building: bldg,
+                    rooms: furRoomsMap[bldg],
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            }
+        });
+
+        const userName = user.name || user.username || 'Admin';
+        await logAction(
+            userName,
+            project,
+            uniqueMembers.join(' + '),
+            'Link Rooms',
+            `พ่วงห้อง: ${uniqueMembers.join(' + ')} (ห้องหลัก: ${cleanPrimary})`,
+            'สำเร็จ'
+        );
+
+        return {
+            success: true,
+            linkGroupId: finalGroupId,
+            linkMembers: uniqueMembers,
+            message: `บันทึกการพ่วงห้อง ${uniqueMembers.join(' + ')} เรียบร้อย`
+        };
+    } catch (error) {
+        console.error('[handleSetRoomLinkGroupFirebase]', error);
+        return { success: false, message: error.message };
+    }
+}
+
+/**
+ * ยกเลิกกลุ่มห้องพ่วงทั้งหมด (Admin Only)
+ */
+async function handleUnlinkRoomGroupFirebase(project, linkGroupId, user) {
+    try {
+        if (!auth.currentUser) {
+            return { success: false, message: "กรุณาเข้าสู่ระบบก่อนทำรายการ" };
+        }
+        if (!user || user.role !== 'Admin') {
+            return { success: false, message: "สิทธิ์การเข้าถึงถูกปฏิเสธ (Admin เท่านั้น)" };
+        }
+        if (!project || !linkGroupId) {
+            return { success: false, message: "ข้อมูลไม่ครบถ้วนสำหรับการยกเลิกการพ่วงห้อง" };
+        }
+
+        const snapshot = await db.collection('buildingRooms')
+            .where('project', '==', project)
+            .get();
+
+        const targetDocRefs = [];
+        snapshot.docs.forEach(doc => {
+            const rooms = (doc.data() && Array.isArray(doc.data().rooms)) ? doc.data().rooms : [];
+            if (rooms.some(r => r && r.linkGroupId === linkGroupId)) {
+                targetDocRefs.push(doc.ref);
+            }
+        });
+
+        if (targetDocRefs.length === 0) {
+            return { success: false, message: "ไม่พบกลุ่มห้องพ่วงที่ระบุ" };
+        }
+
+        const unlinkedRooms = [];
+
+        await db.runTransaction(async (transaction) => {
+            const docs = [];
+            for (const ref of targetDocRefs) {
+                docs.push(await transaction.get(ref));
+            }
+
+            docs.forEach((doc, idx) => {
+                if (!doc.exists || !Array.isArray(doc.data().rooms)) return;
+                const rooms = [...doc.data().rooms];
+                let changed = false;
+                for (let i = 0; i < rooms.length; i++) {
+                    if (rooms[i] && rooms[i].linkGroupId === linkGroupId) {
+                        const updated = { ...rooms[i] };
+                        unlinkedRooms.push(updated.roomNo);
+                        delete updated.linkGroupId;
+                        delete updated.linkRole;
+                        delete updated.linkMembers;
+                        rooms[i] = updated;
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    transaction.set(targetDocRefs[idx], {
+                        rooms: rooms,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                }
+            });
+        });
+
+        unlinkedRooms.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        const userName = user.name || user.username || 'Admin';
+        await logAction(
+            userName,
+            project,
+            unlinkedRooms.join(' + '),
+            'Unlink Rooms',
+            `ยกเลิกการพ่วงห้อง: ${unlinkedRooms.join(' + ')}`,
+            'สำเร็จ'
+        );
+
+        return {
+            success: true,
+            unlinkedRooms,
+            message: `ยกเลิกการพ่วงห้อง ${unlinkedRooms.join(' + ')} เรียบร้อย`
+        };
+    } catch (error) {
+        console.error('[handleUnlinkRoomGroupFirebase]', error);
         return { success: false, message: error.message };
     }
 }
@@ -1281,6 +1643,9 @@ async function handleSoftDeleteRoomFirebase(project, roomNo, user) {
             }
 
             targetRoomData = rooms[roomIdx];
+            if (targetRoomData && targetRoomData.linkGroupId) {
+                throw new Error("ห้องนี้ถูกพ่วงอยู่ กรุณายกเลิกการพ่วงก่อนลบ");
+            }
             const updatedRooms = rooms.filter((_, idx) => idx !== roomIdx);
 
             const now = Date.now();
@@ -2186,6 +2551,21 @@ async function firebaseApiHandler(request) {
                 return await handleSoftDeleteRoomFirebase(
                     payload.project,
                     payload.roomNo,
+                    payload.user
+                );
+
+            case 'setRoomLinkGroup':
+                return await handleSetRoomLinkGroupFirebase(
+                    payload.project,
+                    payload.primaryRoomNo,
+                    payload.memberRoomNos,
+                    payload.user
+                );
+
+            case 'unlinkRoomGroup':
+                return await handleUnlinkRoomGroupFirebase(
+                    payload.project,
+                    payload.linkGroupId,
                     payload.user
                 );
 
@@ -3141,6 +3521,10 @@ async function handleApplyFurnitureAssignmentFirebase(project, furnitureName, de
             let existingRooms = furDoc.exists ? (furDoc.data().rooms || {}) : {};
 
             rooms.forEach(room => {
+                // Skip secondary linked rooms so bulk furniture assignment only assigns 1 set to the primary room
+                if (room.linkRole === 'secondary') {
+                    return;
+                }
                 const roomNo = room.roomNo;
 
                 // For 'rooms' type, only assign to specific rooms

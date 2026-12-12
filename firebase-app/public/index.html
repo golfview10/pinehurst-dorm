@@ -34,7 +34,7 @@
     <title>ผังห้องว่าง</title>
     <!-- Font Awesome (loaded before Tailwind so .hidden / responsive display utilities win cleanly) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/tailwind.css?v=80">
+    <link rel="stylesheet" href="css/tailwind.css?v=81">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script defer src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -519,6 +519,17 @@
                         </button>
                     </div>
 
+                    <!-- Linked Room Group Info Banner -->
+                    <div id="roomLinkBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-indigo-900 shadow-2xs">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                            <i class="fa-solid fa-link text-xs" aria-hidden="true"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold text-indigo-950" id="roomLinkBannerTitle">ห้องพ่วง (นับเป็น 1 ห้อง / 1 ราคา)</p>
+                            <p class="text-indigo-700 mt-0.5 leading-relaxed" id="roomLinkBannerDesc">การแก้ไขสถานะ ประเภทห้อง ราคา ผู้พัก วันเข้าอยู่ และหมายเหตุจะซิงก์ไปยังทุกห้องในกลุ่มนี้โดยอัตโนมัติ และใช้เฟอร์นิเจอร์ร่วมกัน</p>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="col-span-1">
                             <label for="inp_roomNo" class="label">เลขห้อง</label>
@@ -631,6 +642,62 @@
                             </div>
                             <div id="roomModalFurnitureList" class="bg-gray-50 rounded-lg p-3 min-h-[60px] max-h-40 overflow-y-auto border border-gray-200">
                                 <!-- Populated dynamically by rooms.js -->
+                            </div>
+                        </div>
+
+                        <!-- Admin-only Linked Room Management Section -->
+                        <div id="adminLinkRoomSection" class="hidden col-span-1 sm:col-span-2 mt-2 pt-4 border-t border-gray-100">
+                            <div class="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <span class="text-sm font-bold text-gray-800 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-link text-indigo-600" aria-hidden="true"></i>
+                                            <span>จัดการห้องพ่วง (Admin)</span>
+                                        </span>
+                                        <p class="text-[11px] text-gray-500 mt-0.5">พ่วง 2, 3 หรือหลายห้องในตึกเดียวกันเป็นห้องเดียว (นับ 1 ห้อง / 1 ราคา / รวมเฟอร์นิเจอร์)</p>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" id="btnToggleLinkRoomPicker" onclick="toggleAdminLinkRoomPicker()"
+                                            class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-2xs">
+                                            <i class="fa-solid fa-link text-[11px]" aria-hidden="true"></i>
+                                            <span id="btnToggleLinkRoomPickerLabel">พ่วงห้อง</span>
+                                        </button>
+                                        <button type="button" id="btnUnlinkRoomGroup" onclick="handleUnlinkRoomGroupFromModal()"
+                                            class="hidden text-xs font-bold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                                            <i class="fa-solid fa-link-slash text-[11px]" aria-hidden="true"></i>
+                                            <span>ยกเลิกพ่วงทั้งหมด</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="adminLinkRoomChips" class="flex flex-wrap gap-1.5 items-center">
+                                    <!-- Populated dynamically by rooms.js -->
+                                </div>
+
+                                <!-- Inline Searchable Checkbox Picker -->
+                                <div id="adminLinkRoomPicker" class="hidden bg-white border border-indigo-200 rounded-xl p-3 space-y-2.5 shadow-2xs">
+                                    <div class="flex items-center gap-2">
+                                        <div class="relative flex-1">
+                                            <i class="fa-solid fa-magnifying-glass text-gray-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
+                                            <input type="text" id="adminLinkRoomSearch" oninput="filterAdminLinkRoomPicker()"
+                                                class="w-full pl-8 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                                placeholder="ค้นหาเลขห้องในตึกเดียวกัน...">
+                                        </div>
+                                        <span id="adminLinkRoomSelectedSummary" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg whitespace-nowrap">เลือก 1 ห้อง</span>
+                                    </div>
+                                    <div id="adminLinkRoomCheckboxList" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto pr-1">
+                                        <!-- Checkboxes populated by rooms.js -->
+                                    </div>
+                                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                                        <button type="button" onclick="toggleAdminLinkRoomPicker(false)"
+                                            class="px-3 py-1.5 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition">ปิด</button>
+                                        <button type="button" id="btnSaveLinkRoomGroup" onclick="handleSaveRoomLinkGroupFromModal()"
+                                            class="px-3.5 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-2xs transition flex items-center gap-1.5">
+                                            <i class="fa-solid fa-check" aria-hidden="true"></i>
+                                            <span>บันทึกการพ่วงห้อง</span>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -814,15 +881,15 @@
 
     <!-- Firebase Data Layer (must load before inline scripts) -->
     <script src="js/firebase-config.js?v=72"></script>
-    <script src="js/db.js?v=78"></script>
+    <script src="js/db.js?v=81"></script>
 
     <!-- Modular Views -->
-    <script src="js/utils.js?v=80"></script>
-    <script src="js/app.js?v=80"></script>
-    <script src="js/views/dashboard.js?v=74"></script>
-    <script src="js/views/map.js?v=72"></script>
-    <script src="js/views/furniture.js?v=80"></script>
-    <script src="js/views/rooms.js?v=80"></script>
+    <script src="js/utils.js?v=81"></script>
+    <script src="js/app.js?v=81"></script>
+    <script src="js/views/dashboard.js?v=81"></script>
+    <script src="js/views/map.js?v=81"></script>
+    <script src="js/views/furniture.js?v=81"></script>
+    <script src="js/views/rooms.js?v=81"></script>
     <script src="js/views/settings.js?v=80"></script>
     <script src="js/views/messaging.js?v=80"></script>
     <script src="js/views/daily-summary.js?v=80"></script>

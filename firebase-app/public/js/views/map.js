@@ -133,7 +133,8 @@
         };
 
         function generateCompactBuildingCard(bldg) {
-            const rooms = STATE.data.filter(r => parseRoomInfo(r.roomNo).building === bldg);
+            const rawRooms = STATE.data.filter(r => parseRoomInfo(r.roomNo).building === bldg);
+            const rooms = typeof getCountableRooms === 'function' ? getCountableRooms(rawRooms) : rawRooms;
             const totalRooms = rooms.length;
 
             // Calculate total roomPrice for occupied rooms in this building
@@ -373,7 +374,8 @@
         }
 
         function getCardCountGroups(cardKey, filterFn) {
-            const total = STATE.data.filter(filterFn).length;
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            const total = countableData.filter(filterFn).length;
             const keyMap = {
                 'ห้องว่าง': 'vacant', 'ว่าง': 'vacant',
                 'ห้องจอง': 'reserved', 'จอง': 'reserved',
@@ -398,7 +400,7 @@
             const groups = config.groups.map(g => {
                 const name = g.name || '';
                 const buildings = Array.isArray(g.buildings) ? g.buildings.map(x => String(x).trim().toLowerCase()) : [];
-                const count = STATE.data.filter(r => {
+                const count = countableData.filter(r => {
                     try {
                         const b = String(parseRoomInfo(r.roomNo).building || '').trim().toLowerCase();
                         return filterFn(r) && buildings.includes(b);
@@ -524,10 +526,23 @@
             defaultContent.classList.add('hidden');
             searchResults.classList.remove('hidden');
 
-            const matchedRooms = STATE.data.filter(r =>
+            const rawMatched = STATE.data.filter(r =>
                 String(r.roomNo || '').toLowerCase().includes(query) ||
+                (Array.isArray(r.linkMembers) && r.linkMembers.join(' ').toLowerCase().includes(query)) ||
                 String(r.remark || '').toLowerCase().includes(query)
             );
+            const seenLinkGroups = new Set();
+            const matchedRooms = [];
+            rawMatched.forEach(r => {
+                if (r.linkGroupId) {
+                    if (seenLinkGroups.has(r.linkGroupId)) return;
+                    seenLinkGroups.add(r.linkGroupId);
+                    const primary = STATE.data.find(x => x.linkGroupId === r.linkGroupId && x.linkRole === 'primary') || r;
+                    matchedRooms.push(primary);
+                } else {
+                    matchedRooms.push(r);
+                }
+            });
             matchedRooms.sort((a, b) => a.roomNo.localeCompare(b.roomNo, undefined, { numeric: true }));
 
             if (matchedRooms.length === 0) {
@@ -576,14 +591,19 @@
                     borderClass = `border-${colorVal}-200`;
                 }
 
+                const displayLabel = typeof getRoomDisplayLabel === 'function' ? getRoomDisplayLabel(item) : item.roomNo;
+                const linked = typeof isLinkedRoom === 'function' && isLinkedRoom(item);
+                const linkCount = linked && Array.isArray(item.linkMembers) ? item.linkMembers.length : 0;
+
                 resultHtml += `
                     <div onclick="openModal('${item.rowIndex}')" class="bg-white border rounded-xl p-3 cursor-pointer hover:shadow-md transition group hover:border-gray-300 relative overflow-hidden flex flex-col justify-between min-h-[6rem]">
-                        <div class="flex justify-between items-start mb-1">
-                            <span class="font-bold text-lg text-gray-800 transition tracking-tight leading-none">${item.roomNo}</span>
-                            <span class="${bgClass} ${textClass} border ${borderClass} text-[9px] px-1.5 py-0.5 rounded-full font-bold shadow-sm whitespace-nowrap flex items-center" ${styleAttr}>
+                        <div class="flex justify-between items-start gap-1 mb-1">
+                            <span class="font-bold ${linked ? 'text-sm leading-snug' : 'text-lg leading-none'} text-gray-800 transition tracking-tight break-words">${escapeHtml(displayLabel)}</span>
+                            <span class="${bgClass} ${textClass} border ${borderClass} text-[9px] px-1.5 py-0.5 rounded-full font-bold shadow-sm whitespace-nowrap flex items-center shrink-0" ${styleAttr}>
                                 <i class="fa-solid ${statusIcon} mr-1"></i> ${st}
                             </span>
                         </div>
+                        ${linked ? `<div class="mb-1"><span class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full"><i class="fa-solid fa-link text-[9px]"></i>พ่วง ${linkCount} ห้อง</span></div>` : ''}
                         ${item.remark ? `<div class="text-[11px] text-gray-500 truncate bg-amber-50/70 px-1.5 py-0.5 rounded border border-amber-100/80 my-1" title="${escapeHtml(item.remark)}"><i class="fa-regular fa-note-sticky mr-1 text-amber-500"></i>${escapeHtml(item.remark)}</div>` : ''}
                         <div class="text-[11px] text-gray-500 mt-auto flex items-center justify-between">
                             <span><i class="fa-solid fa-building mr-1"></i> ${info.building} <span class="mx-0.5">•</span> FL.${info.floor}</span>

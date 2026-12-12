@@ -57,7 +57,8 @@
 
         function renderDashboard() {
             STATE.currentView = 'dashboard';
-            const total = STATE.data.length;
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            const total = countableData.length;
             // Generate Dynamic CARD_DEFS based on STATE.projectRoomStatuses
             let CARD_DEFS = [];
             const hasCustoms = STATE.projectRoomStatuses && STATE.projectRoomStatuses.length > 0;
@@ -92,7 +93,7 @@
             }
 
             // Calculate project total rent for occupied rooms (independent of Room Type price)
-            const occupiedRooms = STATE.data.filter(r => r.status === 'ไม่ว่าง');
+            const occupiedRooms = countableData.filter(r => r.status === 'ไม่ว่าง');
             const projectTotalRent = occupiedRooms.reduce((sum, r) => sum + (parseFloat(r.roomPrice) || 0), 0);
 
             // Add total_rent card to CARD_DEFS
@@ -202,9 +203,9 @@
 
             // Helper to get reserved card for expired booking logic
             const reservedDef = CARD_DEFS.find(c => c.label.includes('จอง') || c.id === 'reserved') || CARD_DEFS[0];
-            const reservedAll = STATE.data.filter(reservedDef.filterFn);
+            const reservedAll = countableData.filter(reservedDef.filterFn);
             const expiredBooking = reservedAll.filter(r => isBookingExpired(r)).length;
-            const vacantAllCount = STATE.data.filter(r => r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status).length;
+            const vacantAllCount = countableData.filter(r => r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status).length;
             const occupiedAllCount = occupiedRooms.length;
             const reservedAllCount = reservedAll.length;
             const otherAllCount = Math.max(0, total - vacantAllCount - occupiedAllCount - reservedAllCount);
@@ -290,7 +291,7 @@
 
             const definedTypes = STATE.projectRoomTypes || [];
             const definedNames = definedTypes.map(rt => String(rt.name || '').trim()).filter(Boolean);
-            const dataNames = [...new Set((STATE.data || []).map(item => (item.roomType ? item.roomType.toString().trim() : 'Standard')).filter(Boolean))];
+            const dataNames = [...new Set(countableData.map(item => (item.roomType ? item.roomType.toString().trim() : 'Standard')).filter(Boolean))];
             const allTypeNames = [...new Set([...definedNames, ...dataNames])].sort();
 
             // Build category groups
@@ -298,7 +299,7 @@
             allTypeNames.forEach(t => {
                 const meta = (STATE.projectRoomTypes || []).find(rt => String(rt.name || '').trim() === t) || { price: '-', detail: '', color: 'gray', category: t };
                 const cat = meta.category || t;
-                const count = (STATE.data || []).filter(r =>
+                const count = countableData.filter(r =>
                     (r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status) &&
                     ((r.roomType ? r.roomType.toString().trim() : 'Standard') === t)
                 ).length;
@@ -496,7 +497,8 @@
             STATE.currentView = 'available_view';
             const meta = STATE.projectRoomTypes.find(rt => rt.name === type) || { price: '-', detail: '-' };
 
-            const allAvailable = STATE.data.filter(r => (r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status) && ((r.roomType || 'Standard') === type));
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            const allAvailable = countableData.filter(r => (r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status) && ((r.roomType || 'Standard') === type));
             const buildings = [...new Set(allAvailable.map(r => parseRoomInfo(r.roomNo).building))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
             let html = `
@@ -560,17 +562,19 @@
             const bldg = document.getElementById('av_building_filter').value;
             const searchText = document.getElementById('av_search_filter').value.toLowerCase().trim();
 
-            let filtered = STATE.data.filter(r => (r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status) && ((r.roomType || 'Standard') === type));
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            let filtered = countableData.filter(r => (r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status) && ((r.roomType || 'Standard') === type));
 
             // Filter by Building
             if (bldg !== 'All') {
                 filtered = filtered.filter(r => parseRoomInfo(r.roomNo).building === bldg);
             }
 
-            // Filter by Search Text (roomNo or remark)
+            // Filter by Search Text (roomNo, linkMembers, or remark)
             if (searchText) {
                 filtered = filtered.filter(r =>
                     String(r.roomNo || '').toLowerCase().includes(searchText) ||
+                    (Array.isArray(r.linkMembers) && r.linkMembers.join(' ').toLowerCase().includes(searchText)) ||
                     String(r.remark || '').toLowerCase().includes(searchText)
                 );
             }
@@ -589,26 +593,33 @@
 
             return `
                 <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-fade-in-up">
-                    ${data.map(r => `
+                    ${data.map(r => {
+                        const displayLabel = typeof getRoomDisplayLabel === 'function' ? getRoomDisplayLabel(r) : r.roomNo;
+                        const linked = typeof isLinkedRoom === 'function' && isLinkedRoom(r);
+                        const linkCount = linked && Array.isArray(r.linkMembers) ? r.linkMembers.length : 0;
+                        return `
                         <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 hover:shadow-lg hover:border-emerald-300 transition cursor-pointer group relative overflow-hidden" onclick="openModal('${r.rowIndex}')">
                             ${r.isSampleRoom ? `<div class="absolute top-0 right-0 bg-gradient-to-l from-yellow-400 to-yellow-500 text-white text-[11px] font-bold px-3 py-1 rounded-bl-lg shadow-sm z-20">ห้องตัวอย่าง</div>` : ''}
                             <div class="absolute -right-4 -top-4 w-16 h-16 bg-emerald-50 rounded-full group-hover:bg-emerald-100 transition"></div>
                             <div class="relative z-10">
-                                <div class="font-bold text-2xl text-gray-800 mb-1 group-hover:text-emerald-700 transition">${r.roomNo}</div>
+                                <div class="font-bold ${linked ? 'text-lg leading-snug' : 'text-2xl'} text-gray-800 mb-1 group-hover:text-emerald-700 transition break-words">${escapeHtml(displayLabel)}</div>
+                                ${linked ? `<div class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full mb-1.5"><i class="fa-solid fa-link text-[9px]"></i>พ่วง ${linkCount} ห้อง</div>` : ''}
                                 <div class="text-xs text-gray-500 mb-3 flex items-center"><i class="fa-regular fa-building mr-1"></i> ${parseRoomInfo(r.roomNo).building} <span class="mx-1">•</span> FL.${parseRoomInfo(r.roomNo).floor}</div>
                                 <div class="inline-flex items-center bg-emerald-100 text-emerald-700 text-[11px] px-2 py-1 rounded-full font-bold">
                                     <div class="w-1.5 h-1.5 bg-emerald-500 rounded-full mr-1.5 animate-pulse"></div> พร้อมอยู่
                                 </div>
                             </div>
                         </div>
-                    `).join('')}
+                    `;
+                    }).join('')}
                 </div>
             `;
         }
 
         function exportAvailableRooms(type, format) {
             const bldg = document.getElementById('av_building_filter').value;
-            let filtered = STATE.data.filter(r => (r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status) && ((r.roomType || 'Standard') === type));
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            let filtered = countableData.filter(r => (r.status === 'ห้องว่าง' || r.status === 'ว่าง' || !r.status) && ((r.roomType || 'Standard') === type));
 
             if (bldg !== 'All') {
                 filtered = filtered.filter(r => parseRoomInfo(r.roomNo).building === bldg);
@@ -839,7 +850,8 @@
                 filterFn = r => true;
             }
 
-            let allData = STATE.data.filter(filterFn);
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            let allData = countableData.filter(filterFn);
             const selectedTenantType = opts.tenantType || 'All';
             const showTenantTypeFilter = (statusKey === 'tenant_type' || statusKey === 'occupied' || statusKey === 'ไม่ว่าง' || statusKey === 'total_rent');
             if (showTenantTypeFilter && selectedTenantType !== 'All') {
@@ -1068,7 +1080,8 @@
             else if (statusKey === 'occupied' || statusKey === 'ไม่ว่าง' || statusKey === 'total_rent' || statusKey === 'tenant_type') filterFn = r => r.status === 'ไม่ว่าง';
             else if (statusKey === 'all') filterFn = r => true;
 
-            let filtered = STATE.data.filter(filterFn);
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            let filtered = countableData.filter(filterFn);
 
             // Filter by Tenant Type
             const tenantFilter = document.getElementById('st_tenant_type_filter');
@@ -1115,10 +1128,11 @@
                 filtered = filtered.filter(r => typeFilters.includes(r.roomType || 'Standard'));
             }
 
-            // Filter by Search Text (roomNo or remark)
+            // Filter by Search Text (roomNo, linkMembers, or remark)
             if (searchText) {
                 filtered = filtered.filter(r =>
                     String(r.roomNo || '').toLowerCase().includes(searchText) ||
+                    (Array.isArray(r.linkMembers) && r.linkMembers.join(' ').toLowerCase().includes(searchText)) ||
                     String(r.remark || '').toLowerCase().includes(searchText)
                 );
             }
@@ -1238,7 +1252,8 @@
             else if (statusKey === 'writeoff' || statusKey === 'ห้องตัดหนี' || statusKey === 'ตัดหนี') { filterFn = r => r.status === 'ห้องตัดหนี' || r.status === 'ตัดหนี'; statusFilterType = 'ห้องตัดหนี'; }
             else if (statusKey === 'occupied' || statusKey === 'ไม่ว่าง' || statusKey === 'total_rent' || statusKey === 'tenant_type') { filterFn = r => r.status === 'ไม่ว่าง'; statusFilterType = 'ไม่ว่าง'; }
 
-            let filtered = STATE.data.filter(filterFn);
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            let filtered = countableData.filter(filterFn);
 
             const tenantFilter = document.getElementById('st_tenant_type_filter');
             if (tenantFilter && tenantFilter.value !== 'All') {
@@ -1389,12 +1404,17 @@
                                 <span class="text-xs text-gray-500 font-normal ml-2">(${rooms.length} ห้อง)</span>
                             </h3>
                             <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                                ${rooms.map(r => `
+                                ${rooms.map(r => {
+                                    const displayLabel = typeof getRoomDisplayLabel === 'function' ? getRoomDisplayLabel(r) : r.roomNo;
+                                    const linked = typeof isLinkedRoom === 'function' && isLinkedRoom(r);
+                                    const linkCount = linked && Array.isArray(r.linkMembers) ? r.linkMembers.length : 0;
+                                    return `
                                     <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-200 hover:shadow-lg hover:border-emerald-400 transition cursor-pointer group relative overflow-hidden" onclick="openModal('${r.rowIndex}')">
                                         ${r.isSampleRoom ? '<div class="absolute top-0 right-0 bg-gradient-to-l from-yellow-400 to-yellow-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-bl-lg shadow-sm z-20">ตัวอย่าง</div>' : ''}
                                         <div class="absolute -right-4 -top-4 w-14 h-14 bg-emerald-50 rounded-full group-hover:bg-emerald-100 transition"></div>
                                         <div class="relative z-10">
-                                            <div class="font-bold text-xl text-gray-800 mb-1 group-hover:text-emerald-600 transition">${r.roomNo}</div>
+                                            <div class="font-bold ${linked ? 'text-base leading-snug' : 'text-xl'} text-gray-800 mb-1 group-hover:text-emerald-600 transition break-words">${escapeHtml(displayLabel)}</div>
+                                            ${linked ? `<div class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full mb-1.5"><i class="fa-solid fa-link text-[9px]"></i>พ่วง ${linkCount} ห้อง</div>` : ''}
                                             <div class="text-xs text-gray-500 mb-2 flex items-center"><i class="fa-regular fa-building mr-1"></i> FL.${parseRoomInfo(r.roomNo).floor}</div>
                                             <div class="inline-flex items-center bg-emerald-100 text-emerald-700 text-[11px] px-2 py-0.5 rounded-full font-bold">
                                                 <div class="w-1.5 h-1.5 bg-emerald-500 rounded-full mr-1.5"></div> ว่าง
@@ -1402,7 +1422,8 @@
                                             <div class="mt-1 text-[11px] text-gray-500 truncate"><i class="fa-solid fa-tag mr-1"></i> ${r.roomType || '-'}</div>
                                         </div>
                                     </div>
-                                `).join('')}
+                                `;
+                                }).join('')}
                             </div>
                         </div>
                     `;
@@ -1425,12 +1446,17 @@
                     infoLine = `<div class="text-xs mb-3 flex items-center ${dateColor} px-2 py-0.5 rounded"><i class="fa-regular fa-calendar mr-1"></i> ${dateLabel}: ${dateToDisplay}</div>`;
                 }
 
+                const displayLabel = typeof getRoomDisplayLabel === 'function' ? getRoomDisplayLabel(r) : r.roomNo;
+                const linked = typeof isLinkedRoom === 'function' && isLinkedRoom(r);
+                const linkCount = linked && Array.isArray(r.linkMembers) ? r.linkMembers.length : 0;
+
                 return `
                         <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 hover:shadow-lg ${cardBorderColor} transition cursor-pointer group relative overflow-hidden" onclick="openModal('${r.rowIndex}')">
                             ${expired ? `<div class="absolute top-0 left-0 bg-orange-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-br-lg shadow-sm z-20"><i class="fa-solid fa-clock mr-1"></i>หลุดจอง</div>` : ''}
                             <div class="absolute -right-4 -top-4 w-16 h-16 bg-${cardBadgeColor}-50 rounded-full group-hover:bg-${cardBadgeColor}-100 transition"></div>
                             <div class="relative z-10">
-                                <div class="font-bold text-2xl text-gray-800 mb-1 group-hover:text-${cardBadgeColor}-600 transition">${r.roomNo}</div>
+                                <div class="font-bold ${linked ? 'text-lg leading-snug' : 'text-2xl'} text-gray-800 mb-1 group-hover:text-${cardBadgeColor}-600 transition break-words">${escapeHtml(displayLabel)}</div>
+                                ${linked ? `<div class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full mb-1.5"><i class="fa-solid fa-link text-[9px]"></i>พ่วง ${linkCount} ห้อง</div>` : ''}
                                 ${infoLine}
                                 <div class="inline-flex items-center bg-${cardBadgeColor}-100 text-${cardBadgeColor}-700 text-[11px] px-2 py-1 rounded-full font-bold">
                                     <div class="w-1.5 h-1.5 bg-${cardBadgeColor}-500 rounded-full mr-1.5"></div> ${expired ? 'หลุดจอง' : (statusKey === 'repair' ? 'ชำรุด' : r.status)}

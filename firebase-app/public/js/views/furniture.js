@@ -14,6 +14,16 @@
         window.isDailyRoom = isDailyRoom;
 
         /**
+         * Helper แปลง roomNo เป็น Primary roomNo สำหรับห้องพ่วง (Combined Furniture)
+         */
+        function resolveCanonicalFurnitureRoom(roomNo) {
+            const canonicalNo = typeof getCanonicalRoomNo === 'function' ? getCanonicalRoomNo(roomNo) : roomNo;
+            const roomObj = (STATE.data || []).find(r => r.roomNo === canonicalNo) || (STATE.data || []).find(r => r.roomNo === roomNo) || null;
+            const displayLabel = roomObj && typeof getRoomDisplayLabel === 'function' ? getRoomDisplayLabel(roomObj) : canonicalNo;
+            return { canonicalNo, roomObj, displayLabel };
+        }
+
+        /**
          * Render Furniture Zone Map — คล้าย Visual Map แต่แสดงจำนวนเฟอร์ต่อตึก
          */
         function renderFurnitureMap() {
@@ -893,7 +903,8 @@
          * สร้าง Building Card แสดงจำนวนเฟอร์ต่อตึก
          */
         function generateFurnitureBuildingCard(bldg) {
-            const rooms = STATE.data.filter(r => {
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            const rooms = countableData.filter(r => {
                 if (parseRoomInfo(r.roomNo).building !== bldg) return false;
                 if (isDailyRoom(r)) return false;
                 return true;
@@ -901,11 +912,12 @@
             const totalRooms = rooms.length;
             const buildingFurniture = STATE.roomFurniture[bldg] || {};
 
-            // Aggregate furniture counts across all rooms in this building
+            // Aggregate furniture counts across all countable rooms in this building
             const furnitureCounts = {};
             const roomsWithItemCount = {};
             rooms.forEach(r => {
-                const roomItems = buildingFurniture[r.roomNo] || {};
+                const canonicalNo = typeof getCanonicalRoomNo === 'function' ? getCanonicalRoomNo(r.roomNo) : r.roomNo;
+                const roomItems = buildingFurniture[canonicalNo] || {};
                 Object.keys(roomItems).forEach(name => {
                     if (roomItems[name] > 0) {
                         if (!furnitureCounts[name]) {
@@ -1024,7 +1036,8 @@
             const selectedStatuses = STATE.furnitureDetailFilter.statuses || [];
             const itemMode = STATE.furnitureDetailFilter.itemMode || 'has';
 
-            let rooms = STATE.data.filter(r => {
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
+            let rooms = countableData.filter(r => {
                 if (isDailyRoom(r)) return false;
                 const info = parseRoomInfo(r.roomNo);
                 const status = r.status || 'ห้องว่าง';
@@ -1036,8 +1049,9 @@
 
             if (selectedItems.length > 0) {
                 rooms = rooms.filter(r => {
-                    const info = parseRoomInfo(r.roomNo);
-                    const roomItems = (STATE.roomFurniture[info.building] || {})[r.roomNo] || {};
+                    const canonicalNo = typeof getCanonicalRoomNo === 'function' ? getCanonicalRoomNo(r.roomNo) : r.roomNo;
+                    const info = parseRoomInfo(canonicalNo);
+                    const roomItems = (STATE.roomFurniture[info.building] || {})[canonicalNo] || {};
                     if (itemMode === 'missing') {
                         return selectedItems.some(item => !roomItems[item] || roomItems[item] === 0);
                     } else {
@@ -1050,11 +1064,12 @@
             const itemMap = {};
             STATE.furnitureItems.forEach(fi => { itemMap[fi.name] = fi; });
 
-            // Calculate totals based on filtered rooms
+            // Calculate totals based on filtered countable rooms
             const totals = {};
             rooms.forEach(r => {
-                const info = parseRoomInfo(r.roomNo);
-                const roomItems = (STATE.roomFurniture[info.building] || {})[r.roomNo] || {};
+                const canonicalNo = typeof getCanonicalRoomNo === 'function' ? getCanonicalRoomNo(r.roomNo) : r.roomNo;
+                const info = parseRoomInfo(canonicalNo);
+                const roomItems = (STATE.roomFurniture[info.building] || {})[canonicalNo] || {};
                 Object.keys(roomItems).forEach(itemName => {
                     totals[itemName] = (totals[itemName] || 0) + roomItems[itemName];
                 });
@@ -1067,7 +1082,7 @@
             }
 
             // Build filter UI checkboxes (excluding daily rooms)
-            const nonDailyRooms = STATE.data.filter(r => !isDailyRoom(r));
+            const nonDailyRooms = countableData.filter(r => !isDailyRoom(r));
             const allBuildings = Array.from(new Set(nonDailyRooms.map(r => parseRoomInfo(r.roomNo).building))).sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
             const bldgCheckboxesHtml = allBuildings.map(b => `
                 <label class="inline-flex items-center space-x-1.5 py-1 px-2.5 rounded-full border ${selectedBldgs.includes(b) ? 'bg-blue-600 border-blue-600 text-white font-bold shadow-2xs' : 'bg-gray-50 border-gray-200 text-gray-600'} cursor-pointer transition text-xs shrink-0">
@@ -1192,23 +1207,28 @@
                 html += `<div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5 md:gap-4">`;
 
                 rooms.forEach(r => {
-                    const info = parseRoomInfo(r.roomNo);
-                    const roomItems = (STATE.roomFurniture[info.building] || {})[r.roomNo] || {};
+                    const canonicalNo = typeof getCanonicalRoomNo === 'function' ? getCanonicalRoomNo(r.roomNo) : r.roomNo;
+                    const info = parseRoomInfo(canonicalNo);
+                    const roomItems = (STATE.roomFurniture[info.building] || {})[canonicalNo] || {};
+                    const displayLabel = typeof getRoomDisplayLabel === 'function' ? getRoomDisplayLabel(r) : r.roomNo;
+                    const linked = typeof isLinkedRoom === 'function' && isLinkedRoom(r);
+                    const linkCount = linked && Array.isArray(r.linkMembers) ? r.linkMembers.length : 0;
 
                     html += `
                     <div class="bg-white p-3 rounded-2xl shadow-xs border border-gray-200/90 hover:shadow-md hover:border-amber-400 transition group relative overflow-hidden flex flex-col">
                         <div class="relative z-10 flex justify-between items-start mb-2 gap-1">
                             <div class="min-w-0 cursor-pointer" onclick="openModal('${r.rowIndex}')">
-                                <div class="font-black text-base md:text-lg text-gray-900 group-hover:text-amber-600 transition flex items-center gap-1">
-                                    <span>${r.roomNo}</span>
+                                <div class="font-black ${linked ? 'text-sm md:text-base leading-snug' : 'text-base md:text-lg'} text-gray-900 group-hover:text-amber-600 transition flex items-center gap-1 flex-wrap break-words">
+                                    <span>${escapeHtml(displayLabel)}</span>
                                 </div>
+                                ${linked ? `<div class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full mt-0.5 mb-0.5"><i class="fa-solid fa-link text-[9px]"></i>พ่วง ${linkCount} ห้อง</div>` : ''}
                                 <div class="text-[11px] text-gray-500 font-semibold">ตึก ${info.building} • ชั้น ${info.floor}</div>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
-                                <button onclick="openAddFurnitureModal('${r.roomNo}')" class="text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 rounded-lg w-7 h-7 flex justify-center items-center transition active:scale-95" title="เพิ่มเฟอร์">
+                                <button onclick="openAddFurnitureModal('${canonicalNo}')" class="text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 rounded-lg w-7 h-7 flex justify-center items-center transition active:scale-95" title="เพิ่มเฟอร์">
                                     <i class="fa-solid fa-plus text-xs"></i>
                                 </button>
-                                <button onclick="openReturnFurnitureModal('${r.roomNo}')" class="text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200/70 rounded-lg w-7 h-7 flex justify-center items-center transition active:scale-95" title="คืนเฟอร์">
+                                <button onclick="openReturnFurnitureModal('${canonicalNo}')" class="text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200/70 rounded-lg w-7 h-7 flex justify-center items-center transition active:scale-95" title="คืนเฟอร์">
                                     <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
                                 </button>
                             </div>
@@ -1258,13 +1278,14 @@
          * Modal คืนเฟอร์จากห้อง
          */
         function openReturnFurnitureModal(roomNo) {
-            const info = parseRoomInfo(roomNo);
+            const { canonicalNo, displayLabel } = resolveCanonicalFurnitureRoom(roomNo);
+            const info = parseRoomInfo(canonicalNo);
             const buildingFurniture = STATE.roomFurniture[info.building] || {};
-            const roomItems = buildingFurniture[roomNo] || {};
+            const roomItems = buildingFurniture[canonicalNo] || {};
             const itemNames = Object.keys(roomItems);
 
             if (itemNames.length === 0) {
-                showToast('ไม่มีเฟอร์', `ห้อง ${roomNo} ไม่มีเฟอร์นิเจอร์ให้คืน`, 'error');
+                showToast('ไม่มีเฟอร์', `ห้อง ${displayLabel} ไม่มีเฟอร์นิเจอร์ให้คืน`, 'error');
                 return;
             }
 
@@ -1294,7 +1315,7 @@
                 <div id="furnitureActionModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[90] flex items-center justify-center p-4" onclick="if(event.target===this)this.remove()">
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-hidden" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-red-50">
-                            <h3 class="font-bold text-lg text-red-700"><i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>คืนเฟอร์ — ห้อง ${roomNo}</h3>
+                            <h3 class="font-bold text-lg text-red-700"><i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>คืนเฟอร์ — ห้อง ${escapeHtml(displayLabel)}</h3>
                             <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-500 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         <div class="p-6 space-y-3 overflow-y-auto max-h-[50vh]">
@@ -1302,7 +1323,7 @@
                         </div>
                         <div class="p-4 border-t border-gray-100">
                             <textarea id="fur_return_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm mb-3 min-h-[88px] resize-y leading-relaxed" rows="3"></textarea>
-                            <button onclick="executeReturnFurniture('${roomNo}')" class="w-full bg-red-500 text-white py-3 rounded-xl font-bold hover:bg-red-600 transition">
+                            <button onclick="executeReturnFurniture('${canonicalNo}')" class="w-full bg-red-500 text-white py-3 rounded-xl font-bold hover:bg-red-600 transition">
                                 <i class="fa-solid fa-check mr-2"></i>ยืนยันคืนเฟอร์
                             </button>
                         </div>
@@ -1318,6 +1339,7 @@
          * ดำเนินการคืนเฟอร์
          */
         async function executeReturnFurniture(roomNo) {
+            const { canonicalNo } = resolveCanonicalFurnitureRoom(roomNo);
             const checkboxes = document.querySelectorAll('input[name="fur_return"]:checked');
             if (checkboxes.length === 0) {
                 showToast('เลือกเฟอร์', 'กรุณาเลือกเฟอร์ที่ต้องการคืน', 'error');
@@ -1348,7 +1370,7 @@
                 const userName = (STATE.user && (STATE.user.name || STATE.user.username)) || 'Unknown';
                 const res = await callApi('returnFurniture', {
                     project: STATE.currentProject,
-                    roomNo,
+                    roomNo: canonicalNo,
                     items,
                     userName,
                     remark
@@ -1376,7 +1398,8 @@
          * Modal เพิ่มเฟอร์เข้าห้อง
          */
         function openAddFurnitureModal(roomNo) {
-            const info = parseRoomInfo(roomNo);
+            const { canonicalNo, displayLabel } = resolveCanonicalFurnitureRoom(roomNo);
+            const info = parseRoomInfo(canonicalNo);
             const buildingStock = STATE.furnitureStock.buildings[info.building] || {};
             const stockNames = Object.keys(buildingStock);
 
@@ -1411,7 +1434,7 @@
                 <div id="furnitureActionModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[90] flex items-center justify-center p-4" onclick="if(event.target===this)this.remove()">
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] overflow-hidden" onclick="event.stopPropagation()">
                         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50">
-                            <h3 class="font-bold text-lg text-emerald-700"><i class="fa-solid fa-plus mr-2"></i>เพิ่มเฟอร์ — ห้อง ${roomNo}</h3>
+                            <h3 class="font-bold text-lg text-emerald-700"><i class="fa-solid fa-plus mr-2"></i>เพิ่มเฟอร์ — ห้อง ${escapeHtml(displayLabel)}</h3>
                             <button onclick="document.getElementById('furnitureActionModal').remove()" class="text-gray-500 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
                         </div>
                         <div class="p-6 space-y-3 overflow-y-auto max-h-[50vh]">
@@ -1420,7 +1443,7 @@
                         </div>
                         <div class="p-4 border-t border-gray-100">
                             <textarea id="fur_add_remark" placeholder="หมายเหตุ (ถ้ามี)" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm mb-3 min-h-[88px] resize-y leading-relaxed" rows="3"></textarea>
-                            <button onclick="executeAddFurniture('${roomNo}')" class="w-full bg-emerald-500 text-white py-3 rounded-xl font-bold hover:bg-emerald-600 transition">
+                            <button onclick="executeAddFurniture('${canonicalNo}')" class="w-full bg-emerald-500 text-white py-3 rounded-xl font-bold hover:bg-emerald-600 transition">
                                 <i class="fa-solid fa-check mr-2"></i>ยืนยันเพิ่มเฟอร์
                             </button>
                         </div>
@@ -1436,6 +1459,7 @@
          * ดำเนินการเพิ่มเฟอร์เข้าห้อง
          */
         async function executeAddFurniture(roomNo) {
+            const { canonicalNo } = resolveCanonicalFurnitureRoom(roomNo);
             const checkboxes = document.querySelectorAll('input[name="fur_add"]:checked');
             if (checkboxes.length === 0) {
                 showToast('เลือกเฟอร์', 'กรุณาเลือกเฟอร์ที่ต้องการเพิ่ม', 'error');
@@ -1466,7 +1490,7 @@
                 const userName = (STATE.user && (STATE.user.name || STATE.user.username)) || 'Unknown';
                 const res = await callApi('addFurnitureToRoom', {
                     project: STATE.currentProject,
-                    roomNo,
+                    roomNo: canonicalNo,
                     items,
                     userName,
                     remark
@@ -1986,20 +2010,23 @@
             const conditionRadio = document.querySelector('input[name="fur_condition"]:checked');
             const condition = conditionRadio ? conditionRadio.value : 'all';
 
-            // Build report data
+            // Build report data (countable rooms only — linked rooms counted once with combined inventory)
+            const countableData = typeof getCountableRooms === 'function' ? getCountableRooms(STATE.data) : (STATE.data || []);
             const reportData = [];
-            STATE.data.forEach(r => {
+            countableData.forEach(r => {
                 if (isDailyRoom(r)) return;
-                const info = parseRoomInfo(r.roomNo);
+                const canonicalNo = typeof getCanonicalRoomNo === 'function' ? getCanonicalRoomNo(r.roomNo) : r.roomNo;
+                const info = parseRoomInfo(canonicalNo);
                 
                 // Filter by building
                 if (!selectedBldgs.includes(info.building)) return;
 
                 const buildingFur = STATE.roomFurniture[info.building] || {};
-                const roomItems = buildingFur[r.roomNo] || {};
+                const roomItems = buildingFur[canonicalNo] || {};
+                const displayLabel = typeof getRoomDisplayLabel === 'function' ? getRoomDisplayLabel(r) : r.roomNo;
 
                 const row = {
-                    roomNo: r.roomNo,
+                    roomNo: displayLabel,
                     building: info.building,
                     floor: info.floor,
                     status: r.status

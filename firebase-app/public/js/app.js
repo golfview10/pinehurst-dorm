@@ -671,7 +671,7 @@ window.SafeStorage = {
         });
 
         function checkExpiredBookingNotifications() {
-            const expiredRooms = STATE.data.filter(r => isBookingExpired(r));
+            const expiredRooms = getCountableRooms(STATE.data).filter(r => isBookingExpired(r));
             if (expiredRooms.length === 0) return;
 
             // Get previously notified room keys
@@ -695,10 +695,11 @@ window.SafeStorage = {
                     const dateForBooking = r.bookingDate || r.moveInDate;
                     const bookDate = dateForBooking ? formatDateThai(dateForBooking) : '-';
                     const diffDays = dateForBooking ? Math.floor((new Date() - new Date(dateForBooking)) / (1000 * 60 * 60 * 24)) : 0;
+                    const displayLabel = getRoomDisplayLabel(r);
                     log.unshift({
                         id: `${r.roomNo}_${Date.now()}`,
                         roomNo: r.roomNo,
-                        message: `ห้อง ${r.roomNo} หลุดจอง (จองมา ${diffDays} วัน, วันที่จอง: ${bookDate})`,
+                        message: `ห้อง ${displayLabel} หลุดจอง (จองมา ${diffDays} วัน, วันที่จอง: ${bookDate})`,
                         timestamp: now,
                         read: false,
                         project: STATE.currentProject
@@ -710,7 +711,7 @@ window.SafeStorage = {
                 window.SafeStorage.setItem(logKey, JSON.stringify(log));
 
                 // Show toast for new expired rooms
-                const roomList = newExpired.map(r => r.roomNo).join(', ');
+                const roomList = newExpired.map(r => getRoomDisplayLabel(r)).join(', ');
                 setTimeout(() => {
                     showToast('🔔 หลุดจองใหม่!', `ห้อง ${roomList} หลุดจอง (เกินกำหนด)`, 'error');
                 }, 500);
